@@ -28,8 +28,11 @@ _Avoid_: Startup time, load time
 
 ### Viewing
 
+**Song**:
+A tune in the catalog, independent of which part a musician reads.
+
 **Sheet**:
-The lead sheet for one song in one part, made of one or more **Pages** read left to right.
+The lead sheet for one **Song** in one part, made of one or more **Pages** read left to right.
 _Avoid_: Document, PDF, score
 
 **Page**:
@@ -46,6 +49,17 @@ The **Page** the reader is on: the one that most recently became fully visible, 
 **Turn**, a scroll, or opening the **Sheet**. While zoomed in, it is the Page under the centre of
 the view. Rotating or resizing keeps it fully visible.
 _Avoid_: Current page, active page, selected page, leftmost page
+
+### Setlists
+
+**Setlist**:
+A musician’s named, saved sequence of **Songs** for a rehearsal or performance.
+_Avoid_: Playlist, queue
+
+**Setlist entry**:
+One occurrence of a **Song** in a **Setlist**. The same **Song** can have multiple entries, each
+with its own place in the sequence.
+_Avoid_: Track, slot
 
 ### Navigation
 
