@@ -1,7 +1,7 @@
 package com.vgleadsheets.uitest
 
 import com.vgleadsheets.uitest.SetlistDownloadText.DOWNLOAD
-import com.vgleadsheets.uitest.SetlistDownloadText.DOWNLOADED
+import com.vgleadsheets.uitest.SetlistDownloadText.READY
 import kotlin.test.Test
 
 /**
@@ -20,7 +20,7 @@ class SetlistRetentionScreenTest {
         val setlist = seedSetlist(first, second)
         openSetlist(setlist)
         clickCta(DOWNLOAD)
-        assertExistsWhenShown(DOWNLOADED)
+        assertExistsWhenShown(READY)
 
         driftFromCatalog(first)
         failDownloads(true)
@@ -42,7 +42,7 @@ class SetlistRetentionScreenTest {
         graph.sheetServer.pages[song.filename] = 1
         openSetlist(seedSetlist(song))
         clickCta(DOWNLOAD)
-        assertExistsWhenShown(DOWNLOADED)
+        assertExistsWhenShown(READY)
 
         driftFromCatalog(song)
         failDownloads(true)

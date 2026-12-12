@@ -1,5 +1,6 @@
 package com.vgleadsheets.remaster.setlists
 
+import com.vgleadsheets.model.setlist.SetlistEntry
 import com.vgleadsheets.offline.SetlistOfflineStatus
 import com.vgleadsheets.offline.SetlistOfflineStatus.Phase
 import com.vgleadsheets.strings.VglsStringId
@@ -12,51 +13,50 @@ import net.sigmabeta.sage.ui.StringProvider
 
 /**
  * The Setlist screen's offline section, above the entries: **Download Setlist** while the Setlist is
- * not kept offline (and has entries); once it is, where its download stands and what can be done
- * about it: Cancel while waiting or downloading, Resume once paused, and Stop keeping offline.
- * Nothing until the status is known.
+ * not kept offline (and has entries); once it is, how ready it is for playing offline, naming whatever
+ * blocks it, and what can be done about it: Cancel while waiting or downloading, Resume once paused,
+ * and Stop keeping offline. Nothing until the status is known.
  */
 fun offlineSection(
     status: SetlistOfflineStatus?,
-    hasEntries: Boolean,
+    entries: List<SetlistEntry>,
     stringProvider: StringProvider,
 ): List<ListModel> = when (status) {
     null -> emptyList()
 
-    SetlistOfflineStatus.NotKept -> if (hasEntries) {
+    SetlistOfflineStatus.NotKept -> if (entries.isNotEmpty()) {
         val download = SetlistOfflineAction.DownloadClicked
         listOf(cta(Icon.OfflineOutline, VglsStringId.CTA_SETLIST_DOWNLOAD, download, stringProvider))
     } else {
         emptyList()
     }
 
-    is SetlistOfflineStatus.Kept ->
-        listOf(statusRow(status, stringProvider)) + keptActions(status, stringProvider)
+    is SetlistOfflineStatus.Kept -> listOf(statusRow(status, entries, stringProvider)) +
+        keptActions(status, stringProvider)
 }
 
-private fun statusRow(status: SetlistOfflineStatus.Kept, stringProvider: StringProvider): ListModel {
-    val done = status.downloaded.toString()
-    val of = status.required.toString()
-    val label = when (status.phase) {
-        Phase.WAITING_FOR_CONNECTION -> stringProvider.getString(VglsStringId.SETLIST_OFFLINE_WAITING)
-        Phase.DOWNLOADING -> stringProvider.getStringTwoArgs(VglsStringId.SETLIST_OFFLINE_DOWNLOADING, done, of)
-        Phase.PAUSED -> stringProvider.getStringTwoArgs(VglsStringId.SETLIST_OFFLINE_PAUSED, done, of)
-        Phase.DOWNLOADED -> stringProvider.getString(VglsStringId.SETLIST_OFFLINE_DOWNLOADED)
-        Phase.INCOMPLETE -> stringProvider.getStringTwoArgs(VglsStringId.SETLIST_OFFLINE_INCOMPLETE, done, of)
-        Phase.NOTHING_TO_DOWNLOAD -> stringProvider.getString(VglsStringId.SETLIST_OFFLINE_NOTHING)
-    }
-    val caption = when (status.unknownSongs) {
-        0 -> stringProvider.getString(VglsStringId.SETLIST_OFFLINE_KEPT)
-        1 -> stringProvider.getString(VglsStringId.SETLIST_OFFLINE_UNKNOWN_SONG)
-        else -> stringProvider.getStringOneInt(VglsStringId.SETLIST_OFFLINE_UNKNOWN_SONGS, status.unknownSongs)
-    }
+private fun statusRow(
+    status: SetlistOfflineStatus.Kept,
+    entries: List<SetlistEntry>,
+    stringProvider: StringProvider,
+): ListModel {
+    val readiness = readinessOf(status, entries)
     return NameCaptionListModel(
         dataId = STATUS_ROW_ID,
-        name = label,
-        caption = caption,
+        name = readiness.label(stringProvider),
+        caption = caption(readiness, status.unknownSongs, stringProvider),
         clickAction = SageAction.Noop,
     )
 }
+
+/** The line under the readiness: why an Unknown Song is not downloaded, or that the Setlist is kept. */
+private fun caption(readiness: SetlistReadiness, unknownSongs: Int, stringProvider: StringProvider): String =
+    when {
+        unknownSongs == 0 && readiness is SetlistReadiness.Blocked -> ""
+        0 == unknownSongs -> stringProvider.getString(VglsStringId.SETLIST_OFFLINE_KEPT)
+        unknownSongs == 1 -> stringProvider.getString(VglsStringId.SETLIST_OFFLINE_UNKNOWN_SONG)
+        else -> stringProvider.getStringOneInt(VglsStringId.SETLIST_OFFLINE_UNKNOWN_SONGS, unknownSongs)
+    }
 
 /** Resume whenever Cancel holds it (even once everything is in); Cancel while Sheets are missing. */
 private fun keptActions(status: SetlistOfflineStatus.Kept, stringProvider: StringProvider): List<ListModel> {

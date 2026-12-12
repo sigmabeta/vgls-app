@@ -333,6 +333,7 @@ class SetlistUpkeep(
                 required = plan.files.size,
                 unknownSongs = plan.unknownSongs,
                 updatePending = plan.files.keys.count { it in retained },
+                missingSongIds = missing.mapTo(LinkedHashSet()) { plan.files.getValue(it) },
             )
         }
     }

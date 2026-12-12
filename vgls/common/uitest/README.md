@@ -30,15 +30,16 @@ in both places.
   offline), with the Pages of the file opened. One graph per test. `runVglsUiTest` starts the Setlist upkeep, as
   each app does once its UI is up, and the test app always counts as in the foreground.
 - `SetlistDownloadVerbs.kt`: the Download Setlist specs' verbs (seeding and editing Setlists, the
-  network switch, catalog refreshes, holding and counting downloads). A spec that checks nothing more
+  network switch, catalog refreshes, holding and counting downloads, putting Sheets on the device
+  without keeping a Setlist, removing one entry, opening the index). A spec that checks nothing more
   downloads waits for the upkeep's next finished pass (`awaitUpkeepSettled`), never for a fixed time.
 - `src/jvmTest/desktop` (desktop only, not mirrored): in-memory databases on the bundled SQLite driver,
   and Coil's desktop platform context.
 - `src/androidDeviceTest` (device only): the instrumentation's target `Context`, and in-memory
   databases in place of `AndroidDatabaseModule`'s on-disk ones.
 - The specs: one per screen reached from Home (`SmokeTest`, `BrowseScreenTest`, `SearchScreenTest`,
-  `MenuScreenTest`, the list and detail screens, Favorites, the Setlist screens and reader, and the
-  offline screens).
+  `MenuScreenTest`, the list and detail screens, Favorites, the Setlist screens and reader, the
+  offline screens, and `SetlistReadinessScreenTest` for readiness on the Setlist screen and index).
 
 ## Running it
 
