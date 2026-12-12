@@ -5,6 +5,7 @@ import com.vgleadsheets.strings.VglsStringId
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.components.CtaListModel
 import net.sigmabeta.sage.components.EmptyStateListModel
+import net.sigmabeta.sage.components.IconNameCaptionListModel
 import net.sigmabeta.sage.components.IconNameListModel
 import net.sigmabeta.sage.components.ListModel
 import net.sigmabeta.sage.components.LoadingType
@@ -15,7 +16,8 @@ import net.sigmabeta.sage.ui.Icon
 import net.sigmabeta.sage.ui.StringProvider
 
 /**
- * The Setlists index: New Setlist, then every Setlist, most recently updated first.
+ * The Setlists index: New Setlist, then every Setlist, most recently updated first, each kept one
+ * captioned with how ready it is for playing offline.
  *
  * With [pendingSongId] set, the same screen is the Add-to-Setlist picker: the title changes, and
  * tapping a Setlist (or New Setlist) appends that Song instead of opening the Setlist.
@@ -23,6 +25,8 @@ import net.sigmabeta.sage.ui.StringProvider
 data class SetlistsState(
     val setlists: LCE<List<Setlist>> = LCE.Uninitialized,
     val pendingSongId: Long? = null,
+    /** Each kept Setlist's readiness, by id; one missing here is not kept offline. */
+    val readiness: Map<Long, SetlistReadiness> = emptyMap(),
 ) : ListState() {
     override val columnType = ColumnType.One
 
@@ -60,12 +64,23 @@ data class SetlistsState(
         }
 
         data.map { setlist ->
-            IconNameListModel(
-                dataId = setlist.id,
-                name = setlist.name,
-                icon = Icon.QueueMusic,
-                clickAction = SetlistsAction.SetlistClicked(setlist.id),
-            )
+            val caption = (readiness[setlist.id] ?: SetlistReadiness.NotStarted).caption(stringProvider)
+            if (caption.isEmpty()) {
+                IconNameListModel(
+                    dataId = setlist.id,
+                    name = setlist.name,
+                    icon = Icon.QueueMusic,
+                    clickAction = SetlistsAction.SetlistClicked(setlist.id),
+                )
+            } else {
+                IconNameCaptionListModel(
+                    dataId = setlist.id,
+                    name = setlist.name,
+                    caption = caption,
+                    icon = Icon.QueueMusic,
+                    clickAction = SetlistsAction.SetlistClicked(setlist.id),
+                )
+            }
         }
     }
 

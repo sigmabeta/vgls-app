@@ -3,6 +3,7 @@ package com.vgleadsheets.remaster.setlists
 import com.vgleadsheets.analytics.VglsAnalyticsScreen
 import com.vgleadsheets.model.setlist.Setlist
 import com.vgleadsheets.nav.Destination
+import com.vgleadsheets.offline.SetlistOfflineKeeper
 import com.vgleadsheets.repository.SetlistRepository
 import com.vgleadsheets.strings.VglsStringId
 import com.vgleadsheets.viewmodel.list.VglsListViewModel
@@ -12,6 +13,11 @@ import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import net.sigmabeta.sage.analytics.Analytics
@@ -42,6 +48,7 @@ class SetlistsViewModel(
     override val eventDispatcher: EventDispatcher,
     override val showDebugProvider: ShowDebugProvider,
     private val setlistRepository: SetlistRepository,
+    private val setlistOfflineKeeper: SetlistOfflineKeeper,
 ) : VglsListViewModel<SetlistsState>() {
     override val screenIdentifier = VglsAnalyticsScreen.LIST_SETLIST
 
@@ -53,8 +60,13 @@ class SetlistsViewModel(
 
     override fun handleAction(action: SageAction) {
         when (action) {
-            is SageAction.InitNoArgs -> collectSetlists()
+            is SageAction.InitNoArgs -> {
+                collectSetlists()
+                collectReadiness()
+            }
+
             is SetlistsAction.NewSetlistClicked -> onNewSetlistClicked()
+
             is SetlistsAction.SetlistClicked -> onSetlistClicked(action.id)
         }
     }
@@ -66,6 +78,30 @@ class SetlistsViewModel(
             .onEach(::updateSetlists)
             .runInBackground()
     }
+
+    /**
+     * Follows every Setlist's readiness as it changes: its offline status and its entries, the latter
+     * re-resolved when the catalog changes. A Setlist that is added or removed starts or stops its own
+     * pair of flows.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun collectReadiness() {
+        setlistRepository.getAll()
+            .flatMapLatest { setlists ->
+                if (setlists.isEmpty()) {
+                    flowOf(emptyMap())
+                } else {
+                    combine(setlists.map(::readinessOfSetlist)) { readied -> readied.toMap() }
+                }
+            }
+            .onEach { readiness -> updateState { it.copy(readiness = readiness) } }
+            .runInBackground()
+    }
+
+    private fun readinessOfSetlist(setlist: Setlist): Flow<Pair<Long, SetlistReadiness>> = combine(
+        setlistOfflineKeeper.status(setlist.id),
+        setlistRepository.getEntries(setlist.id),
+    ) { status, entries -> setlist.id to readinessOf(status, entries) }
 
     private fun onNewSetlistClicked() {
         val songId = pendingSongId

@@ -3,14 +3,16 @@ package com.vgleadsheets.uitest
 import com.vgleadsheets.downloader.offlineSheetFiles
 import com.vgleadsheets.uitest.SetlistDownloadText.CANCEL
 import com.vgleadsheets.uitest.SetlistDownloadText.DOWNLOAD
-import com.vgleadsheets.uitest.SetlistDownloadText.DOWNLOADED
 import com.vgleadsheets.uitest.SetlistDownloadText.NOTHING
+import com.vgleadsheets.uitest.SetlistDownloadText.READY
 import com.vgleadsheets.uitest.SetlistDownloadText.RESUME
+import com.vgleadsheets.uitest.SetlistDownloadText.UPDATE_PENDING
 import com.vgleadsheets.uitest.SetlistDownloadText.STOP
 import com.vgleadsheets.uitest.SetlistDownloadText.WAITING
+import com.vgleadsheets.uitest.SetlistDownloadText.blockedBy
 import com.vgleadsheets.uitest.SetlistDownloadText.downloading
-import com.vgleadsheets.uitest.SetlistDownloadText.incomplete
 import com.vgleadsheets.uitest.SetlistDownloadText.paused
+import com.vgleadsheets.uitest.SetlistDownloadText.unknownEntry
 import com.vgleadsheets.uitest.SetlistDownloadText.unknownSkipped
 import kotlin.test.Test
 
@@ -34,7 +36,7 @@ class SetlistDownloadScreenTest {
         releaseDownloads(1)
         assertExistsWhenShown(downloading(1, SHEETS_PER_SONG))
         releaseAllDownloads()
-        assertExistsWhenShown(DOWNLOADED)
+        assertExistsWhenShown(READY)
         assertCtaDisplayed(STOP)
         assertSheetsServed(SHEETS_PER_SONG)
     }
@@ -56,7 +58,7 @@ class SetlistDownloadScreenTest {
 
         setOnline(true)
 
-        assertExistsWhenShown(DOWNLOADED)
+        assertExistsWhenShown(READY)
         assertSheetsServed(SHEETS_PER_SONG)
     }
 
@@ -102,7 +104,7 @@ class SetlistDownloadScreenTest {
 
         clickCta(RESUME)
 
-        assertExistsWhenShown(DOWNLOADED)
+        assertExistsWhenShown(READY)
         assertSheetsServed(SHEETS_PER_SONG)
     }
 
@@ -112,13 +114,13 @@ class SetlistDownloadScreenTest {
         val setlist = seedSetlist(first)
         openSetlist(setlist)
         clickCta(DOWNLOAD)
-        assertExistsWhenShown(DOWNLOADED)
+        assertExistsWhenShown(READY)
         assertSheetsServed(SHEETS_PER_SONG)
 
         appendToSetlist(setlist, second)
 
         assertSheetsServed(2 * SHEETS_PER_SONG)
-        assertExistsWhenShown(DOWNLOADED)
+        assertExistsWhenShown(READY)
     }
 
     @Test
@@ -136,7 +138,7 @@ class SetlistDownloadScreenTest {
         awaitDisplayedTimes(first.name, 2)
         releaseAllDownloads()
 
-        assertExistsWhenShown(DOWNLOADED)
+        assertExistsWhenShown(READY)
         assertSheetsServed(2 * SHEETS_PER_SONG)
         assertSheetsRequested(2 * SHEETS_PER_SONG)
     }
@@ -148,26 +150,26 @@ class SetlistDownloadScreenTest {
         val overlapping = seedSetlist(shared, other)
         openSetlist(overlapping)
         clickCta(DOWNLOAD)
-        assertExistsWhenShown(DOWNLOADED)
+        assertExistsWhenShown(READY)
         openSetlist(released)
         clickCta(DOWNLOAD)
-        assertExistsWhenShown(DOWNLOADED)
+        assertExistsWhenShown(READY)
 
         clickCta(STOP)
 
         assertCtaDisplayed(DOWNLOAD)
         openSetlist(overlapping)
-        assertExistsWhenShown(DOWNLOADED)
+        assertExistsWhenShown(READY)
         openSetlist(released)
         val passes = upkeepPasses()
         clickCta(DOWNLOAD)
-        assertExistsWhenShown(DOWNLOADED)
+        assertExistsWhenShown(READY)
         awaitUpkeepSettled(after = passes, allowed = true, wanted = 2 * SHEETS_PER_SONG)
         assertSheetsServedNow(2 * SHEETS_PER_SONG)
     }
 
     @Test
-    fun anUnknownSongIsSkipped() = runVglsUiTest {
+    fun anUnknownSongBlocksTheSetlistAndIsSkipped() = runVglsUiTest {
         val (known, vanished) = songsWithSevenSheets(2)
         val setlist = seedSetlist(known, vanished)
         forgetSong(vanished)
@@ -175,7 +177,7 @@ class SetlistDownloadScreenTest {
 
         clickCta(DOWNLOAD)
 
-        assertExistsWhenShown(DOWNLOADED)
+        assertExistsWhenShown(blockedBy(unknownEntry(2)))
         assertExistsWhenShown(unknownSkipped(1))
         assertSheetsServed(SHEETS_PER_SONG)
     }
@@ -189,12 +191,12 @@ class SetlistDownloadScreenTest {
 
         clickCta(DOWNLOAD)
 
-        assertExistsWhenShown(incomplete(0, SHEETS_PER_SONG))
+        assertExistsWhenShown(blockedBy(song.name))
         failDownloads(false)
         setOnline(false)
         assertExistsWhenShown(WAITING)
         setOnline(true)
-        assertExistsWhenShown(DOWNLOADED)
+        assertExistsWhenShown(READY)
         assertSheetsServed(SHEETS_PER_SONG)
     }
 
@@ -205,7 +207,7 @@ class SetlistDownloadScreenTest {
         val setlist = seedSetlist(song)
         openSetlist(setlist)
         clickCta(DOWNLOAD)
-        assertExistsWhenShown(DOWNLOADED)
+        assertExistsWhenShown(READY)
         assertSheetsServed(sheets)
         driftFromCatalog(song)
         holdDownloads()
@@ -213,14 +215,14 @@ class SetlistDownloadScreenTest {
         refreshCatalog()
 
         awaitHeldDownload()
-        assertExistsWhenShown(DOWNLOADED)
+        assertExistsWhenShown(UPDATE_PENDING)
         releaseAllDownloads()
-        assertExistsWhenShown(DOWNLOADED)
+        assertExistsWhenShown(READY)
         assertSheetsServedInAll(2 * sheets)
     }
 
     @Test
-    fun aCancelledSetlistWithEverySheetInReadsDownloadedAndCanBeResumed() = runVglsUiTest {
+    fun aCancelledSetlistWithEverySheetInReadsReadyAndCanBeResumed() = runVglsUiTest {
         val (song) = songsWithSevenSheets(1)
         val cancelled = seedSetlist(song)
         val other = seedSetlist(song)
@@ -234,27 +236,27 @@ class SetlistDownloadScreenTest {
 
         openSetlist(other)
         clickCta(DOWNLOAD)
-        assertExistsWhenShown(DOWNLOADED)
+        assertExistsWhenShown(READY)
         openSetlist(cancelled)
 
-        assertExistsWhenShown(DOWNLOADED)
+        assertExistsWhenShown(READY)
         assertCtaDisplayed(RESUME)
     }
 
     @Test
-    fun aSetlistOfUnknownSongsOrNoEntriesHasNothingToDownload() = runVglsUiTest {
+    fun aSetlistOfUnknownSongsIsBlockedAndAnEmptyOneHasNothingToDownload() = runVglsUiTest {
         val (known, vanished) = songsWithSevenSheets(2)
         val unknownOnly = seedSetlist(vanished)
         forgetSong(vanished)
         openSetlist(unknownOnly)
         clickCta(DOWNLOAD)
-        assertExistsWhenShown(NOTHING)
+        assertExistsWhenShown(blockedBy(unknownEntry(1)))
         assertExistsWhenShown(unknownSkipped(1))
 
         val emptied = seedSetlist(known)
         openSetlist(emptied)
         clickCta(DOWNLOAD)
-        assertExistsWhenShown(DOWNLOADED)
+        assertExistsWhenShown(READY)
         emptySetlist(emptied)
 
         assertExistsWhenShown(NOTHING)

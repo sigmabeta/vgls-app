@@ -118,9 +118,10 @@ interface TestAppGraph : ViewModelGraph {
     val eventDispatcher: EventDispatcher
 
     // What the Download Setlist specs also control (Setlists come from `setlistRepository` above):
-    // the network and the PDF server.
+    // the network, the PDF server, and the store a spec can fill without keeping a Setlist.
     val network: ControllableNetworkStatusProvider
     val sheetServer: ControllableSheetFetcher
+    val sheetFileStore: SheetFileStore
 
     /** Keeps the kept Setlists offline; `runVglsUiTest` starts it, as each app does once its UI is up. */
     val setlistUpkeep: SetlistUpkeep
