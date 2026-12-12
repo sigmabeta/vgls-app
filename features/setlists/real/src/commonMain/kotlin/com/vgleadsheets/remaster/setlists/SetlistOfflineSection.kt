@@ -13,7 +13,8 @@ import net.sigmabeta.sage.ui.StringProvider
 
 /**
  * The Setlist screen's offline section, above the entries: "Not started" and **Download Setlist**
- * while the Setlist is not kept offline (the button only when it has entries); once it is, how ready it is for playing offline, naming whatever
+ * while the Setlist is not kept offline, even with no entries yet (kept empty, it has nothing to
+ * download, and its upkeep downloads the Songs added later); once it is, how ready it is for playing offline, naming whatever
  * blocks it, and what can be done about it: Cancel while waiting or downloading, Resume once paused,
  * and Stop keeping offline. Nothing until the status is known.
  */
@@ -24,12 +25,10 @@ fun offlineSection(
 ): List<ListModel> = when (status) {
     null -> emptyList()
 
-    SetlistOfflineStatus.NotKept -> listOf(notStartedRow(stringProvider)) + if (entries.isNotEmpty()) {
-        val download = SetlistOfflineAction.DownloadClicked
-        listOf(cta(Icon.OfflineOutline, VglsStringId.CTA_SETLIST_DOWNLOAD, download, stringProvider))
-    } else {
-        emptyList()
-    }
+    SetlistOfflineStatus.NotKept -> listOf(
+        notStartedRow(stringProvider),
+        cta(Icon.OfflineOutline, VglsStringId.CTA_SETLIST_DOWNLOAD, SetlistOfflineAction.DownloadClicked, stringProvider),
+    )
 
     is SetlistOfflineStatus.Kept -> listOf(statusRow(status, entries, stringProvider)) +
         keptActions(status, stringProvider)
