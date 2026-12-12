@@ -15,6 +15,10 @@
   name as the title and its entries in running order, with each Song's thumbnail and title. An entry
   whose Song left the catalog renders as **Unknown Song** and is not tappable. Tapping a known entry
   opens it in the single-Sheet viewer (a stub: Setlist context comes with the reader).
+  Above the entries, the **offline section** (`SetlistOfflineSection.kt`, `SetlistOfflineAction`):
+  **Download Setlist** until the Setlist is kept offline, then its status (Waiting for connection,
+  Downloading x of y, Paused, Downloaded, or failed Sheets; unknown Songs skipped) with Cancel or
+  Resume and Stop keeping offline. It reads and drives `SetlistOfflineKeeper`, whose upkeep runs app-wide.
 
 Both are Metro-contributed assisted ViewModels with a `Factory`; the shell maps `setlists`,
 `setlists/<id>` and `setlists/pick/<songId>` to them in `VglsScreens.kt`. Rows use each **entry's**
@@ -28,6 +32,7 @@ own id as `dataId`, so a repeated Song stays two distinct rows.
 
 - `:vgls:common:repository:real` for `SetlistRepository`, the user-content storage. It resolves each
   entry's Song through a nullable lookup, so a vanished Song never throws.
+- `:vgls:common:offline:api` for `SetlistOfflineKeeper`, Download Setlist's status and actions.
 - `:vgls:common:nav:api` for the routes, `:vgls:common:strings:api` for the text,
   `:vgls:common:analytics:api` for the screen ids.
 - SAGE's `:common:list`, `:common:ui:components` and `:common:pdf` for the list state, rows and
@@ -36,4 +41,4 @@ own id as `dataId`, so a repeated Song stays two distinct rows.
 ## Tests
 
 The screens are covered by the UI specs in `:vgls:common:uitest` (`SetlistsScreenTest`,
-`SetlistEntriesScreenTest`); entry storage is covered by `UserContentPersistenceTest` in `:apps:jvm`.
+`SetlistEntriesScreenTest`, `SetlistDownloadScreenTest`); entry and offline-request storage is covered by `UserContentPersistenceTest` in `:apps:jvm`.
