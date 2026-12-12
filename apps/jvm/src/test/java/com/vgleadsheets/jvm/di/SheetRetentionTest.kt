@@ -701,6 +701,38 @@ class SheetRetentionTest {
         }
     }
 
+    @Test
+    fun twoKeepsOfOneSheetAcrossRenamesLeaveOneRecordAndNoOrphan() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val first = partC(OLD_FILE)
+            val second = partC(NEW_FILE)
+            val third = partC(FINAL_FILE)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 1, lastModified = V1))
+            rig.refresh()
+            rig.markOffline(SONG_ID)
+            rig.retention.keepCurrent(SONG_ID, first)
+            rig.publish(apiSong(SONG_ID, NEW_FILE, pageCount = 2, lastModified = V2))
+            rig.refresh()
+
+            // A keep of the second name is still downloading when a refresh renames the Song again.
+            rig.server.hold()
+            val keepSecond = async(Dispatchers.IO) { rig.retention.keepCurrent(SONG_ID, second) }
+            delay(SETTLE_MS)
+            rig.publish(apiSong(SONG_ID, FINAL_FILE, pageCount = 3, lastModified = V3))
+            rig.refresh()
+            val keepThird = async(Dispatchers.IO) { rig.retention.keepCurrent(SONG_ID, third) }
+            delay(SETTLE_MS)
+            rig.server.release()
+            withTimeout(AWAIT_MS) {
+                keepSecond.await()
+                keepThird.await()
+            }
+
+            assertEquals(listOf(FINAL_FILE), rig.retention.retained.first().map { it.fileName })
+            assertEquals(listOf(true, false, false), listOf(third, second, first).map(rig::exists))
+        }
+    }
+
     private suspend fun <T> promptly(block: suspend () -> T): T = withTimeout(PROMPT_MS) { block() }
 
     private suspend fun eventually(condition: () -> Boolean) = withTimeout(AWAIT_MS) {
@@ -731,6 +763,7 @@ class SheetRetentionTest {
         const val SONG_ID = 7L
         const val OLD_FILE = "Game - Tune"
         const val NEW_FILE = "Game - Tune (Revised)"
+        const val FINAL_FILE = "Game - Tune (Final)"
         const val OTHER_ID = 8L
         const val OTHER_FILE = "Game - Other Tune"
         const val GONE_FILE = "Game - Gone Tune"
@@ -743,5 +776,6 @@ class SheetRetentionTest {
         const val SETTLE_MS = 300L
         const val V1 = "2026-01-01T00:00:00Z"
         const val V2 = "2026-02-01T00:00:00Z"
+        const val V3 = "2026-03-01T00:00:00Z"
     }
 }
