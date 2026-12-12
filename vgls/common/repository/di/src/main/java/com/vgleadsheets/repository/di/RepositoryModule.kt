@@ -1,5 +1,6 @@
 package com.vgleadsheets.repository.di
 
+import com.vgleadsheets.repository.RetainingSheetRetention
 import com.vgleadsheets.appcomm.ActionDeserializer
 import com.vgleadsheets.database.android.dao.TransactionDao
 import com.vgleadsheets.database.dao.ComposerAliasDataSource
@@ -43,7 +44,7 @@ import com.vgleadsheets.repository.RandomRepository
 import com.vgleadsheets.repository.SearchRepository
 import com.vgleadsheets.repository.SetlistOfflineRepository
 import com.vgleadsheets.repository.SetlistRepository
-import com.vgleadsheets.repository.SheetRetention
+import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.repository.SongLookup
 import com.vgleadsheets.repository.SongRepository
 import com.vgleadsheets.repository.TagRepository
@@ -228,7 +229,7 @@ object RepositoryModule {
         offlineRepository: OfflineRepository,
         setlistUpkeepDataSource: SetlistUpkeepDataSource,
         timeProvider: TimeProvider,
-    ): SheetRetention = SheetRetention(
+    ): SheetRetention = RetainingSheetRetention(
         store = store,
         records = retainedSheetDataSource,
         protectedSongs = KeptSongs(offlineRepository, setlistUpkeepDataSource),

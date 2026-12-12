@@ -9,7 +9,7 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import com.vgleadsheets.downloader.SheetFile
 import com.vgleadsheets.downloader.sheetPartApiId
-import com.vgleadsheets.repository.SheetRetention
+import com.vgleadsheets.downloader.SheetRetention
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.sigmabeta.sage.connectivity.NetworkStatusProvider

@@ -1,5 +1,6 @@
 package com.vgleadsheets.offline
 
+import com.vgleadsheets.repository.RetainingSheetRetention
 import com.vgleadsheets.downloader.SheetFile
 import com.vgleadsheets.downloader.SheetFileStore
 import com.vgleadsheets.downloader.offlineSheetFiles
@@ -8,7 +9,7 @@ import com.vgleadsheets.offline.SetlistOfflineStatus.Phase
 import com.vgleadsheets.database.source.RetainedSheetDataSource
 import com.vgleadsheets.model.RetainedSheet
 import com.vgleadsheets.repository.SetlistOfflineRepository
-import com.vgleadsheets.repository.SheetRetention
+import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.repository.SongLookup
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -65,7 +66,7 @@ class SetlistUpkeepTest {
             catalogRefreshes = refreshes,
         ),
         store = store,
-        retention = SheetRetention(
+        retention = RetainingSheetRetention(
             store = store,
             records = records,
             protectedSongs = { kept.value.flatMapTo(HashSet()) { it.songIds } },

@@ -50,7 +50,7 @@ class DbUpdaterTest {
             tagKeyDataSource = stub<TagKeyDataSource>(fallback = unused),
             tagValueDataSource = stub<TagValueDataSource>(fallback = unused),
             dbStatisticsDataSource = stub<DbStatisticsDataSource>(fallback = unused),
-            sheetRetention = SheetRetention(
+            sheetRetention = RetainingSheetRetention(
                 store = stub<SheetFileStore>(fallback = unused),
                 records = stub<RetainedSheetDataSource>(fallback = unused),
                 protectedSongs = { error("unexpected call to songIds") },

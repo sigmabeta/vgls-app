@@ -1,5 +1,6 @@
 package com.vgleadsheets.jvm.di
 
+import com.vgleadsheets.repository.RetainingSheetRetention
 import com.vgleadsheets.conversion.android.converter.ComposerAliasConverter
 import com.vgleadsheets.conversion.android.converter.ComposerConverter
 import com.vgleadsheets.conversion.android.converter.GameAliasConverter
@@ -26,7 +27,7 @@ import com.vgleadsheets.network.model.VglsApiGame
 import com.vgleadsheets.repository.DbUpdater
 import com.vgleadsheets.repository.KeptSongs
 import com.vgleadsheets.repository.OfflineRepository
-import com.vgleadsheets.repository.SheetRetention
+import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.repository.SongRepository
 import com.vgleadsheets.repository.di.RepositoryModule
 import com.vgleadsheets.offline.OfflineDownloader
@@ -198,7 +199,7 @@ class RetentionRig(root: File) : Closeable {
         clock,
     )
 
-    private fun newRetention() = SheetRetention(
+    private fun newRetention() = RetainingSheetRetention(
         store = store,
         records = userContent.retainedSheets,
         protectedSongs = KeptSongs(offlineRepository, userContent.setlistUpkeep),

@@ -1,0 +1,82 @@
+package com.vgleadsheets.downloader
+
+import com.vgleadsheets.model.RetainedSheet
+import com.vgleadsheets.model.Song
+import kotlinx.coroutines.flow.Flow
+
+/** The Songs whose Sheets are kept offline, by an ordinary Offline mark or a kept Setlist. */
+fun interface ProtectedSongs {
+    suspend fun songIds(): Set<Long>
+}
+
+/** Where a kept Sheet's readable copy is, as [SheetRetention.copyOf] finds it. */
+enum class SheetCopy {
+    /** The catalog's current version is in the store and readable. */
+    CURRENT,
+
+    /** Only an older version is readable: kept until its replacement has downloaded. */
+    RETAINED,
+
+    /** No readable copy at all. */
+    MISSING,
+}
+
+/** A Song a catalog refresh changed: as it was [before] and as it is [after]. */
+data class SongChange(val before: Song, val after: Song)
+
+/**
+ * Keeps the last readable copy of every kept Song's Sheets until a verified replacement is ready
+ * (ADR 0004). A Song is kept while its [ProtectedSongs] name it. For each kept Sheet that downloads
+ * whole, a [RetainedSheet] record notes the file it went to, so the copy can still be found after a
+ * catalog refresh renames the Song's Sheets or changes their Pages.
+ *
+ * Releasing a Song ([forgetUnkept]) forgets its records but never deletes its files. Readability is
+ * the store's [SheetFileStore.isReadable], blocking file IO, so call from a disk dispatcher.
+ */
+interface SheetRetention {
+    /** Every record, re-emitted as Sheets are downloaded, outdated or forgotten. */
+    val retained: Flow<List<RetainedSheet>>
+
+    /** The copy of [songId]'s [file] to read: the current one if readable, else the retained one if readable. */
+    suspend fun readableCopy(songId: Long, file: SheetFile): SheetFile?
+
+    /**
+     * The Sheet the viewer and the Setlist reader open for [songId]'s [file]: its [readableCopy] if
+     * there is one, else a fresh [download] once [beforeDownload] (which throws when downloading is
+     * not possible, such as with no network) allows it. A retained copy may have other Pages than
+     * the catalog says, so the reader takes its Pages from the opened document.
+     */
+    suspend fun open(songId: Long, file: SheetFile, beforeDownload: () -> Unit = {}): SheetFileResult
+
+    /** How the store holds [file], given its Song's [record] (null when it has none). */
+    fun copyOf(file: SheetFile, record: RetainedSheet?): SheetCopy
+
+    /**
+     * Downloads [songId]'s [file] even when the store has it. Throws, leaving every copy as it was,
+     * when the download fails; otherwise records it for a kept Song.
+     */
+    suspend fun download(songId: Long, file: SheetFile)
+
+    /**
+     * Makes sure the store has the current version of [songId]'s [file], downloading it when it is
+     * missing or outdated; returns true when it downloaded. A current copy downloaded before it was
+     * recorded is recorded now. Throws, keeping the old copy, when the download fails.
+     */
+    suspend fun keepCurrent(songId: Long, file: SheetFile): Boolean
+
+    /**
+     * A refresh changed these Songs. A kept Song's Sheets stay where they are, recorded as outdated;
+     * a Song nobody keeps loses its Sheets under both names, unless a kept Song's record still names
+     * the file.
+     */
+    suspend fun catalogChanged(changes: List<SongChange>)
+
+    /** Forgets the records of Songs no longer kept; their files stay for existing cleanup. */
+    suspend fun forgetUnkept()
+}
+
+/** The file a record names. */
+fun RetainedSheet.file() = SheetFile(fileName, partApiId, isAlternate)
+
+/** Whether this record is for the same part and alternate as [file]. */
+fun RetainedSheet.sameSheetAs(file: SheetFile) = partApiId == file.partApiId && isAlternate == file.isAlternate

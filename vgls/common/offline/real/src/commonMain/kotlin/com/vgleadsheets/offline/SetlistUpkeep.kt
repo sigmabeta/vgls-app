@@ -7,9 +7,9 @@ import com.vgleadsheets.model.RetainedSheet
 import com.vgleadsheets.model.setlist.KeptSetlist
 import com.vgleadsheets.offline.SetlistOfflineStatus.Phase
 import com.vgleadsheets.repository.SetlistOfflineRepository
-import com.vgleadsheets.repository.SheetCopy
-import com.vgleadsheets.repository.SheetRetention
-import com.vgleadsheets.repository.SheetRetention.Companion.sameSheetAs
+import com.vgleadsheets.downloader.SheetCopy
+import com.vgleadsheets.downloader.SheetRetention
+import com.vgleadsheets.downloader.sameSheetAs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart

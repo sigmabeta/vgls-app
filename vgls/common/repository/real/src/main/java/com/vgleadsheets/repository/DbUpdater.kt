@@ -1,5 +1,7 @@
 package com.vgleadsheets.repository
 
+import com.vgleadsheets.downloader.SongChange
+import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.conversion.asModel
 import com.vgleadsheets.database.TransactionRunner
 import com.vgleadsheets.database.dao.ComposerAliasDataSource

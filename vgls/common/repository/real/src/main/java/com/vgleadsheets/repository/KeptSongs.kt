@@ -1,5 +1,6 @@
 package com.vgleadsheets.repository
 
+import com.vgleadsheets.downloader.ProtectedSongs
 import com.vgleadsheets.database.source.SetlistUpkeepDataSource
 import kotlinx.coroutines.flow.first
 

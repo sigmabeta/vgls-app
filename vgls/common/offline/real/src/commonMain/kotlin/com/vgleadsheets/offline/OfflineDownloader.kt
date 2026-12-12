@@ -5,7 +5,7 @@ import net.sigmabeta.sage.logging.Hatchet
 import com.vgleadsheets.model.Song
 import com.vgleadsheets.model.updates.OfflineJobStatus
 import com.vgleadsheets.repository.OfflineRepository
-import com.vgleadsheets.repository.SheetRetention
+import com.vgleadsheets.downloader.SheetRetention
 import net.sigmabeta.sage.time.TimeProvider
 import kotlinx.coroutines.flow.first
 

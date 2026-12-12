@@ -151,7 +151,7 @@ class UpdateManagerTest {
         tagKeyDataSource = stub<TagKeyDataSource>(fallback = noOp),
         tagValueDataSource = stub<TagValueDataSource>(fallback = noOp),
         dbStatisticsDataSource = statistics,
-        sheetRetention = SheetRetention(
+        sheetRetention = RetainingSheetRetention(
             store = stub<SheetFileStore>(fallback = unused),
             records = stub<RetainedSheetDataSource>(fallback = unused),
             protectedSongs = { error("unexpected call to songIds") },

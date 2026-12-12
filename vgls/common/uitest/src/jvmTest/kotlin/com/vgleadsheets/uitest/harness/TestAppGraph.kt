@@ -30,7 +30,7 @@ import com.vgleadsheets.remaster.home.RandomProvider
 import com.vgleadsheets.remaster.home.SystemRandomProvider
 import com.vgleadsheets.repository.OfflineRepository
 import com.vgleadsheets.repository.SetlistOfflineRepository
-import com.vgleadsheets.repository.SheetRetention
+import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.repository.SetlistRepository
 import com.vgleadsheets.repository.SongRepository
 import com.vgleadsheets.repository.DbUpdater

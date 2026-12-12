@@ -1,6 +1,6 @@
 package com.vgleadsheets.downloader
 
-import com.vgleadsheets.repository.SheetRetention
+import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.repository.SongRepository
 import com.vgleadsheets.urlinfo.UrlInfoProvider
 import com.vgleadsheets.urlinfo.requirePartId

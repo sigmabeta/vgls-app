@@ -16,7 +16,7 @@ import com.vgleadsheets.offline.SetlistOfflineKeeper
 import com.vgleadsheets.offline.SetlistUpkeep
 import com.vgleadsheets.repository.OfflineRepository
 import com.vgleadsheets.repository.SetlistOfflineRepository
-import com.vgleadsheets.repository.SheetRetention
+import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.repository.UpdateManager
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo

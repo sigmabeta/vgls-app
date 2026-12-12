@@ -1,10 +1,16 @@
 package com.vgleadsheets.repository
 
 import com.vgleadsheets.database.source.RetainedSheetDataSource
+import com.vgleadsheets.downloader.ProtectedSongs
+import com.vgleadsheets.downloader.SheetCopy
 import com.vgleadsheets.downloader.SheetFile
 import com.vgleadsheets.downloader.SheetFileResult
 import com.vgleadsheets.downloader.SheetFileStore
+import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.downloader.SheetSourceType
+import com.vgleadsheets.downloader.SongChange
+import com.vgleadsheets.downloader.file
+import com.vgleadsheets.downloader.sameSheetAs
 import com.vgleadsheets.downloader.offlineSheetFiles
 import com.vgleadsheets.model.RetainedSheet
 import com.vgleadsheets.model.Song
@@ -12,25 +18,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import net.sigmabeta.sage.time.TimeProvider
 
-/** The Songs whose Sheets are kept offline, by an ordinary Offline mark or a kept Setlist. */
-fun interface ProtectedSongs {
-    suspend fun songIds(): Set<Long>
-}
-
-/** Where a kept Sheet's readable copy is, as [SheetRetention.copyOf] finds it. */
-enum class SheetCopy {
-    /** The catalog's current version is in the store and readable. */
-    CURRENT,
-
-    /** Only an older version is readable: kept until its replacement has downloaded. */
-    RETAINED,
-
-    /** No readable copy at all. */
-    MISSING,
-}
-
 /**
- * Keeps the last readable copy of every kept Song's Sheets until a verified replacement is ready
+ * The [SheetRetention] over the store and the records: keeps the last readable copy of every kept Song's Sheets until a verified replacement is ready
  * (ADR 0004). A Song is kept while [protectedSongs] names it. For each kept Sheet that downloads
  * whole, [records] notes the file it went to, so the copy can still be found after a catalog refresh
  * renames the Song's Sheets or changes their Pages:
@@ -44,19 +33,19 @@ enum class SheetCopy {
  * Releasing a Song ([forgetUnkept]) forgets its records but never deletes its files. Readability is
  * the store's [SheetFileStore.isReadable], blocking file IO, so call from a disk dispatcher.
  */
-class SheetRetention(
+class RetainingSheetRetention(
     private val store: SheetFileStore,
     private val records: RetainedSheetDataSource,
     private val protectedSongs: ProtectedSongs,
     private val timeProvider: TimeProvider,
-) {
+) : SheetRetention {
     /** Every record, re-emitted as Sheets are downloaded, outdated or forgotten. */
-    val retained: Flow<List<RetainedSheet>> get() = records.getAll()
+    override val retained: Flow<List<RetainedSheet>> get() = records.getAll()
 
     /** The copy of [songId]'s [file] to read: the current one if readable, else the retained one if readable. */
-    suspend fun readableCopy(songId: Long, file: SheetFile): SheetFile? {
+    override suspend fun readableCopy(songId: Long, file: SheetFile): SheetFile? {
         if (store.isReadable(file)) return file
-        return recordOf(songId, file)?.let(::fileOf)?.takeIf(store::isReadable)
+        return recordOf(songId, file)?.let { it.file() }?.takeIf(store::isReadable)
     }
 
     /**
@@ -65,7 +54,7 @@ class SheetRetention(
      * not possible, such as with no network) allows it. A retained copy may have other Pages than
      * the catalog says, so the reader takes its Pages from the opened document.
      */
-    suspend fun open(songId: Long, file: SheetFile, beforeDownload: () -> Unit = {}): SheetFileResult {
+    override suspend fun open(songId: Long, file: SheetFile, beforeDownload: () -> Unit): SheetFileResult {
         readableCopy(songId, file)?.let { return SheetFileResult(store.pathOf(it), SheetSourceType.DISK) }
         beforeDownload()
         download(songId, file)
@@ -73,11 +62,11 @@ class SheetRetention(
     }
 
     /** How the store holds [file], given its Song's [record] (null when it has none). */
-    fun copyOf(file: SheetFile, record: RetainedSheet?): SheetCopy = when {
+    override fun copyOf(file: SheetFile, record: RetainedSheet?): SheetCopy = when {
         store.isReadable(file) && !(record != null && record.outdated && record.fileName == file.fileName) ->
             SheetCopy.CURRENT
 
-        record != null && store.isReadable(fileOf(record)) -> SheetCopy.RETAINED
+        record != null && store.isReadable(record.file()) -> SheetCopy.RETAINED
 
         else -> SheetCopy.MISSING
     }
@@ -86,7 +75,7 @@ class SheetRetention(
      * Downloads [songId]'s [file] even when the store has it. Throws, leaving every copy as it was,
      * when the download fails; otherwise records it for a kept Song.
      */
-    suspend fun download(songId: Long, file: SheetFile) {
+    override suspend fun download(songId: Long, file: SheetFile) {
         val before = recordOf(songId, file)
         store.download(file)
         verified(songId, file, before)
@@ -97,7 +86,7 @@ class SheetRetention(
      * missing or outdated; returns true when it downloaded. A current copy downloaded before it was
      * recorded is recorded now. Throws, keeping the old copy, when the download fails.
      */
-    suspend fun keepCurrent(songId: Long, file: SheetFile): Boolean {
+    override suspend fun keepCurrent(songId: Long, file: SheetFile): Boolean {
         val before = recordOf(songId, file)
         val outdated = before != null && before.outdated && before.fileName == file.fileName
         val downloaded = if (outdated) {
@@ -116,7 +105,7 @@ class SheetRetention(
      * not yet recorded); a Song nobody keeps loses its Sheets under both names, unless a kept Song's
      * record still names the file.
      */
-    suspend fun catalogChanged(changes: List<SongChange>) {
+    override suspend fun catalogChanged(changes: List<SongChange>) {
         if (changes.isEmpty()) return
         val kept = protectedSongs.songIds()
         val all = records.getAll().first()
@@ -135,7 +124,7 @@ class SheetRetention(
     }
 
     /** Forgets the records of Songs no longer kept; their files stay for existing cleanup. */
-    suspend fun forgetUnkept() {
+    override suspend fun forgetUnkept() {
         val kept = protectedSongs.songIds()
         val unkept = records.getAll().first().map { it.songId }.filterNot { it in kept }.toSet()
         if (unkept.isNotEmpty()) records.remove(unkept)
@@ -151,8 +140,8 @@ class SheetRetention(
     private suspend fun verified(songId: Long, file: SheetFile, before: RetainedSheet?) {
         if (songId !in protectedSongs.songIds()) return
         records.record(file.recordFor(songId, outdated = false))
-        val superseded = before?.takeIf { it.fileName != file.fileName }?.let(::fileOf) ?: return
-        val stillNamed = records.getAll().first().any { fileOf(it) == superseded }
+        val superseded = before?.takeIf { it.fileName != file.fileName }?.let { it.file() } ?: return
+        val stillNamed = records.getAll().first().any { it.file() == superseded }
         if (!stillNamed) store.delete(superseded)
     }
 
@@ -167,16 +156,4 @@ class SheetRetention(
         verifiedAt = timeProvider.now().toEpochMilliseconds(),
         outdated = outdated,
     )
-
-    companion object {
-        /** The file a record names. */
-        fun fileOf(record: RetainedSheet) = SheetFile(record.fileName, record.partApiId, record.isAlternate)
-
-        /** Whether [record] is for the same part and alternate as [file]. */
-        fun RetainedSheet.sameSheetAs(file: SheetFile) =
-            partApiId == file.partApiId && isAlternate == file.isAlternate
-    }
 }
-
-/** A Song a catalog refresh changed: as it was [before] and as it is [after]. */
-data class SongChange(val before: Song, val after: Song)
