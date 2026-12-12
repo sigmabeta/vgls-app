@@ -23,10 +23,12 @@ import net.sigmabeta.sage.connectivity.NetworkStatusProvider
 import net.sigmabeta.sage.coroutines.SageDispatchers
 import net.sigmabeta.sage.logging.BasicHatchet
 import net.sigmabeta.sage.time.TimeProvider
+import okio.IOException
 import okio.Path
 import okio.Path.Companion.toPath
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -108,13 +110,17 @@ class SetlistUpkeepTest {
 
         setEntries(1, second, first)
         setEntries(1, second, first, first)
+        val waits = upkeep.downloadWaits.value
         kept.update { all -> all.map { if (it.setlistId == 2L) it.copy(paused = true) else it } }
         catalog[first.id] = first.copy(playCount = 1, lastDownloaded = 1)
         catalogChanges.value++
         awaitStatus(2) { it is SetlistOfflineStatus.Kept && it.paused }
+        awaitWaitAfter(waits)
+        assertEquals(1, store.active.get(), "Downloads in flight after the restart")
         store.releaseAll()
 
         awaitPhase(1, Phase.DOWNLOADED)
+        assertEquals(1, store.mostActive.get(), "Most downloads in flight at once")
         assertEquals(emptyList(), store.cutOff.toList())
         assertEquals(store.requests.distinct(), store.requests.toList(), "A Sheet was requested twice")
         assertEquals(2 * first.offlineSheetFiles().size, store.requests.size)
@@ -189,6 +195,69 @@ class SetlistUpkeepTest {
         assertEquals(1, unknown.unknownSongs)
     }
 
+    @Test
+    fun aRestartWithAFailedSheetEarlierInTheOrderWaitsForTheSheetInFlightAndPauseCutsItOff() =
+        runBlocking<Unit> {
+            val song = song(1)
+            val (failing, inFlight) = song.offlineSheetFiles()
+            store.failOnce += failing
+            store.hold()
+            keep(1, song)
+            upkeep.start()
+            store.awaitRequests(2)
+            val waits = upkeep.downloadWaits.value
+
+            refreshes.value++
+
+            awaitWaitAfter(waits)
+            assertEquals(1, store.active.get(), "Downloads in flight after the restart")
+            kept.update { all -> all.map { it.copy(paused = true) } }
+            awaitNoneActive()
+            assertEquals(listOf(inFlight), store.cutOff.toList())
+            assertEquals(1, store.mostActive.get(), "Most downloads in flight at once")
+        }
+
+    @Test
+    fun aRestartThatReordersThePlanWaitsForTheSheetInFlightAndTheBackgroundCutsItOff() = runBlocking<Unit> {
+        val first = song(1)
+        val second = song(2)
+        val other = song(3)
+        store.hold()
+        keep(1, first, second)
+        keep(2, other)
+        upkeep.start()
+        store.awaitRequests(1)
+        val inFlight = store.requests.single()
+        setEntries(1, second, first)
+        val waits = upkeep.downloadWaits.value
+
+        kept.update { all -> all.map { if (it.setlistId == 2L) it.copy(paused = true) else it } }
+
+        awaitWaitAfter(waits)
+        assertEquals(1, store.active.get(), "Downloads in flight after the restart")
+        foreground.value = false
+        awaitNoneActive()
+        assertEquals(listOf(inFlight), store.cutOff.toList())
+        assertEquals(1, store.mostActive.get(), "Most downloads in flight at once")
+    }
+
+    @Test
+    fun aStrayCancellationIsLoggedAndTheUpkeepCarriesOn() = runBlocking<Unit> {
+        store.cancelNextRead = true
+        keep(1, song(1))
+
+        val job = upkeep.start()
+
+        awaitPhase(1, Phase.DOWNLOADED)
+        assertTrue(job.isActive)
+    }
+
+    private suspend fun awaitWaitAfter(waits: Int) = withTimeout(WAIT) { upkeep.downloadWaits.first { it > waits } }
+
+    private suspend fun awaitNoneActive() = withTimeout(WAIT) {
+        while (store.active.get() > 0) kotlinx.coroutines.delay(5)
+    }
+
     private fun song(id: Long) = Song(
         id = id,
         name = "Song $id",
@@ -228,8 +297,15 @@ class SetlistUpkeepTest {
         val present: MutableSet<SheetFile> = ConcurrentHashMap.newKeySet()
         val requests = CopyOnWriteArrayList<SheetFile>()
         val cutOff = CopyOnWriteArrayList<SheetFile>()
+        val failOnce: MutableSet<SheetFile> = ConcurrentHashMap.newKeySet()
+
+        /** Downloads in flight now, and the most there have been at once. */
+        val active = AtomicInteger()
+        val mostActive = AtomicInteger()
 
         @Volatile var failNextRead = false
+
+        @Volatile var cancelNextRead = false
 
         @Volatile var failSweep = false
 
@@ -252,6 +328,10 @@ class SetlistUpkeepTest {
 
         override fun isReadable(file: SheetFile): Boolean {
             check(!failNextRead.also { failNextRead = false }) { "The file went away while it was read." }
+            if (cancelNextRead) {
+                cancelNextRead = false
+                throw CancellationException("A cancellation that is not the upkeep's own.")
+            }
             return file in present
         }
 
@@ -263,11 +343,15 @@ class SetlistUpkeepTest {
 
         override suspend fun download(file: SheetFile) {
             requests += file
+            if (failOnce.remove(file)) throw IOException("The server failed $file.")
+            mostActive.accumulateAndGet(active.incrementAndGet(), ::maxOf)
             try {
                 gate?.await()
             } catch (e: CancellationException) {
                 cutOff += file
                 throw e
+            } finally {
+                active.decrementAndGet()
             }
             present += file
         }

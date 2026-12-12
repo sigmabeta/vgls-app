@@ -8,11 +8,14 @@ import com.vgleadsheets.offline.SetlistOfflineStatus.Phase
 import com.vgleadsheets.repository.SetlistOfflineRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,6 +70,14 @@ class SetlistUpkeep(
     /** The last download pass that finished, for anything waiting for the upkeep to settle. */
     val lastRun: StateFlow<UpkeepRun?> = runs
 
+    private val waits = MutableStateFlow(0)
+
+    /**
+     * Counts each time a download pass starts waiting on a download, so a caller can tell that a
+     * restarted pass has got as far as its first wait.
+     */
+    val downloadWaits: StateFlow<Int> = waits
+
     private val upkeep: Job by lazy { scope.launch(dispatchers.disk) { upkeep() } }
 
     /** Starts keeping the kept Setlists' Sheets; once per process, later calls do nothing. */
@@ -99,7 +110,7 @@ class SetlistUpkeep(
             .map { kept -> kept.associate { it.setlistId to it.toPlan() } }
             .distinctUntilChanged()
         combine(plans, repository.catalogRefreshes, online) { p, _, isOnline -> p to isOnline }
-            .collectLatest { (p, isOnline) -> scan(p, isOnline) }
+            .collectLatest { (p, isOnline) -> strayCancellationFails { scan(p, isOnline) } }
     }
 
     /** Checks which of the plans' Sheets the store has, keeping those the worker adds meanwhile. */
@@ -124,32 +135,57 @@ class SetlistUpkeep(
         val orders = state.filterNotNull()
             .map { WorkOrder(wanted = it.wanted(), scan = it.scan) }
             .distinctUntilChanged()
+        // The one download in flight. It outlives a pass that collectLatest cancels, so each pass
+        // settles it before anything else (waits for it if it is still wanted and allowed, cuts it
+        // off if not) and only then starts another: at most one runs, and it can always be cut off.
         var inFlight: Pair<SheetFile, Deferred<Unit>>? = null
         orders.combine(allowed, ::Pair).collectLatest { (order, canDownload) ->
-            inFlight?.let { (file, job) ->
-                if (!canDownload || file !in order.wanted) job.cancelAndJoin()
-            }
-            if (canDownload) {
-                state.update { it?.copy(failed = emptySet()) }
-                for (file in order.wanted) {
-                    if (file in state.value?.present.orEmpty()) continue
-                    val carriedOn = inFlight?.takeIf { (inFlightFile, job) -> inFlightFile == file && job.isActive }
-                    val job = carriedOn?.second ?: async { fetch(file) }.also { inFlight = file to it }
-                    job.await()
+            strayCancellationFails {
+                inFlight?.let { (file, job) ->
+                    if (job.isActive && canDownload && file in order.wanted) awaitDownload(job) else job.cancelAndJoin()
+                    inFlight = null
                 }
+                if (canDownload) {
+                    state.update { it?.copy(failed = emptySet()) }
+                    for (file in order.wanted) {
+                        if (file in state.value?.present.orEmpty()) continue
+                        val job = async(start = CoroutineStart.UNDISPATCHED) { fetch(file) }
+                        inFlight = file to job
+                        awaitDownload(job)
+                        inFlight = null
+                    }
+                }
+                runs.update { UpkeepRun((it?.number ?: 0) + 1, canDownload, order.wanted.size) }
             }
-            runs.update { UpkeepRun((it?.number ?: 0) + 1, canDownload, order.wanted.size) }
         }
     }
 
-    @Suppress("TooGenericExceptionCaught") // a failed Sheet must not stop the others; cancellation is rethrown
+    private suspend fun awaitDownload(job: Deferred<Unit>) {
+        waits.update { it + 1 }
+        job.await()
+    }
+
+    /**
+     * collectLatest takes any cancellation from its block for its own and quietly drops the pass, so
+     * one not aimed at the upkeep is turned into a failure that [guarded] logs and retries.
+     */
+    private suspend fun strayCancellationFails(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            throw IllegalStateException("Cancelled while still running: ${e.message}", e)
+        }
+    }
+
+    /** Downloads [file] if missing. A failure, even a cancellation not aimed at this download, is logged. */
+    @Suppress("TooGenericExceptionCaught") // a failed Sheet must not stop the others
     private suspend fun fetch(file: SheetFile) {
         val fetched = try {
             store.ensure(file)
             true
-        } catch (e: CancellationException) {
-            throw e
         } catch (e: Exception) {
+            if (e is CancellationException) currentCoroutineContext().ensureActive()
             hatchet.w("Couldn't keep $file offline: ${e.message}")
             false
         }
@@ -160,16 +196,19 @@ class SetlistUpkeep(
         }
     }
 
-    /** Runs [block], logging anything it throws; unless told not to, starts it again after a pause. */
-    @Suppress("TooGenericExceptionCaught") // the upkeep must outlive any failure; cancellation is rethrown
+    /**
+     * Runs [block], logging anything it throws; unless told not to, starts it again after a pause.
+     * Only the upkeep's own cancellation ends it: a cancellation thrown while the upkeep is still
+     * active is a failure like any other.
+     */
+    @Suppress("TooGenericExceptionCaught") // the upkeep must outlive any failure
     private suspend fun guarded(what: String, retry: Boolean = true, block: suspend () -> Unit) {
         while (true) {
             try {
                 block()
                 return
-            } catch (e: CancellationException) {
-                throw e
             } catch (e: Exception) {
+                if (e is CancellationException) currentCoroutineContext().ensureActive()
                 hatchet.e("Setlist upkeep failed while $what: ${e.message}")
                 if (!retry) return
                 delay(retryDelay)
