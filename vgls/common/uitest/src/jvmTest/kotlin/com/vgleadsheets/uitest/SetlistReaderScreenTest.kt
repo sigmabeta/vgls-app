@@ -1,6 +1,7 @@
 package com.vgleadsheets.uitest
 
 import androidx.compose.ui.unit.dp
+import com.vgleadsheets.model.Part
 import com.vgleadsheets.model.Song
 import kotlin.test.Test
 
@@ -60,6 +61,22 @@ class SetlistReaderScreenTest {
         assertPageFullyVisible(middle, page = 2)
         pressViewerKey(ViewerKey.PAGE_DOWN)
         awaitViewer(last, page = 0)
+    }
+
+    @Test
+    fun twoForwardKeysAtOnceAtTheEndOfASheetOpenOnlyTheNextEntry() = runVglsUiTest {
+        val (first, middle, last) = threeSongs()
+        openSetlistOf(first, middle, last)
+        readEntry(first)
+        pressViewerKey(ViewerKey.RIGHT)
+        assertPageFullyVisible(first, page = 1)
+
+        // A pedal bounce: both presses reach the reader before it has moved on.
+        pressViewerKey(ViewerKey.RIGHT, times = 2)
+
+        awaitViewer(middle, page = 0)
+        assertViewerFocusedPage(0)
+        assertViewerButtonEnabled(ViewerButton.PREVIOUS, enabled = true)
     }
 
     @Test
@@ -156,8 +173,11 @@ class SetlistReaderScreenTest {
 
         assertImageNameCaptionItemDisplayed(first.name, first.gameName)
         assertImageNameCaptionItemDisplayed(last.name, last.gameName)
-        readEntry(middle)
+        // The same entry as before, by the same route: a fresh reader, not the one just left.
+        readEntry(first)
+        assertPageNotFullyVisible(middle, page = 1)
         assertViewerFocusedPage(0)
+        assertViewerButtonEnabled(ViewerButton.PREVIOUS, enabled = false)
     }
 
     @Test
@@ -182,6 +202,73 @@ class SetlistReaderScreenTest {
         pressViewerKey(ViewerKey.RIGHT)
         assertPageFullyVisible(repeated, page = 1)
         assertViewerButtonEnabled(ViewerButton.NEXT, enabled = false)
+    }
+
+    @Test
+    fun eachEntryOpensInItsSongsAlternateOnLaunchAndAfterACrossing() = runVglsUiTest {
+        val (first, second, _) = distinctSongs(3)
+        val alternate = withPageCounts(first, pageCount = 2, altPageCount = 3)
+        val alsoAlternate = withPageCounts(second, pageCount = 2, altPageCount = 4)
+        selectAlternate(alternate)
+        selectAlternate(alsoAlternate)
+        openSetlistOf(alternate, alsoAlternate)
+
+        readEntry(alternate)
+        pressViewerKey(ViewerKey.RIGHT)
+        pressViewerKey(ViewerKey.RIGHT)
+        // Page 3 exists only in the alternate.
+        assertPageFullyVisible(alternate, page = 2)
+
+        pressViewerKey(ViewerKey.RIGHT)
+        awaitViewer(alsoAlternate, page = 0)
+        repeat(3) { pressViewerKey(ViewerKey.RIGHT) }
+        assertPageFullyVisible(alsoAlternate, page = 3)
+        assertViewerButtonEnabled(ViewerButton.NEXT, enabled = false)
+
+        // Back across the boundary, onto the alternate's last Page.
+        repeat(3) { pressViewerKey(ViewerKey.LEFT) }
+        pressViewerKey(ViewerKey.LEFT)
+        awaitViewer(alternate, page = 2)
+        assertViewerFocusedPage(2)
+    }
+
+    @Test
+    fun eachEntryOpensInTheSelectedPartOnLaunchAndAfterACrossing() = runVglsUiTest {
+        val (first, second, _) = distinctSongs(3)
+        val withLyrics = withPageCounts(first, pageCount = 2, lyricPageCount = 3)
+        val noLyrics = withPageCounts(second, pageCount = 2, lyricPageCount = 0)
+        selectPart(Part.VOCAL)
+        openSetlistOf(withLyrics, noLyrics)
+
+        readEntry(withLyrics)
+        pressViewerKey(ViewerKey.RIGHT)
+        pressViewerKey(ViewerKey.RIGHT)
+        // Three lyric Pages, where Part C has two.
+        assertPageFullyVisible(withLyrics, page = 2)
+
+        pressViewerKey(ViewerKey.RIGHT)
+        awaitViewer(noLyrics, page = 0)
+        // No lyric Pages: Part C instead, with the banner that says so.
+        assertExistsWhenShown(NO_LYRICS)
+        pressViewerKey(ViewerKey.RIGHT)
+        assertPageFullyVisible(noLyrics, page = 1)
+        assertViewerButtonEnabled(ViewerButton.NEXT, enabled = false)
+    }
+
+    @Test
+    fun theTitleFollowsTheEntryAcrossASheetBoundary() = runVglsUiTest {
+        val (first, middle, last) = threeSongs()
+        openSetlistOf(first, middle, last)
+        readEntry(first)
+        showViewerChrome()
+        assertTitleAndSubtitle(first.name, "from ${first.gameName}")
+
+        pressViewerKey(ViewerKey.RIGHT)
+        pressViewerKey(ViewerKey.RIGHT)
+        awaitViewer(middle, page = 0)
+        showViewerChrome()
+
+        assertTitleAndSubtitle(middle.name, "from ${middle.gameName}")
     }
 
     @Test
@@ -210,6 +297,8 @@ class SetlistReaderScreenTest {
     }
 
     private companion object {
+        const val NO_LYRICS = "No lyrics available for this sheet."
+
         val PORTRAIT_WIDTH = 480.dp
         val PORTRAIT_HEIGHT = 700.dp
         val LANDSCAPE_WIDTH = 1000.dp

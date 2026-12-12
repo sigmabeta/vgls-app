@@ -70,8 +70,10 @@ import net.sigmabeta.sage.ui.vector
  *   while the strip is zoomed.
  * - In a Setlist ([ViewerState.setlist]), a Turn past either end of the Sheet, by button, key or
  *   pedal, opens the neighbouring entry instead: the next one on its first Page, the previous one on
- *   its last. That happens only while unzoomed, once the Sheet has opened; at the Setlist's ends the
- *   controls stop as they do at a Sheet's ends. Each entry gets a strip of its own.
+ *   its last. That happens only while unzoomed, once the Sheet has opened and the strip is laid out;
+ *   at the Setlist's ends the controls stop as they do at a Sheet's ends. Each Turn names the entry
+ *   it came from, so a second one sent before the reader moved on does nothing. Each entry gets a
+ *   strip of its own.
  * - Under inspection mode (previews and screenshots) there is no decoder, so the Pages are drawn as
  *   placeholder sheets.
  */
@@ -180,8 +182,12 @@ private fun BoxScope.SheetStrip(
     val opened = decoder.decoderOrNull
     val onPaper = remember(opened, sheetColorMode) { opened?.let { PaperDecoder(it, sheetColorMode) } }
     var isPlaced by remember { mutableStateOf(false) }
+    // Only at the Sheet's edge: the strip can't Turn that way, though it is laid out and can Turn the
+    // other way (a one-Page Sheet can't Turn at all). Before it is laid out, or while a resize holds
+    // it, it can't Turn either way, and that is no edge.
     val canTurnPastSheet = { direction: TurnDirection ->
-        opened != null && isPlaced && !strip.isZoomed && !strip.canTurn(direction) &&
+        val isLaidOut = strip.canTurnForward || strip.canTurnBackward || sheet.pageCount == 1
+        opened != null && isPlaced && isLaidOut && !strip.isZoomed && !strip.canTurn(direction) &&
             state.canTurnPastSheet(direction)
     }
     val turnsPastSheet = if (state.setlist == null) {
@@ -189,7 +195,7 @@ private fun BoxScope.SheetStrip(
     } else {
         Modifier
             .onPlaced { isPlaced = opened != null }
-            .turnsPastSheet(canTurnPastSheet, actionSink)
+            .turnsPastSheet(canTurnPastSheet, state.setlist.entryId, actionSink)
     }
     PageStrip(
         state = strip,
@@ -210,11 +216,12 @@ private fun BoxScope.SheetStrip(
  */
 private fun Modifier.turnsPastSheet(
     canTurnPastSheet: (TurnDirection) -> Boolean,
+    fromEntryId: Long?,
     actionSink: ActionSink,
 ) = onPreviewKeyEvent { event ->
     val direction = event.turnDirection() ?: return@onPreviewKeyEvent false
     if (!canTurnPastSheet(direction)) return@onPreviewKeyEvent false
-    if (event.type == KeyEventType.KeyDown) actionSink.sendAction(Action.TurnPastSheet(direction))
+    if (event.type == KeyEventType.KeyDown) actionSink.sendAction(Action.TurnPastSheet(direction, fromEntryId))
     true
 }
 
@@ -240,6 +247,7 @@ private fun BoxScope.TurnButtons(
         return
     }
     val scope = rememberCoroutineScope()
+    val fromEntryId = state.setlist?.entryId
     TurnButton(
         direction = TurnDirection.BACKWARD,
         canTurn = strip.canTurnBackward || canTurnPastSheet(TurnDirection.BACKWARD),
@@ -247,7 +255,7 @@ private fun BoxScope.TurnButtons(
         onClick = {
             actionSink.sendAction(Action.PrevButtonClicked)
             if (canTurnPastSheet(TurnDirection.BACKWARD)) {
-                actionSink.sendAction(Action.TurnPastSheet(TurnDirection.BACKWARD))
+                actionSink.sendAction(Action.TurnPastSheet(TurnDirection.BACKWARD, fromEntryId))
             } else {
                 scope.launch { strip.turn(TurnDirection.BACKWARD) }
             }
@@ -260,7 +268,7 @@ private fun BoxScope.TurnButtons(
         onClick = {
             actionSink.sendAction(Action.NextButtonClicked)
             if (canTurnPastSheet(TurnDirection.FORWARD)) {
-                actionSink.sendAction(Action.TurnPastSheet(TurnDirection.FORWARD))
+                actionSink.sendAction(Action.TurnPastSheet(TurnDirection.FORWARD, fromEntryId))
             } else {
                 scope.launch { strip.turn(TurnDirection.FORWARD) }
             }

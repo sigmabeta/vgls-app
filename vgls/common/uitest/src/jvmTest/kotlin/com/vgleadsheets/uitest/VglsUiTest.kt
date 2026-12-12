@@ -311,11 +311,26 @@ class VglsUiTest internal constructor(
     fun assertImageNameCaptionItemDisplayed(name: String, caption: String? = null) =
         assertItemDisplayed(ImageNameCaptionListModel::class, listOfNotNull(name, caption))
 
-    /** Presses [key] on the viewer's page strip. */
-    fun pressViewerKey(key: ViewerKey) {
-        strip().performKeyInput { pressKey(key.key) }
+    /** Presses [key] on the viewer's page strip, [times] times in a row with no frame between them. */
+    fun pressViewerKey(key: ViewerKey, times: Int = 1) {
+        strip().performKeyInput { repeat(times) { pressKey(key.key) } }
         compose.waitForIdle()
         pauseForObservation()
+    }
+
+    /** Taps the Sheet, which shows the app bars for a moment. */
+    fun showViewerChrome() {
+        strip().performTouchInput { click() }
+        compose.waitForIdle()
+        pauseForObservation()
+    }
+
+    /** Asserts that the top bar shows [title] over [subtitle], now or soon. */
+    fun assertTitleAndSubtitle(title: String, subtitle: String) {
+        waitForContent(title)
+        waitForContent(subtitle)
+        assertDisplayed(title)
+        assertDisplayed(subtitle)
     }
 
     /** Taps one of the viewer's Turn buttons, with a pointer, as a user would. */

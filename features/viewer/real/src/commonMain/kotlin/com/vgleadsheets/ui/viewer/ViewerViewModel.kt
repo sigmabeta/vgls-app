@@ -122,7 +122,7 @@ class ViewerViewModel(
             is Action.PrevButtonClicked, Action.NextButtonClicked -> onButtonClicked()
             is Action.LeftArrowPressed, Action.RightArrowPressed -> onButtonClicked()
             is Action.FocusedPageChanged -> updateState { it.copy(focusedPage = action.page) }
-            is Action.TurnPastSheet -> turnPastSheet(action.direction)
+            is Action.TurnPastSheet -> turnPastSheet(action.direction, action.fromEntryId)
         }
     }
 
@@ -281,8 +281,9 @@ class ViewerViewModel(
         openEntry(tapped, FIRST_PAGE)
     }
 
-    private fun turnPastSheet(direction: TurnDirection) {
-        val entry = cursor?.neighbour(direction) ?: return
+    private fun turnPastSheet(direction: TurnDirection, fromEntryId: Long?) {
+        val from = cursor?.takeIf { it.entryId == fromEntryId } ?: return
+        val entry = from.neighbour(direction) ?: return
         onButtonClicked()
         openEntry(entry, if (direction == TurnDirection.FORWARD) FIRST_PAGE else LAST_PAGE)
     }
