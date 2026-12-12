@@ -19,5 +19,13 @@ kotlin {
                 implementation(libs.sage.common.coroutines)
             }
         }
+        named("jvmTest") {
+            dependencies {
+                implementation(kotlin("test"))
+                implementation(libs.kotlinx.coroutines.core)
+                implementation(projects.vgls.common.database.api)
+                implementation(libs.okio)
+            }
+        }
     }
 }

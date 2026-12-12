@@ -17,12 +17,18 @@ import net.sigmabeta.sage.time.TimeProvider
  *
  * [catalogChanges] emits whenever the catalog's Songs change (a refresh), so a kept Setlist's Songs
  * are resolved again: a Song can gain an alternate, change its file, or leave the catalog.
+ * [catalogRefreshes] ticks once a refresh has also cleared the files of the Songs it changed.
  */
 class SetlistOfflineRepository(
     private val upkeepDataSource: SetlistUpkeepDataSource,
     private val songLookup: SongLookup,
     private val timeProvider: TimeProvider,
     private val catalogChanges: Flow<Any?> = flowOf(Unit),
+    /**
+     * Counts completed catalog refreshes. A refresh deletes the stored Sheets of the Songs it
+     * changed once its database writes are done, so the store is worth checking again after each.
+     */
+    val catalogRefreshes: Flow<Int> = flowOf(0),
 ) {
     /** Every kept Setlist, with its Songs resolved; re-emitted only when that changes. */
     fun getKept(): Flow<List<KeptSetlist>> = upkeepDataSource

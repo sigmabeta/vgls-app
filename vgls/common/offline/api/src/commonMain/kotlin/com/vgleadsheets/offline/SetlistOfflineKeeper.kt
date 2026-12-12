@@ -30,10 +30,12 @@ sealed interface SetlistOfflineStatus {
 
     /**
      * Kept offline: [downloaded] of its [required] Sheets are in the store. [unknownSongs] of its
-     * Songs are no longer in the catalog, so they are skipped and not counted.
+     * Songs are no longer in the catalog, so they are skipped and not counted. [paused] while Cancel
+     * holds it, whatever its [phase].
      */
     data class Kept(
         val phase: Phase,
+        val paused: Boolean,
         val downloaded: Int,
         val required: Int,
         val unknownSongs: Int,
@@ -49,8 +51,11 @@ sealed interface SetlistOfflineStatus {
         /** Cancelled: nothing downloads until Resume. */
         PAUSED,
 
-        /** Every Sheet is in the store. */
+        /** Every Sheet is in the store, paused or not. */
         DOWNLOADED,
+
+        /** It has no Sheets to keep: no entries, or only Songs the catalog no longer has. */
+        NOTHING_TO_DOWNLOAD,
 
         /** Sheets are missing because their downloads failed; they are tried again on the next change. */
         INCOMPLETE,

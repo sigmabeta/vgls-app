@@ -31,7 +31,7 @@ fun offlineSection(
     }
 
     is SetlistOfflineStatus.Kept ->
-        listOf(statusRow(status, stringProvider)) + keptActions(status.phase, stringProvider)
+        listOf(statusRow(status, stringProvider)) + keptActions(status, stringProvider)
 }
 
 private fun statusRow(status: SetlistOfflineStatus.Kept, stringProvider: StringProvider): ListModel {
@@ -43,6 +43,7 @@ private fun statusRow(status: SetlistOfflineStatus.Kept, stringProvider: StringP
         Phase.PAUSED -> stringProvider.getStringTwoArgs(VglsStringId.SETLIST_OFFLINE_PAUSED, done, of)
         Phase.DOWNLOADED -> stringProvider.getString(VglsStringId.SETLIST_OFFLINE_DOWNLOADED)
         Phase.INCOMPLETE -> stringProvider.getStringTwoArgs(VglsStringId.SETLIST_OFFLINE_INCOMPLETE, done, of)
+        Phase.NOTHING_TO_DOWNLOAD -> stringProvider.getString(VglsStringId.SETLIST_OFFLINE_NOTHING)
     }
     val caption = when (status.unknownSongs) {
         0 -> stringProvider.getString(VglsStringId.SETLIST_OFFLINE_KEPT)
@@ -57,14 +58,15 @@ private fun statusRow(status: SetlistOfflineStatus.Kept, stringProvider: StringP
     )
 }
 
-private fun keptActions(phase: Phase, stringProvider: StringProvider): List<ListModel> {
-    val pauseOrResume = when (phase) {
-        Phase.WAITING_FOR_CONNECTION, Phase.DOWNLOADING, Phase.INCOMPLETE ->
+/** Resume whenever Cancel holds it (even once everything is in); Cancel while Sheets are missing. */
+private fun keptActions(status: SetlistOfflineStatus.Kept, stringProvider: StringProvider): List<ListModel> {
+    val pauseOrResume = when {
+        status.paused -> Triple(Icon.Play, VglsStringId.CTA_SETLIST_DOWNLOAD_RESUME, SetlistOfflineAction.ResumeClicked)
+
+        status.phase in MISSING_SHEETS ->
             Triple(Icon.Pause, VglsStringId.CTA_SETLIST_DOWNLOAD_CANCEL, SetlistOfflineAction.CancelClicked)
 
-        Phase.PAUSED -> Triple(Icon.Play, VglsStringId.CTA_SETLIST_DOWNLOAD_RESUME, SetlistOfflineAction.ResumeClicked)
-
-        Phase.DOWNLOADED -> null
+        else -> null
     }
     val stop = Triple(Icon.Clear, VglsStringId.CTA_SETLIST_DOWNLOAD_STOP, SetlistOfflineAction.StopKeepingClicked)
     return listOfNotNull(pauseOrResume, stop).map { (icon, label, action) -> cta(icon, label, action, stringProvider) }
@@ -72,6 +74,8 @@ private fun keptActions(phase: Phase, stringProvider: StringProvider): List<List
 
 private fun cta(icon: Icon, label: VglsStringId, action: SageAction, stringProvider: StringProvider) =
     CtaListModel(icon = icon, name = stringProvider.getString(label), clickAction = action)
+
+private val MISSING_SHEETS = setOf(Phase.WAITING_FOR_CONNECTION, Phase.DOWNLOADING, Phase.INCOMPLETE)
 
 /** Clear of the entries' row ids, which are their positive database ids. */
 private const val STATUS_ROW_ID = -1L

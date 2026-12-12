@@ -1,5 +1,6 @@
 package com.vgleadsheets.di
 
+import com.vgleadsheets.AppForeground
 import com.vgleadsheets.downloader.NetworkSheetFetcher
 import com.vgleadsheets.downloader.SheetDownloader
 import com.vgleadsheets.downloader.SheetFetcher
@@ -65,7 +66,16 @@ object OfflineModule {
         coroutineScope: CoroutineScope,
         dispatchers: SageDispatchers,
         hatchet: Hatchet,
-    ): SetlistUpkeep = SetlistUpkeep(repository, store, networkStatusProvider, coroutineScope, dispatchers, hatchet)
+        appForeground: AppForeground,
+    ): SetlistUpkeep = SetlistUpkeep(
+        repository = repository,
+        store = store,
+        networkStatusProvider = networkStatusProvider,
+        foreground = appForeground.isForeground,
+        scope = coroutineScope,
+        dispatchers = dispatchers,
+        hatchet = hatchet,
+    )
 
     @Provides
     fun provideSetlistOfflineKeeper(upkeep: SetlistUpkeep): SetlistOfflineKeeper = upkeep

@@ -27,18 +27,21 @@ import com.vgleadsheets.network.VglsApi
 import com.vgleadsheets.network.model.ApiComposer
 import com.vgleadsheets.network.model.ApiSong
 import com.vgleadsheets.network.model.VglsApiGame
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.appcomm.rethrowIfCancelled
 import net.sigmabeta.sage.coroutines.SageDispatchers
 import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.time.TimeProvider
-import kotlin.time.Instant
 import java.util.Locale
+import kotlin.time.Instant
 
 class DbUpdater(
     private val vglsApi: VglsApi,
@@ -57,6 +60,14 @@ class DbUpdater(
     private val dbStatisticsDataSource: DbStatisticsDataSource,
     private val sheetDownloader: SheetDownloader,
 ) {
+    private val refreshesCompleted = MutableStateFlow(0)
+
+    /**
+     * How many refreshes have finished writing the catalog and deleting the stored Sheets of the
+     * Songs they changed; counts up from 0 once per completed refresh.
+     */
+    val completedRefreshes: StateFlow<Int> = refreshesCompleted
+
     suspend fun clearSheets() {
         gameDataSource.nukeTable()
         songDataSource.nukeTable()
@@ -226,6 +237,7 @@ class DbUpdater(
         }
 
         clearCachedPdfs(changedSongFilenames)
+        refreshesCompleted.update { it + 1 }
         true
     }
 

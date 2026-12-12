@@ -4,13 +4,13 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import com.vgleadsheets.appcomm.ActionDeserializer
 import com.vgleadsheets.database.android.UserContentDatabase
+import com.vgleadsheets.database.dao.SongDataSource
 import com.vgleadsheets.downloader.FakeSheetDownloader
+import com.vgleadsheets.downloader.SheetDownloader
 import com.vgleadsheets.downloader.SheetFetcher
 import com.vgleadsheets.downloader.SheetFileStore
-import com.vgleadsheets.downloader.VerifiedSheetFileStore
-import com.vgleadsheets.downloader.SheetDownloader
 import com.vgleadsheets.downloader.StorageDirectoryProvider
-import com.vgleadsheets.database.dao.SongDataSource
+import com.vgleadsheets.downloader.VerifiedSheetFileStore
 import com.vgleadsheets.environment.Environment
 import com.vgleadsheets.network.DisabledVgmMetadataApi
 import com.vgleadsheets.network.FakeModelGenerator
@@ -48,6 +48,7 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.createGraphFactory
 import dev.zacsweers.metrox.viewmodel.ViewModelGraph
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.appcomm.EventDispatcher
@@ -246,7 +247,15 @@ interface TestAppGraph : ViewModelGraph {
         coroutineScope: CoroutineScope,
         dispatchers: SageDispatchers,
         hatchet: Hatchet,
-    ): SetlistUpkeep = SetlistUpkeep(repository, store, networkStatusProvider, coroutineScope, dispatchers, hatchet)
+    ): SetlistUpkeep = SetlistUpkeep(
+        repository = repository,
+        store = store,
+        networkStatusProvider = networkStatusProvider,
+        foreground = flowOf(true),
+        scope = coroutineScope,
+        dispatchers = dispatchers,
+        hatchet = hatchet,
+    )
 
     @Provides
     fun provideSetlistOfflineKeeper(upkeep: SetlistUpkeep): SetlistOfflineKeeper = upkeep

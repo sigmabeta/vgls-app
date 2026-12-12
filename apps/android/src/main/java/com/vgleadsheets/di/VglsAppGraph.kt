@@ -2,6 +2,7 @@ package com.vgleadsheets.di
 
 import android.app.Application
 import android.content.Context
+import com.vgleadsheets.AppForeground
 import com.vgleadsheets.offline.OfflineDownloader
 import com.vgleadsheets.offline.SetlistUpkeep
 import com.vgleadsheets.remaster.ActivityDependencyInitializer
@@ -42,7 +43,8 @@ interface VglsAppGraph : ViewModelGraph {
     // Pulled by the WorkManager WorkerFactory in VglsApplication.
     val offlineDownloader: OfflineDownloader
 
-    // Started by VglsApplication with the process: keeps the kept Setlists offline while it lives.
+    // Started by VglsApplication when the first Activity is created: keeps the kept Setlists
+    // offline while the app is open.
     val setlistUpkeep: SetlistUpkeep
 
     // Bind the Application's Context unqualified — the single-scope graph has no @ApplicationContext
@@ -53,6 +55,9 @@ interface VglsAppGraph : ViewModelGraph {
 
     @DependencyGraph.Factory
     fun interface Factory {
-        fun create(@Provides application: Application): VglsAppGraph
+        fun create(
+            @Provides application: Application,
+            @Provides appForeground: AppForeground,
+        ): VglsAppGraph
     }
 }

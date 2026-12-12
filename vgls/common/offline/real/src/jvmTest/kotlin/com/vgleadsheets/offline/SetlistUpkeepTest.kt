@@ -1,0 +1,310 @@
+package com.vgleadsheets.offline
+
+import com.vgleadsheets.downloader.SheetFile
+import com.vgleadsheets.downloader.SheetFileStore
+import com.vgleadsheets.downloader.offlineSheetFiles
+import com.vgleadsheets.model.Song
+import com.vgleadsheets.offline.SetlistOfflineStatus.Phase
+import com.vgleadsheets.repository.SetlistOfflineRepository
+import com.vgleadsheets.repository.SongLookup
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import net.sigmabeta.sage.connectivity.NetworkStatus
+import net.sigmabeta.sage.connectivity.NetworkStatusProvider
+import net.sigmabeta.sage.coroutines.SageDispatchers
+import net.sigmabeta.sage.logging.BasicHatchet
+import net.sigmabeta.sage.time.TimeProvider
+import okio.Path
+import okio.Path.Companion.toPath
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+import com.vgleadsheets.model.setlist.SetlistUpkeep as StoredUpkeep
+
+/**
+ * The upkeep driver against an in-memory store: it survives errors, restarts a Sheet only when that
+ * Sheet stops being needed, re-checks the store after a catalog refresh, downloads only while the app
+ * is in the foreground, and labels each kept Setlist.
+ */
+class SetlistUpkeepTest {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val kept = MutableStateFlow<List<StoredUpkeep>>(emptyList())
+    private val catalog = ConcurrentHashMap<Long, Song>()
+    private val catalogChanges = MutableStateFlow(0)
+    private val refreshes = MutableStateFlow(0)
+    private val foreground = MutableStateFlow(true)
+    private val store = InMemoryStore()
+
+    private val upkeep = SetlistUpkeep(
+        repository = SetlistOfflineRepository(
+            upkeepDataSource = FakeUpkeepDataSource(kept),
+            songLookup = SongLookup { id -> catalog[id] },
+            timeProvider = FixedTime,
+            catalogChanges = catalogChanges,
+            catalogRefreshes = refreshes,
+        ),
+        store = store,
+        networkStatusProvider = AlwaysOnline,
+        foreground = foreground,
+        scope = scope,
+        dispatchers = SageDispatchers(Dispatchers.Default, Dispatchers.Default, Dispatchers.Default, Dispatchers.Default),
+        hatchet = BasicHatchet(),
+        retryDelay = 10.milliseconds,
+    )
+
+    @AfterTest
+    fun stop() = scope.cancel()
+
+    @Test
+    fun anErrorWhileCheckingTheStoreIsSurvivedAndTheUpkeepCarriesOn() = runBlocking<Unit> {
+        val song = song(1)
+        store.failNextRead = true
+        keep(1, song)
+
+        val job = upkeep.start()
+
+        awaitPhase(1, Phase.DOWNLOADED)
+        assertTrue(job.isActive)
+        val another = song(2)
+        keep(2, another)
+        awaitPhase(2, Phase.DOWNLOADED)
+    }
+
+    @Test
+    fun anErrorDuringTheSweepIsSurvived() = runBlocking<Unit> {
+        store.failSweep = true
+        keep(1, song(1))
+
+        val job = upkeep.start()
+
+        awaitPhase(1, Phase.DOWNLOADED)
+        assertTrue(job.isActive)
+    }
+
+    @Test
+    fun aReorderARepeatAnotherSetlistsPauseOrASongRowWriteLeavesTheSheetInFlight() = runBlocking<Unit> {
+        val first = song(1)
+        val second = song(2)
+        store.hold()
+        keep(1, first, second)
+        keep(2, second)
+        upkeep.start()
+        store.awaitRequests(1)
+
+        setEntries(1, second, first)
+        setEntries(1, second, first, first)
+        kept.update { all -> all.map { if (it.setlistId == 2L) it.copy(paused = true) else it } }
+        catalog[first.id] = first.copy(playCount = 1, lastDownloaded = 1)
+        catalogChanges.value++
+        awaitStatus(2) { it is SetlistOfflineStatus.Kept && it.paused }
+        store.releaseAll()
+
+        awaitPhase(1, Phase.DOWNLOADED)
+        assertEquals(emptyList(), store.cutOff.toList())
+        assertEquals(store.requests.distinct(), store.requests.toList(), "A Sheet was requested twice")
+        assertEquals(2 * first.offlineSheetFiles().size, store.requests.size)
+    }
+
+    @Test
+    fun pausingTheOnlySetlistThatNeedsTheSheetInFlightCutsItOff() = runBlocking<Unit> {
+        store.hold()
+        keep(1, song(1))
+        upkeep.start()
+        store.awaitRequests(1)
+
+        kept.update { all -> all.map { it.copy(paused = true) } }
+
+        withTimeout(WAIT) { while (store.cutOff.isEmpty()) kotlinx.coroutines.delay(5) }
+        awaitPhase(1, Phase.PAUSED)
+    }
+
+    @Test
+    fun aCompletedRefreshThatRemovedSheetsFetchesThemAgain() = runBlocking<Unit> {
+        val song = song(1)
+        val sheets = song.offlineSheetFiles().size
+        keep(1, song)
+        upkeep.start()
+        awaitPhase(1, Phase.DOWNLOADED)
+
+        store.hold()
+        store.present.clear()
+        refreshes.value++
+
+        awaitStatus(1) { it is SetlistOfflineStatus.Kept && it.phase == Phase.DOWNLOADING && it.downloaded == 0 }
+        store.releaseAll()
+        awaitPhase(1, Phase.DOWNLOADED)
+        assertEquals(2 * sheets, store.requests.size)
+    }
+
+    @Test
+    fun nothingDownloadsWhileTheAppIsInTheBackground() = runBlocking<Unit> {
+        foreground.value = false
+        keep(1, song(1))
+        upkeep.start()
+
+        val run = withTimeout(WAIT) { upkeep.lastRun.first { it != null && !it.canDownload && it.wanted > 0 } }
+
+        assertEquals(false, run?.canDownload)
+        assertEquals(0, store.requests.size)
+        foreground.value = true
+        awaitPhase(1, Phase.DOWNLOADED)
+    }
+
+    @Test
+    fun aPausedSetlistWithEverySheetPresentReadsDownloaded() = runBlocking<Unit> {
+        val song = song(1)
+        store.present += song.offlineSheetFiles()
+        keep(1, song)
+        kept.update { all -> all.map { it.copy(paused = true) } }
+        upkeep.start()
+
+        val status = awaitPhase(1, Phase.DOWNLOADED)
+
+        assertTrue(status.paused)
+    }
+
+    @Test
+    fun anEmptySetlistOrOneOfUnknownSongsHasNothingToDownload() = runBlocking<Unit> {
+        keep(1)
+        kept.update { it + StoredUpkeep(setlistId = 2, paused = false, songIds = listOf(UNKNOWN_SONG)) }
+        upkeep.start()
+
+        awaitPhase(1, Phase.NOTHING_TO_DOWNLOAD)
+        val unknown = awaitPhase(2, Phase.NOTHING_TO_DOWNLOAD)
+        assertEquals(1, unknown.unknownSongs)
+    }
+
+    private fun song(id: Long) = Song(
+        id = id,
+        name = "Song $id",
+        filename = "Game - Song $id",
+        gameId = 1,
+        gameName = "Game",
+        game = null,
+        hasVocals = false,
+        pageCount = 1,
+        altPageCount = 0,
+        lyricPageCount = 0,
+        composers = null,
+        playCount = 0,
+        isFavorite = false,
+        isAvailableOffline = false,
+        isAltSelected = false,
+        lastModifiedOnServer = 0,
+        lastDownloaded = 0,
+    ).also { catalog[id] = it }
+
+    private fun keep(setlistId: Long, vararg songs: Song) = kept.update {
+        it + StoredUpkeep(setlistId = setlistId, paused = false, songIds = songs.map(Song::id))
+    }
+
+    private fun setEntries(setlistId: Long, vararg songs: Song) = kept.update { all ->
+        all.map { if (it.setlistId == setlistId) it.copy(songIds = songs.map(Song::id)) else it }
+    }
+
+    private suspend fun awaitStatus(setlistId: Long, predicate: (SetlistOfflineStatus) -> Boolean) =
+        withTimeout(WAIT) { upkeep.status(setlistId).first(predicate) }
+
+    private suspend fun awaitPhase(setlistId: Long, phase: Phase) =
+        awaitStatus(setlistId) { it is SetlistOfflineStatus.Kept && it.phase == phase } as SetlistOfflineStatus.Kept
+
+    /** A store of Sheet names that can be made to hold downloads, throw once, or fail its sweep. */
+    private class InMemoryStore : SheetFileStore {
+        val present: MutableSet<SheetFile> = ConcurrentHashMap.newKeySet()
+        val requests = CopyOnWriteArrayList<SheetFile>()
+        val cutOff = CopyOnWriteArrayList<SheetFile>()
+
+        @Volatile var failNextRead = false
+
+        @Volatile var failSweep = false
+
+        @Volatile private var gate: CompletableDeferred<Unit>? = null
+
+        fun hold() {
+            gate = CompletableDeferred()
+        }
+
+        fun releaseAll() {
+            gate?.complete(Unit)
+            gate = null
+        }
+
+        suspend fun awaitRequests(count: Int) = withTimeout(WAIT) {
+            while (requests.size < count) kotlinx.coroutines.delay(5)
+        }
+
+        override fun pathOf(file: SheetFile): Path = "/store/${file.fileName}/${file.partApiId}.pdf".toPath()
+
+        override fun isReadable(file: SheetFile): Boolean {
+            check(!failNextRead.also { failNextRead = false }) { "The file went away while it was read." }
+            return file in present
+        }
+
+        override suspend fun ensure(file: SheetFile): Boolean {
+            if (file in present) return false
+            download(file)
+            return true
+        }
+
+        override suspend fun download(file: SheetFile) {
+            requests += file
+            try {
+                gate?.await()
+            } catch (e: CancellationException) {
+                cutOff += file
+                throw e
+            }
+            present += file
+        }
+
+        override fun clearInterruptedDownloads() = check(!failSweep) { "A folder went away during the sweep." }
+    }
+
+    private class FakeUpkeepDataSource(
+        private val kept: MutableStateFlow<List<StoredUpkeep>>,
+    ) : com.vgleadsheets.database.source.SetlistUpkeepDataSource {
+        override fun getKept() = kept
+
+        override suspend fun keep(setlistId: Long, timeMs: Long) = Unit
+
+        override suspend fun setPaused(setlistId: Long, paused: Boolean) = Unit
+
+        override suspend fun release(setlistId: Long) = Unit
+    }
+
+    private object AlwaysOnline : NetworkStatusProvider {
+        override val status = MutableStateFlow(NetworkStatus.ONLINE)
+
+        override suspend fun checkApiAvailability() = Unit
+    }
+
+    private object FixedTime : TimeProvider {
+        override fun now() = Instant.fromEpochMilliseconds(0)
+
+        override fun localDateFromString(date: String) = null
+
+        override fun longDateTextFromMillis(timestamp: Long) = null
+
+        override fun longDateTimeText(instant: Instant) = ""
+    }
+
+    private companion object {
+        val WAIT = 5.seconds
+        const val UNKNOWN_SONG = 999L
+    }
+}

@@ -277,18 +277,23 @@ object RepositoryModule {
         timeProvider,
     )
 
-    /** The catalog's highest Song id stands in for "the Songs changed": Room re-runs it on every change. */
+    /**
+     * The catalog's highest Song id stands in for "the Songs changed": Room re-runs it on every change.
+     * The updater's completed refreshes say when a refresh has also deleted the Sheets it changed.
+     */
     @Provides
     @SingleIn(AppScope::class)
     fun provideSetlistOfflineRepository(
         setlistUpkeepDataSource: SetlistUpkeepDataSource,
         songDataSource: SongDataSource,
         timeProvider: TimeProvider,
+        dbUpdater: DbUpdater,
     ): SetlistOfflineRepository = SetlistOfflineRepository(
         setlistUpkeepDataSource,
         SongLookup(songDataSource::getOneByIdOrNull),
         timeProvider,
         catalogChanges = songDataSource.getHighestId(),
+        catalogRefreshes = dbUpdater.completedRefreshes,
     )
 
     @Provides

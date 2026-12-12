@@ -6,10 +6,10 @@ import com.vgleadsheets.downloader.RealSheetDownloader
 import com.vgleadsheets.downloader.SheetDownloader
 import com.vgleadsheets.downloader.SheetFetcher
 import com.vgleadsheets.downloader.SheetFileStore
-import com.vgleadsheets.downloader.VerifiedSheetFileStore
-import com.vgleadsheets.network.SheetDownloadApi
 import com.vgleadsheets.downloader.StorageDirectoryProvider
+import com.vgleadsheets.downloader.VerifiedSheetFileStore
 import com.vgleadsheets.jvm.JvmOfflineWorkScheduler
+import com.vgleadsheets.network.SheetDownloadApi
 import com.vgleadsheets.offline.OfflineDownloader
 import com.vgleadsheets.offline.OfflineWorkScheduler
 import com.vgleadsheets.offline.SetlistOfflineKeeper
@@ -23,6 +23,7 @@ import dev.zacsweers.metro.Named
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.flowOf
 import net.sigmabeta.sage.connectivity.NetworkStatusProvider
 import net.sigmabeta.sage.coroutines.SageDispatchers
 import net.sigmabeta.sage.di.AppScope
@@ -103,7 +104,15 @@ object JvmDataModule {
         coroutineScope: CoroutineScope,
         dispatchers: SageDispatchers,
         hatchet: Hatchet,
-    ): SetlistUpkeep = SetlistUpkeep(repository, store, networkStatusProvider, coroutineScope, dispatchers, hatchet)
+    ): SetlistUpkeep = SetlistUpkeep(
+        repository = repository,
+        store = store,
+        networkStatusProvider = networkStatusProvider,
+        foreground = flowOf(true),
+        scope = coroutineScope,
+        dispatchers = dispatchers,
+        hatchet = hatchet,
+    )
 
     @Provides
     fun provideSetlistOfflineKeeper(upkeep: SetlistUpkeep): SetlistOfflineKeeper = upkeep

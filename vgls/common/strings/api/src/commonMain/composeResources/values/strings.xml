@@ -51,6 +51,7 @@
     <string name="setlist_offline_downloading">Downloading %1$s of %2$s</string>
     <string name="setlist_offline_paused">Paused · %1$s of %2$s downloaded</string>
     <string name="setlist_offline_downloaded">Downloaded</string>
+    <string name="setlist_offline_nothing">Nothing to download</string>
     <string name="setlist_offline_incomplete">Downloaded %1$s of %2$s · some Sheets failed</string>
     <string name="setlist_offline_kept">Kept available offline while the app is open</string>
     <string name="setlist_offline_unknown_song">1 unknown Song skipped</string>
