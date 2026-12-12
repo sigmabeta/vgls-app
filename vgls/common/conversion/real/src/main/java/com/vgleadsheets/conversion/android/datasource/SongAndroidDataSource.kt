@@ -21,6 +21,8 @@ SongDataSource {
         .getOneByIdOrNull(id)
         ?.let { convert.entityToModel(it) }
 
+    override suspend fun getIdsByFilename(filename: String) = roomImpl.getIdsByFilename(filename)
+
     override fun getFavorites() = roomImpl
         .getFavorites()
         .mapListTo { convert.entityToModel(it) }

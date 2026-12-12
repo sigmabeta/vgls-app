@@ -76,6 +76,7 @@ object AndroidDatabaseModule {
             UserContentMigrations.AddedOfflineGames,
             UserContentMigrations.AddedSetlists,
             UserContentMigrations.AddedSetlistUpkeep,
+            UserContentMigrations.AddedRetainedSheets,
         )
         .openHelperFactory(sqlOpenHelperFactory)
         .build()

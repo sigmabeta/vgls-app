@@ -46,6 +46,9 @@ class OfflineRepository(
             songDataSource.getOneByIdSync(it.id)
         }
 
+    /** The ids of the Songs with an Offline mark of their own, whether or not the catalog has them. */
+    suspend fun getOfflineSongIds(): List<Long> = offlineSongDataSource.getAll().first().map { it.id }
+
     fun isOfflineSong(id: Long) = offlineSongDataSource.isOfflineSong(id)
 
     suspend fun addOfflineComposer(id: Long) {

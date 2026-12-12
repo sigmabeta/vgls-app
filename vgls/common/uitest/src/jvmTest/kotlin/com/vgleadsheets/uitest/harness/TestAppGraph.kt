@@ -30,6 +30,7 @@ import com.vgleadsheets.remaster.home.RandomProvider
 import com.vgleadsheets.remaster.home.SystemRandomProvider
 import com.vgleadsheets.repository.OfflineRepository
 import com.vgleadsheets.repository.SetlistOfflineRepository
+import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.repository.SetlistRepository
 import com.vgleadsheets.repository.SongRepository
 import com.vgleadsheets.repository.DbUpdater
@@ -124,7 +125,7 @@ interface TestAppGraph : ViewModelGraph {
     /** Keeps the kept Setlists offline; `runVglsUiTest` starts it, as each app does once its UI is up. */
     val setlistUpkeep: SetlistUpkeep
 
-    /** The catalog refresh, which deletes the stored Sheets of the Songs it changes. */
+    /** The catalog refresh, which outdates kept Songs' Sheets and deletes the others' when it changes them. */
     val dbUpdater: DbUpdater
 
     /** The app-lifetime scope; cancelled when the test ends, so no work outlives its test. */
@@ -246,6 +247,7 @@ interface TestAppGraph : ViewModelGraph {
     fun provideSetlistUpkeep(
         repository: SetlistOfflineRepository,
         store: SheetFileStore,
+        retention: SheetRetention,
         networkStatusProvider: NetworkStatusProvider,
         coroutineScope: CoroutineScope,
         dispatchers: SageDispatchers,
@@ -253,6 +255,7 @@ interface TestAppGraph : ViewModelGraph {
     ): SetlistUpkeep = SetlistUpkeep(
         repository = repository,
         store = store,
+        retention = retention,
         networkStatusProvider = networkStatusProvider,
         foreground = flowOf(true),
         scope = coroutineScope,
@@ -274,7 +277,9 @@ interface TestAppGraph : ViewModelGraph {
     fun provideSheetDecoderSource(
         songRepository: SongRepository,
         urlInfoProvider: UrlInfoProvider,
-    ): FlatColourSheetDecoderSource = FlatColourSheetDecoderSource(songRepository, urlInfoProvider)
+        retention: SheetRetention,
+        network: NetworkStatusProvider,
+    ): FlatColourSheetDecoderSource = FlatColourSheetDecoderSource(songRepository, urlInfoProvider, retention, network)
 
     // --- What the apps' AppModules bind ---
 
@@ -382,16 +387,16 @@ interface TestAppGraph : ViewModelGraph {
     @SingleIn(AppScope::class)
     fun provideOfflineDownloader(
         offlineRepository: OfflineRepository,
-        sheetDownloader: SheetDownloader,
+        sheetRetention: SheetRetention,
         threeTenTime: TimeProvider,
         hatchet: Hatchet,
         updateManager: UpdateManager,
     ): OfflineDownloader = OfflineDownloader(
         offlineRepo = offlineRepository,
-        sheetDownloader = sheetDownloader,
+        sheetRetention = sheetRetention,
         threeTenTime = threeTenTime,
         hatchet = hatchet,
-        updateManager = updateManager,
+        refreshCatalog = updateManager::refreshAndAwait,
     )
 
     @Provides

@@ -21,6 +21,8 @@ class FakeDataSource(
 
     override suspend fun getOneByIdOrNull(id: Long): Song? = unused()
 
+    override suspend fun getIdsByFilename(filename: String): List<Long> = unused()
+
     override fun getFavorites(): Flow<List<Song>> = unused()
     override fun searchByName(name: String): Flow<List<Song>> = unused()
     override fun getSongsForGame(gameId: Long): Flow<List<Song>> = unused()

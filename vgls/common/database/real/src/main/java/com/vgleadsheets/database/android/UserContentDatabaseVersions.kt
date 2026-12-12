@@ -32,4 +32,15 @@ object UserContentDatabaseVersions {
     val ADD_SETLIST_UPKEEP_SQL = listOf(
         "CREATE TABLE IF NOT EXISTS `setlist_upkeep` (`setlistId` INTEGER NOT NULL, `paused` INTEGER NOT NULL, `requestedAt` INTEGER NOT NULL, PRIMARY KEY(`setlistId`), FOREIGN KEY(`setlistId`) REFERENCES `setlist`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
     )
+
+    /**
+     *  - Added the "retained_sheet" table: the last verified copy of each kept Sheet.
+     */
+    const val ADDED_RETAINED_SHEETS = 7
+
+    /** The table added in [ADDED_RETAINED_SHEETS], shared and copied as [ADD_SETLISTS_SQL] is. */
+    @Suppress("MaxLineLength")
+    val ADD_RETAINED_SHEETS_SQL = listOf(
+        "CREATE TABLE IF NOT EXISTS `retained_sheet` (`songId` INTEGER NOT NULL, `partApiId` TEXT NOT NULL, `isAlternate` INTEGER NOT NULL, `fileName` TEXT NOT NULL, `verifiedAt` INTEGER NOT NULL, `outdated` INTEGER NOT NULL, PRIMARY KEY(`songId`, `partApiId`, `isAlternate`))",
+    )
 }

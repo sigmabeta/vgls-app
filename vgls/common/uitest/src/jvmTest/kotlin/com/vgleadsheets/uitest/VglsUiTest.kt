@@ -279,6 +279,11 @@ class VglsUiTest internal constructor(
     /** Navigates to the viewer on [song]'s 0-based [page] by its route, without waiting for the Sheet. */
     fun navigateToViewer(song: Song, page: Int) {
         waitForContent(APP_NAME)
+        routeToViewer(song, page)
+    }
+
+    /** Follows the route to the viewer on [song]'s 0-based [page] from whatever screen is open. */
+    fun routeToViewer(song: Song, page: Int) {
         compose.runOnUiThread {
             graph.eventDispatcher.sendEvent(
                 SageEvent.NavigateTo(Destination.SONG_VIEWER.forTwoArgs(song.id, page.toLong()), source = "uitest"),

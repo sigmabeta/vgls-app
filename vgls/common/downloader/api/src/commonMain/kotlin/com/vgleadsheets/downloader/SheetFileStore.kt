@@ -13,6 +13,12 @@ interface SheetFileStore {
     /** Where [file] lives in the store. */
     fun pathOf(file: SheetFile): Path
 
+    /** The file that lives at [path] in the store, or null when [path] is not where a Sheet lives. */
+    fun fileAt(path: Path): SheetFile?
+
+    /** Every Sheet in the store, whole or not; never a download's temporary file. Blocking file IO. */
+    fun storedFiles(): List<SheetFile>
+
     /** True when [file] is in the store and reads as a PDF. Blocking file IO. */
     fun isReadable(file: SheetFile): Boolean
 
@@ -27,6 +33,25 @@ interface SheetFileStore {
      * new one is whole and readable. Throws, keeping the old copy, when it is not.
      */
     suspend fun download(file: SheetFile)
+
+    /** Deletes [file] from the store, waiting for any download of it to finish first. */
+    suspend fun delete(file: SheetFile)
+
+    /**
+     * Deletes [file] only if [unwanted] says so when asked: after any download of it has finished,
+     * and while no other download or delete of it can start, so nothing that lands or changes in
+     * between is lost. Returns whether it deleted. [unwanted] must not call this store for [file].
+     */
+    suspend fun deleteIf(file: SheetFile, unwanted: suspend () -> Boolean): Boolean
+
+    /**
+     * [deleteIf] without waiting: while a download or delete of [file] is under way, returns false at
+     * once and leaves it, for a later caller to decide.
+     */
+    suspend fun deleteIfIdle(file: SheetFile, unwanted: suspend () -> Boolean): Boolean
+
+    /** Deletes every file of the Song whose Sheets are stored under [fileName]. Blocking file IO. */
+    fun deleteAll(fileName: String)
 
     /** Deletes what downloads cut short (by a crash or a killed process) left behind. Blocking file IO. */
     fun clearInterruptedDownloads()

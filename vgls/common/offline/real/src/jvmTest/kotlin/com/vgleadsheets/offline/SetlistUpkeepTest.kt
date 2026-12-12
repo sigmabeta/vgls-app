@@ -1,11 +1,16 @@
 package com.vgleadsheets.offline
 
+import com.vgleadsheets.repository.RetainingSheetRetention
 import com.vgleadsheets.downloader.SheetFile
 import com.vgleadsheets.downloader.SheetFileStore
 import com.vgleadsheets.downloader.offlineSheetFiles
 import com.vgleadsheets.model.Song
 import com.vgleadsheets.offline.SetlistOfflineStatus.Phase
+import com.vgleadsheets.database.source.RetainedSheetDataSource
+import com.vgleadsheets.model.RetainedSheet
 import com.vgleadsheets.repository.SetlistOfflineRepository
+import com.vgleadsheets.downloader.SheetRetention
+import com.vgleadsheets.repository.CatalogFileNames
 import com.vgleadsheets.repository.SongLookup
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -51,6 +56,8 @@ class SetlistUpkeepTest {
     private val refreshes = MutableStateFlow(0)
     private val foreground = MutableStateFlow(true)
     private val store = InMemoryStore()
+    private val records = InMemoryRecords()
+    private val protectedReads = AtomicInteger()
 
     private val upkeep = SetlistUpkeep(
         repository = SetlistOfflineRepository(
@@ -61,6 +68,22 @@ class SetlistUpkeepTest {
             catalogRefreshes = refreshes,
         ),
         store = store,
+        retention = RetainingSheetRetention(
+            store = store,
+            records = records,
+            protectedSongs = {
+                protectedReads.incrementAndGet()
+                kept.value.flatMapTo(HashSet()) { it.songIds }
+            },
+            fileNames = object : CatalogFileNames {
+                override suspend fun all(): Set<String> = emptySet()
+
+                override suspend fun songsUsing(fileName: String): Set<Long> = emptySet()
+            },
+            hatchet = BasicHatchet(),
+            timeProvider = FixedTime,
+            updates = scope,
+        ),
         networkStatusProvider = AlwaysOnline,
         foreground = foreground,
         scope = scope,
@@ -155,6 +178,65 @@ class SetlistUpkeepTest {
         store.releaseAll()
         awaitPhase(1, Phase.DOWNLOADED)
         assertEquals(2 * sheets, store.requests.size)
+    }
+
+    @Test
+    fun anOutdatedRecordShowsItsSheetsAsUpdatePendingWhileTheWorkerDownloadsTheirUpdate() = runBlocking<Unit> {
+        val song = song(1)
+        val sheets = song.offlineSheetFiles().size
+        keep(1, song)
+        upkeep.start()
+        awaitPhase(1, Phase.DOWNLOADED)
+        assertEquals(sheets, records.getAll().value.size)
+
+        store.hold()
+        records.markOutdated(listOf(song.id))
+
+        // Only the records changed, but the Sheets stopped being current: the worker starts over.
+        val pending = awaitStatus(1) { it is SetlistOfflineStatus.Kept && it.updatePending == sheets }
+        pending as SetlistOfflineStatus.Kept
+        assertEquals(Phase.DOWNLOADED, pending.phase)
+        assertEquals(sheets, pending.downloaded)
+        store.awaitRequests(sheets + 1)
+
+        store.releaseAll()
+        awaitStatus(1) { it is SetlistOfflineStatus.Kept && it.updatePending == 0 }
+        assertEquals(2 * sheets, store.requests.size)
+    }
+
+    @Test
+    fun aRecordChangeThatLeavesItsSheetCurrentRechecksOnlyThatSheetAndStartsNoPass() = runBlocking<Unit> {
+        val first = song(1)
+        val second = song(2)
+        keep(1, first, second)
+        upkeep.start()
+        awaitPhase(1, Phase.DOWNLOADED)
+        val run = withTimeout(WAIT) { upkeep.lastRun.first { it != null && it.wanted > 0 } }
+        kotlinx.coroutines.delay(SETTLE_MS)
+        store.reads.set(0)
+
+        records.record(records.getAll().value.first().copy(verifiedAt = 1))
+
+        withTimeout(WAIT) { while (store.reads.get() == 0) kotlinx.coroutines.delay(5) }
+        kotlinx.coroutines.delay(SETTLE_MS)
+        assertEquals(1, store.reads.get())
+        assertEquals(run, upkeep.lastRun.value)
+    }
+
+    @Test
+    fun aPassReadsTheKeptSongsAndTheRecordsOnceNotOncePerSheet() = runBlocking<Unit> {
+        val first = song(1)
+        val second = song(2)
+        val sheets = first.offlineSheetFiles().size + second.offlineSheetFiles().size
+        keep(1, first, second)
+
+        upkeep.start()
+        awaitPhase(1, Phase.DOWNLOADED)
+
+        assertEquals(sheets, records.getAll().value.size)
+        assertTrue(protectedReads.get() < sheets, "kept Songs read ${protectedReads.get()} times for $sheets Sheets")
+        val allReads = records.allReads.get()
+        assertTrue(allReads < sheets, "all records read $allReads times for $sheets Sheets")
     }
 
     @Test
@@ -303,6 +385,9 @@ class SetlistUpkeepTest {
         val active = AtomicInteger()
         val mostActive = AtomicInteger()
 
+        /** How many times the store has been asked whether a Sheet is readable. */
+        val reads = AtomicInteger()
+
         @Volatile var failNextRead = false
 
         @Volatile var cancelNextRead = false
@@ -326,7 +411,12 @@ class SetlistUpkeepTest {
 
         override fun pathOf(file: SheetFile): Path = "/store/${file.fileName}/${file.partApiId}.pdf".toPath()
 
+        override fun fileAt(path: Path): SheetFile? = null
+
+        override fun storedFiles(): List<SheetFile> = emptyList()
+
         override fun isReadable(file: SheetFile): Boolean {
+            reads.incrementAndGet()
             check(!failNextRead.also { failNextRead = false }) { "The file went away while it was read." }
             if (cancelNextRead) {
                 cancelNextRead = false
@@ -357,6 +447,19 @@ class SetlistUpkeepTest {
         }
 
         override fun clearInterruptedDownloads() = check(!failSweep) { "A folder went away during the sweep." }
+
+        override suspend fun delete(file: SheetFile) {
+            present -= file
+        }
+
+        override suspend fun deleteIf(file: SheetFile, unwanted: suspend () -> Boolean) =
+            unwanted().also { if (it) present -= file }
+
+        override suspend fun deleteIfIdle(file: SheetFile, unwanted: suspend () -> Boolean) = deleteIf(file, unwanted)
+
+        override fun deleteAll(fileName: String) {
+            present.removeAll { it.fileName == fileName }
+        }
     }
 
     private class FakeUpkeepDataSource(
@@ -390,5 +493,44 @@ class SetlistUpkeepTest {
     private companion object {
         val WAIT = 5.seconds
         const val UNKNOWN_SONG = 999L
+
+        /** Long enough for a check the upkeep started to finish. */
+        const val SETTLE_MS = 200L
+    }
+}
+
+/** Retained-Sheet records in memory, keyed as the table is. */
+private class InMemoryRecords : RetainedSheetDataSource {
+    private val rows = MutableStateFlow<List<RetainedSheet>>(emptyList())
+
+    /** How many times every record has been asked for. */
+    val allReads = AtomicInteger()
+
+    override fun getAll() = rows.also { allReads.incrementAndGet() }
+
+    override suspend fun getOne(songId: Long, partApiId: String, isAlternate: Boolean) = rows.value.firstOrNull {
+        it.songId == songId && it.partApiId == partApiId && it.isAlternate == isAlternate
+    }
+
+    override suspend fun songsNaming(fileName: String, partApiId: String, isAlternate: Boolean) = rows.value
+        .filter { it.fileName == fileName && it.partApiId == partApiId && it.isAlternate == isAlternate }
+        .mapTo(HashSet()) { it.songId }
+
+    override suspend fun record(sheet: RetainedSheet) = rows.update { all ->
+        all.filterNot {
+            it.songId == sheet.songId && it.partApiId == sheet.partApiId && it.isAlternate == sheet.isAlternate
+        } + sheet
+    }
+
+    override suspend fun markOutdated(songIds: Collection<Long>) = rows.update { all ->
+        all.map { if (it.songId in songIds) it.copy(outdated = true) else it }
+    }
+
+    override suspend fun removeOne(songId: Long, partApiId: String, isAlternate: Boolean) = rows.update { all ->
+        all.filterNot { it.songId == songId && it.partApiId == partApiId && it.isAlternate == isAlternate }
+    }
+
+    override suspend fun remove(songIds: Collection<Long>) = rows.update { all ->
+        all.filterNot { it.songId in songIds }
     }
 }

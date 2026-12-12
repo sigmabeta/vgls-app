@@ -20,9 +20,8 @@ import java.util.concurrent.ConcurrentHashMap
  * error, an unreadable response, cancellation) deletes the temporary file and leaves the target as
  * it was. Downloads and ensures of one target take turns, so a Sheet is never fetched twice at once.
  *
- * Other code deletes and writes these files too (a catalog refresh clears a Song's folder; the viewer
- * writes a Sheet directly), so reading a file that disappears counts as "not readable", never as an
- * error.
+ * A catalog refresh can delete a Song's files while they are read ([deleteAll]), so reading a file
+ * that disappears counts as "not readable", never as an error.
  */
 class VerifiedSheetFileStore(
     private val fileSystem: FileSystem,
@@ -39,6 +38,22 @@ class VerifiedSheetFileStore(
         file.isAlternate,
     )
 
+    /** Read back from the path's Song directory and file name; null unless [pathOf] gives [path] back. */
+    override fun fileAt(path: Path): SheetFile? {
+        val songDirectory = path.parent?.takeIf { it.parent == storageDirectoryProvider.getStorageDirectory() / PDFS }
+        val part = path.name.removeSuffix(PDF_EXTENSION).removeSuffix(true.altSuffix())
+        val isAlternate = path.name.removeSuffix(PDF_EXTENSION).endsWith(true.altSuffix())
+        return songDirectory?.let { SheetFile(it.name, part, isAlternate) }?.takeIf { pathOf(it) == path }
+    }
+
+    @Suppress("SwallowedException") // a directory that vanished or can't be read lists nothing
+    override fun storedFiles(): List<SheetFile> = try {
+        val pdfs = storageDirectoryProvider.getStorageDirectory() / PDFS
+        fileSystem.listOrNull(pdfs).orEmpty().flatMap { fileSystem.listOrNull(it).orEmpty() }.mapNotNull(::fileAt)
+    } catch (e: IOException) {
+        emptyList()
+    }
+
     /**
      * Whether the Sheet is on disk as a whole PDF: it starts with `%PDF-` and has `%%EOF` within its
      * last [TAIL_BYTES] bytes, which a file cut short by an interrupted write does not.
@@ -52,6 +67,30 @@ class VerifiedSheetFileStore(
     }
 
     override suspend fun download(file: SheetFile) = lockFor(pathOf(file)).withLock { downloadLocked(file) }
+
+    override suspend fun delete(file: SheetFile) = lockFor(pathOf(file)).withLock {
+        fileSystem.delete(pathOf(file), mustExist = false)
+    }
+
+    override suspend fun deleteIf(file: SheetFile, unwanted: suspend () -> Boolean) =
+        lockFor(pathOf(file)).withLock {
+            unwanted().also { if (it) fileSystem.delete(pathOf(file), mustExist = false) }
+        }
+
+    override suspend fun deleteIfIdle(file: SheetFile, unwanted: suspend () -> Boolean): Boolean {
+        val lock = lockFor(pathOf(file))
+        if (!lock.tryLock()) return false
+        return try {
+            unwanted().also { if (it) fileSystem.delete(pathOf(file), mustExist = false) }
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    override fun deleteAll(fileName: String) {
+        val songDirectory = storageDirectoryProvider.getStorageDirectory() / PDFS / fileName
+        fileSystem.deleteRecursively(songDirectory, mustExist = false)
+    }
 
     /**
      * Removes temporary files left by downloads that stopped without cleaning up (the process died).
@@ -135,6 +174,7 @@ class VerifiedSheetFileStore(
         const val TAIL_BYTES = 1024L
 
         private const val PDFS = "pdfs"
+        private const val PDF_EXTENSION = ".pdf"
         private val PDF_MAGIC = "%PDF-".encodeToByteArray()
         private val PDF_END = "%%EOF".encodeToByteArray()
     }

@@ -91,7 +91,7 @@ class SetlistRepository(
         setlistDataSource.removeEntry(setlistId, entryId, now())
     }
 
-    /** Deletes the Setlist with [id], entries and all. */
+    /** Deletes the Setlist with [id], entries, offline request and all. No Sheet file is deleted. */
     suspend fun delete(id: Long) {
         setlistDataSource.deleteSetlist(id)
     }

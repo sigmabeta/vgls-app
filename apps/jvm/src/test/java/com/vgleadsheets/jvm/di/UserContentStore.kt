@@ -2,6 +2,7 @@ package com.vgleadsheets.jvm.di
 
 import com.vgleadsheets.conversion.android.converter.SetlistConverter
 import com.vgleadsheets.conversion.android.datasource.SetlistAndroidDataSource
+import com.vgleadsheets.conversion.android.datasource.RetainedSheetAndroidDataSource
 import com.vgleadsheets.conversion.android.datasource.SetlistUpkeepAndroidDataSource
 import com.vgleadsheets.database.android.UserContentDatabase
 import com.vgleadsheets.repository.SetlistOfflineRepository
@@ -32,11 +33,15 @@ class UserContentStore private constructor(
         flowOf(0L),
     )
 
+    val setlistUpkeep = SetlistUpkeepAndroidDataSource(database.setlistUpkeepDao())
+
     val setlistOffline = SetlistOfflineRepository(
-        SetlistUpkeepAndroidDataSource(database.setlistUpkeepDao()),
+        setlistUpkeep,
         SongLookup { null },
         clock,
     )
+
+    val retainedSheets = RetainedSheetAndroidDataSource(database.retainedSheetDao())
 
     override fun close() = database.close()
 

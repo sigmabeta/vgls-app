@@ -1,0 +1,358 @@
+package com.vgleadsheets.jvm.di
+
+import com.vgleadsheets.repository.RetainingSheetRetention
+import com.vgleadsheets.conversion.android.converter.ComposerAliasConverter
+import com.vgleadsheets.conversion.android.converter.ComposerConverter
+import com.vgleadsheets.conversion.android.converter.GameAliasConverter
+import com.vgleadsheets.conversion.android.converter.GameConverter
+import com.vgleadsheets.conversion.android.converter.OfflineComposerConverter
+import com.vgleadsheets.conversion.android.converter.OfflineGameConverter
+import com.vgleadsheets.conversion.android.converter.OfflineSongConverter
+import com.vgleadsheets.conversion.android.converter.OfflineUpdateResultConverter
+import com.vgleadsheets.conversion.android.converter.SongAliasConverter
+import com.vgleadsheets.conversion.android.converter.SongConverter
+import com.vgleadsheets.conversion.android.converter.TagKeyConverter
+import com.vgleadsheets.conversion.android.converter.TagValueConverter
+import com.vgleadsheets.conversion.android.di.DataSourceModule
+import com.vgleadsheets.database.android.VglsDatabase
+import com.vgleadsheets.downloader.SheetFetcher
+import com.vgleadsheets.downloader.SheetFile
+import com.vgleadsheets.downloader.SheetFileStore
+import com.vgleadsheets.downloader.StorageDirectoryProvider
+import com.vgleadsheets.downloader.VerifiedSheetFileStore
+import com.vgleadsheets.model.Part
+import com.vgleadsheets.network.VglsApi
+import com.vgleadsheets.network.model.ApiDigest
+import com.vgleadsheets.network.model.ApiSong
+import com.vgleadsheets.network.model.VglsApiGame
+import com.vgleadsheets.repository.DbUpdater
+import com.vgleadsheets.repository.KeptSongs
+import com.vgleadsheets.repository.OfflineRepository
+import com.vgleadsheets.downloader.SheetRetention
+import com.vgleadsheets.repository.SongRepository
+import com.vgleadsheets.repository.di.RepositoryModule
+import com.vgleadsheets.offline.OfflineDownloader
+import com.vgleadsheets.offline.SetlistUpkeep
+import com.vgleadsheets.repository.SetlistOfflineRepository
+import com.vgleadsheets.repository.SongFileNames
+import com.vgleadsheets.repository.SongLookup
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
+import net.sigmabeta.sage.connectivity.NetworkStatus
+import net.sigmabeta.sage.connectivity.NetworkStatusProvider
+import net.sigmabeta.sage.coroutines.SageDispatchers
+import net.sigmabeta.sage.logging.BasicHatchet
+import okio.BufferedSink
+import okio.FileSystem
+import okio.Path
+import okio.Path.Companion.toOkioPath
+import java.io.Closeable
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+
+/**
+ * The app's Sheet keeping over real files and databases: the catalog and user-content databases on
+ * disk, the verified Sheet store over a temporary directory, a catalog refresh fed by a [publish]ed
+ * digest, and a PDF server whose Sheets have as many Pages as a spec says. [restart] closes the
+ * user-content database and builds the store and its keepers again over the same files, as a new
+ * process would.
+ */
+class RetentionRig(root: File) : Closeable {
+    val server = PdfServer()
+    private val clock = StepClock()
+    private val dispatchers = Dispatchers.IO.let { SageDispatchers(it, it, it, it) }
+    private val catalog: VglsDatabase = JvmDatabaseModule.provideVglsDatabase(File(root, "catalog").apply { mkdirs() })
+    private val userContentFile = File(root, "user-content")
+    private val storageDirectory: Path = File(root, "files").apply { mkdirs() }.toOkioPath()
+    private var digest = ApiDigest(composers = emptyList(), games = emptyList())
+
+    val songs = DataSourceModule.songDataSource(SongConverter(), catalog.songDao())
+
+    var userContent: UserContentStore = UserContentStore.open(userContentFile, clock)
+        private set
+
+    var store: VerifiedSheetFileStore = newStore()
+        private set
+
+    var offlineRepository: OfflineRepository = newOfflineRepository()
+        private set
+
+    /** Runs the updates the retention starts in the background; cancelled on [close]. */
+    private val updates = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    var retention: SheetRetention = newRetention()
+        private set
+
+    val songRepository: SongRepository
+        get() = RepositoryModule.provideSongRepository(
+            songs,
+            DataSourceModule.songAliasDataSource(SongAliasConverter(), catalog.songAliasDao()),
+            DataSourceModule.alternateSettingDataSource(userContent.database.alternateSettingDao()),
+        )
+
+    /** What the server's catalog says from now on: these Songs, all in one Game. */
+    fun publish(vararg songs: ApiSong) {
+        digest = ApiDigest(
+            composers = emptyList(),
+            games = listOf(VglsApiGame(game_id = GAME_ID, game_name = GAME_NAME, songs = songs.toList())),
+        )
+    }
+
+    private val refreshes = MutableStateFlow(0)
+
+    /**
+     * Runs a catalog refresh to the end against the [publish]ed digest, handing the Songs it changed
+     * to [retention] (the rig's own unless a spec stands in for it).
+     */
+    suspend fun refresh(retention: SheetRetention = this.retention) {
+        check(updater(retention).refresh().first()) { "The catalog refresh did not complete." }
+        refreshes.update { it + 1 }
+    }
+
+    /** The kept Setlists' upkeep as the apps build it, always online and in the foreground. */
+    fun upkeep(scope: CoroutineScope) = SetlistUpkeep(
+        repository = SetlistOfflineRepository(
+            userContent.setlistUpkeep,
+            SongLookup(songs::getOneByIdOrNull),
+            clock,
+            catalogChanges = songs.getHighestId(),
+            catalogRefreshes = refreshes,
+        ),
+        store = store,
+        retention = retention,
+        networkStatusProvider = object : NetworkStatusProvider {
+            override val status = MutableStateFlow(NetworkStatus.ONLINE)
+
+            override suspend fun checkApiAvailability() = Unit
+        },
+        foreground = flowOf(true),
+        scope = scope,
+        dispatchers = dispatchers,
+        hatchet = BasicHatchet(),
+    )
+
+    /** The offline downloader as the apps build it, refreshing the catalog first. */
+    fun offlineDownloader() = OfflineDownloader(
+        offlineRepo = offlineRepository,
+        sheetRetention = retention,
+        threeTenTime = clock,
+        hatchet = BasicHatchet(),
+        refreshCatalog = {
+            refresh()
+            true
+        },
+    )
+
+    /** Saves a Setlist with [songId] as its only entry and keeps it offline; returns its id. */
+    suspend fun keepInSetlist(songId: Long): Long {
+        val id = userContent.setlists.createSetlistWithSong(songId) { "Setlist $it" }.id
+        userContent.setlistOffline.keep(id)
+        return id
+    }
+
+    /** Gives [songId] an ordinary Offline mark. */
+    suspend fun markOffline(songId: Long) = offlineRepository.addOfflineSong(songId)
+
+    /** The Pages in the PDF at [file]'s place in the store. */
+    fun pagesOf(file: SheetFile): Int = pagesIn(store.pathOf(file))
+
+    fun exists(file: SheetFile) = FileSystem.SYSTEM.exists(store.pathOf(file))
+
+    /** Overwrites [file] in the store with bytes that are not a PDF. */
+    fun corrupt(file: SheetFile) = FileSystem.SYSTEM.write(store.pathOf(file)) { writeUtf8("<html>Not found</html>") }
+
+    /** Leaves a download's temporary file beside [file], as a process killed mid-download does. */
+    fun leaveInterruptedDownload(file: SheetFile): Path {
+        val partial = store.pathOf(file).let { it.parent!! / "${it.name}.cut${VerifiedSheetFileStore.TEMP_SUFFIX}" }
+        FileSystem.SYSTEM.createDirectories(partial.parent!!)
+        FileSystem.SYSTEM.write(partial) { writeUtf8("%PDF-1.4\n") }
+        return partial
+    }
+
+    fun restart() {
+        userContent.close()
+        userContent = UserContentStore.open(userContentFile, clock)
+        store = newStore()
+        offlineRepository = newOfflineRepository()
+        retention = newRetention()
+    }
+
+    override fun close() {
+        updates.cancel()
+        userContent.close()
+        catalog.close()
+    }
+
+    private fun newStore() = VerifiedSheetFileStore(
+        FileSystem.SYSTEM,
+        object : StorageDirectoryProvider {
+            override fun getStorageDirectory() = storageDirectory
+        },
+        server,
+    )
+
+    private fun newOfflineRepository() = OfflineRepository(
+        songs,
+        DataSourceModule.composerDataSource(ComposerConverter(), catalog.composerDao()),
+        DataSourceModule.gameDataSource(GameConverter(), catalog.gameDao()),
+        DataSourceModule.offlineSongDataSource(userContent.database.offlineSongDao(), OfflineSongConverter()),
+        DataSourceModule.offlineComposerDataSource(
+            userContent.database.offlineComposerDao(),
+            OfflineComposerConverter(),
+        ),
+        DataSourceModule.offlineGameDataSource(userContent.database.offlineGameDao(), OfflineGameConverter()),
+        DataSourceModule.offlineUpdateResultDataSource(catalog.offlineUpdateDao(), OfflineUpdateResultConverter()),
+        DataSourceModule.dbstatsDataSource(catalog.dbStatisticsDao()),
+        clock,
+    )
+
+    /** While true, the retention's deletes fail, as deleting a file another process has open does on Windows. */
+    @Volatile
+    var deletesFail = false
+
+    private fun newRetention(): SheetRetention = RetainingSheetRetention(
+        store = object : SheetFileStore by store {
+            override suspend fun delete(file: SheetFile) {
+                if (deletesFail) throw IOException("$file is open in another process.")
+                store.delete(file)
+            }
+
+            override suspend fun deleteIf(file: SheetFile, unwanted: suspend () -> Boolean): Boolean {
+                if (deletesFail) throw IOException("$file is open in another process.")
+                return store.deleteIf(file, unwanted)
+            }
+
+            override suspend fun deleteIfIdle(file: SheetFile, unwanted: suspend () -> Boolean): Boolean {
+                if (deletesFail) throw IOException("$file is open in another process.")
+                return store.deleteIfIdle(file, unwanted)
+            }
+        },
+        records = userContent.retainedSheets,
+        protectedSongs = KeptSongs(
+            DataSourceModule.offlineSongDataSource(userContent.database.offlineSongDao(), OfflineSongConverter()),
+            DataSourceModule.offlineGameDataSource(userContent.database.offlineGameDao(), OfflineGameConverter()),
+            DataSourceModule.offlineComposerDataSource(
+                userContent.database.offlineComposerDao(),
+                OfflineComposerConverter(),
+            ),
+            songs,
+            userContent.setlistUpkeep,
+        ),
+        fileNames = SongFileNames(songs),
+        timeProvider = clock,
+        hatchet = BasicHatchet(),
+        updates = updates,
+    )
+
+    private fun updater(retention: SheetRetention): DbUpdater = RepositoryModule.provideDbUpdater(
+        vglsApi = object : VglsApi {
+            override suspend fun getDigest() = digest
+
+            override suspend fun getLastUpdateTime() = error("Not asked for by a refresh.")
+        },
+        transactionDao = catalog.transactionDao(),
+        threeTenTime = clock,
+        dispatchers = dispatchers,
+        hatchet = BasicHatchet(),
+        composerAliasDataSource = DataSourceModule.composerAliasDataSource(
+            ComposerAliasConverter(),
+            catalog.composerAliasDao(),
+        ),
+        composerDataSource = DataSourceModule.composerDataSource(ComposerConverter(), catalog.composerDao()),
+        dbStatisticsDataSource = DataSourceModule.dbstatsDataSource(catalog.dbStatisticsDao()),
+        gameAliasDataSource = DataSourceModule.gameAliasDataSource(GameAliasConverter(), catalog.gameAliasDao()),
+        gameDataSource = DataSourceModule.gameDataSource(GameConverter(), catalog.gameDao()),
+        songDataSource = songs,
+        tagKeyDataSource = DataSourceModule.tagKeyDataSource(TagKeyConverter(), catalog.tagKeyDao()),
+        tagValueDataSource = DataSourceModule.tagValueDataSource(TagValueConverter(), catalog.tagValueDao()),
+        songAliasDataSource = DataSourceModule.songAliasDataSource(SongAliasConverter(), catalog.songAliasDao()),
+        sheetRetention = retention,
+    )
+
+    /**
+     * Serves each Sheet as a small, real PDF with as many Pages as [pages] says for its file name (1
+     * when it says nothing), fails every download while [failing], cuts each short while [cutShort],
+     * and holds each while a spec [hold]s them.
+     */
+    class PdfServer : SheetFetcher {
+        val pages: MutableMap<String, Int> = ConcurrentHashMap()
+
+        /** Every Sheet asked for, in order, whether it then arrived or not. */
+        val fetches: MutableList<SheetFile> = CopyOnWriteArrayList()
+
+        @Volatile
+        var failing = false
+
+        /** While true, each Sheet arrives cut short: its start without its end. */
+        @Volatile
+        var cutShort = false
+
+        @Volatile
+        private var gate: CompletableDeferred<Unit>? = null
+
+        /** Makes downloads wait until [release]; one that is never released never completes. */
+        fun hold() {
+            gate = CompletableDeferred()
+        }
+
+        fun release() {
+            gate?.complete(Unit)
+            gate = null
+        }
+
+        override suspend fun fetch(file: SheetFile, sink: BufferedSink) {
+            fetches += file
+            gate?.await()
+            if (failing) throw IOException("The PDF server failed $file.")
+            val pdf = pdfWithPages(pages[file.fileName] ?: 1)
+            sink.writeUtf8(if (cutShort) pdf.take(pdf.length / 2) else pdf)
+        }
+    }
+
+    companion object {
+        const val GAME_ID = 2L
+        const val GAME_NAME = "Game"
+
+        /**
+         * A Song with no vocals: kept offline as one Sheet per instrument part, and one more for each
+         * part's alternate when it has [altPageCount] alternate Pages.
+         */
+        fun apiSong(id: Long, filename: String, pageCount: Int, lastModified: String, altPageCount: Int = 0) = ApiSong(
+            id = id,
+            filename = filename,
+            parts = Part.entries.minus(Part.VOCAL).map { it.apiId }.toSet(),
+            name = "Tune $id",
+            pageCount = pageCount,
+            altPageCount = altPageCount,
+            lyricsPageCount = 0,
+            composers = emptyList(),
+            tags = emptyMap(),
+            lastModified = lastModified,
+        )
+
+        /** Part C's plain Sheet in the file [fileName]. */
+        fun partC(fileName: String) = SheetFile(fileName, Part.C.apiId, isAlternate = false)
+
+        fun pdfWithPages(count: Int) = listOf(
+            "%PDF-1.4",
+            "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj",
+            "2 0 obj << /Type /Pages /Count $count >> endobj",
+            "trailer << /Root 1 0 R >>",
+            "%%EOF",
+        ).joinToString(separator = "\n", postfix = "\n")
+
+        fun pagesIn(path: Path): Int = FileSystem.SYSTEM.read(path) { readUtf8() }
+            .let { Regex("/Count (\\d+)").find(it) }
+            ?.groupValues?.get(1)?.toInt()
+            ?: error("$path is not one of the server's PDFs.")
+    }
+}

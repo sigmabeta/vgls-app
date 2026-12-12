@@ -2,7 +2,6 @@ package com.vgleadsheets.di
 
 import com.vgleadsheets.AppForeground
 import com.vgleadsheets.downloader.NetworkSheetFetcher
-import com.vgleadsheets.downloader.SheetDownloader
 import com.vgleadsheets.downloader.SheetFetcher
 import com.vgleadsheets.downloader.SheetFileStore
 import com.vgleadsheets.downloader.StorageDirectoryProvider
@@ -13,6 +12,7 @@ import com.vgleadsheets.offline.SetlistOfflineKeeper
 import com.vgleadsheets.offline.SetlistUpkeep
 import com.vgleadsheets.repository.OfflineRepository
 import com.vgleadsheets.repository.SetlistOfflineRepository
+import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.repository.UpdateManager
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
@@ -33,16 +33,16 @@ object OfflineModule {
     @SingleIn(AppScope::class)
     fun provideOfflineDownloader(
         offlineRepository: OfflineRepository,
-        sheetDownloader: SheetDownloader,
+        sheetRetention: SheetRetention,
         threeTenTime: TimeProvider,
         hatchet: Hatchet,
         updateManager: UpdateManager,
     ): OfflineDownloader = OfflineDownloader(
         offlineRepo = offlineRepository,
-        sheetDownloader = sheetDownloader,
+        sheetRetention = sheetRetention,
         threeTenTime = threeTenTime,
         hatchet = hatchet,
-        updateManager = updateManager,
+        refreshCatalog = updateManager::refreshAndAwait,
     )
 
     @Provides
@@ -62,6 +62,7 @@ object OfflineModule {
     fun provideSetlistUpkeep(
         repository: SetlistOfflineRepository,
         store: SheetFileStore,
+        retention: SheetRetention,
         networkStatusProvider: NetworkStatusProvider,
         coroutineScope: CoroutineScope,
         dispatchers: SageDispatchers,
@@ -70,6 +71,7 @@ object OfflineModule {
     ): SetlistUpkeep = SetlistUpkeep(
         repository = repository,
         store = store,
+        retention = retention,
         networkStatusProvider = networkStatusProvider,
         foreground = appForeground.isForeground,
         scope = coroutineScope,

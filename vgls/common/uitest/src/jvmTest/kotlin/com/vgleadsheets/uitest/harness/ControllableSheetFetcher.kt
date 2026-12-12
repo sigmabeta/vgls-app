@@ -5,13 +5,15 @@ import com.vgleadsheets.downloader.SheetFile
 import kotlinx.coroutines.CompletableDeferred
 import okio.BufferedSink
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * The PDF server the UI specs download Sheets from. Every Sheet is a small, real one-page PDF. A spec
- * can [hold] downloads, so they wait until it lets them through one at a time ([releaseOne]) or all
- * at once ([releaseAll]), and can make them [fail].
+ * The PDF server the UI specs download Sheets from. Every Sheet is a small, real PDF of one Page, or
+ * of as many as [pages] says for its file name. A spec can [hold] downloads, so they wait until it
+ * lets them through one at a time ([releaseOne]) or all at once ([releaseAll]), and can make them
+ * [fail].
  */
 class ControllableSheetFetcher : SheetFetcher {
     private val lock = Any()
@@ -20,6 +22,9 @@ class ControllableSheetFetcher : SheetFetcher {
     private val waiting = ArrayDeque<CompletableDeferred<Unit>>()
 
     private val requests = AtomicInteger()
+
+    /** How many Pages the Sheets of each file name have; one when it says nothing. */
+    val pages: MutableMap<String, Int> = ConcurrentHashMap()
 
     /** Every Sheet served whole, in the order served. */
     val served: MutableList<SheetFile> = CopyOnWriteArrayList()
@@ -43,7 +48,7 @@ class ControllableSheetFetcher : SheetFetcher {
             }
         }
         if (synchronized(lock) { failing }) throw IOException("The fake PDF server failed $file.")
-        sink.write(ONE_PAGE_PDF)
+        sink.write(pdfWithPages(pages[file.fileName] ?: 1))
         served += file
     }
 
@@ -65,15 +70,22 @@ class ControllableSheetFetcher : SheetFetcher {
     /** Makes downloads fail ([failing] true) or succeed again. */
     fun fail(failing: Boolean) = synchronized(lock) { this.failing = failing }
 
-    private companion object {
-        /** A minimal one-page PDF: what the store checks for is `%PDF-` at its start and `%%EOF` at its end. */
-        val ONE_PAGE_PDF = listOf(
+    companion object {
+        /**
+         * A minimal PDF claiming [count] Pages: what the store checks for is `%PDF-` at its start and
+         * `%%EOF` at its end, and what [pagesIn] reads back is its `/Count`.
+         */
+        fun pdfWithPages(count: Int): ByteArray = listOf(
             "%PDF-1.4",
             "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj",
-            "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj",
+            "2 0 obj << /Type /Pages /Kids [3 0 R] /Count $count >> endobj",
             "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >> endobj",
             "trailer << /Root 1 0 R >>",
             "%%EOF",
         ).joinToString(separator = "\n", postfix = "\n").encodeToByteArray()
+
+        /** The Pages a PDF this server served says it has. */
+        fun pagesIn(pdf: String): Int = Regex("/Count (\\d+)").find(pdf)?.groupValues?.get(1)?.toInt()
+            ?: error("Not a PDF this server served.")
     }
 }
