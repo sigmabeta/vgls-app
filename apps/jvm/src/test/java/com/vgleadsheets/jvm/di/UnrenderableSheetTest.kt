@@ -36,7 +36,8 @@ class UnrenderableSheetTest {
             rig.refresh()
 
             val opened = rig.retention.open(SONG_ID, new) { throw IOException("No network.") }
-            handler(rig).onRenderFailed(opened.path, IllegalArgumentException("PDF only has 2 pages, can't render page 2."))
+            val pastTheEnd = IllegalArgumentException("PDF only has 2 pages, can't render page 2.")
+            handler(rig).onRenderFailed(opened.path, pastTheEnd)
 
             assertEquals(old, rig.retention.readableCopy(SONG_ID, new))
             assertEquals(2, rig.pagesOf(old))

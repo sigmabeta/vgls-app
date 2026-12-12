@@ -77,25 +77,34 @@ class RetainingSheetRetention(
      * A retained copy may have other Pages than the catalog says, so the reader takes its Pages from
      * the opened document.
      */
-    @Suppress("TooGenericExceptionCaught") // any failure to update leaves the older copy to read
     override suspend fun open(songId: Long, file: SheetFile, beforeDownload: () -> Unit): SheetFileResult {
         val record = keptRecordOf(songId, file)
         val outdated = record != null && record.outdated && record.fileName == file.fileName
-        if (!outdated && store.isReadable(file)) return SheetFileResult(store.pathOf(file), SheetSourceType.DISK)
         val older = record?.file()?.takeIf(store::isReadable)
-        if (older == null) {
-            beforeDownload()
-            download(songId, file)
-            return SheetFileResult(store.pathOf(file), SheetSourceType.NETWORK)
+        return when {
+            !outdated && store.isReadable(file) -> SheetFileResult(store.pathOf(file), SheetSourceType.DISK)
+
+            older == null -> {
+                beforeDownload()
+                download(songId, file)
+                SheetFileResult(store.pathOf(file), SheetSourceType.NETWORK)
+            }
+
+            else -> updateOr(older) {
+                beforeDownload()
+                keepCurrent(songId, file)
+                SheetFileResult(store.pathOf(file), SheetSourceType.NETWORK)
+            }
         }
-        return try {
-            beforeDownload()
-            keepCurrent(songId, file)
-            SheetFileResult(store.pathOf(file), SheetSourceType.NETWORK)
-        } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            SheetFileResult(store.pathOf(older), SheetSourceType.DISK)
-        }
+    }
+
+    /** What [update] opens, or the [older] copy when it fails. */
+    @Suppress("TooGenericExceptionCaught") // any failure to update leaves the older copy to read
+    private suspend fun updateOr(older: SheetFile, update: suspend () -> SheetFileResult): SheetFileResult = try {
+        update()
+    } catch (e: Exception) {
+        if (e is CancellationException) throw e
+        SheetFileResult(store.pathOf(older), SheetSourceType.DISK)
     }
 
     /** How the store holds [file], given its Song's [record] (null when it has none). */
@@ -182,14 +191,14 @@ class RetainingSheetRetention(
      * only copy. A readable file stays too, as the failure is then not the download's.
      */
     override suspend fun discardUnrenderable(path: Path, cause: Throwable): Boolean {
-        if (cause is IllegalArgumentException) return false
-        val file = store.fileAt(path) ?: return false
-        if (file.isNamed()) return false
-        val keptNames = protectedSongs.songIds().mapNotNullTo(HashSet()) { fileNames.of(it) }
-        if (file.fileName in keptNames || store.isReadable(file)) return false
-        store.delete(file)
-        return true
+        val file = store.fileAt(path)?.takeUnless { cause is IllegalArgumentException }
+        val discard = file != null && !file.isNamed() && !file.isKeptSongsCurrent() && !store.isReadable(file)
+        if (discard) store.delete(checkNotNull(file))
+        return discard
     }
+
+    private suspend fun SheetFile.isKeptSongsCurrent() =
+        protectedSongs.songIds().any { fileNames.of(it) == fileName }
 
     /**
      * Lists the store before reading the catalog and the records, so a file that lands meanwhile

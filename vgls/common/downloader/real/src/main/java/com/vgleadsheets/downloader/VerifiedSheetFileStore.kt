@@ -38,13 +38,12 @@ class VerifiedSheetFileStore(
         file.isAlternate,
     )
 
+    /** Read back from the path's Song directory and file name; null unless [pathOf] gives [path] back. */
     override fun fileAt(path: Path): SheetFile? {
-        val songDirectory = path.parent ?: return null
-        if (songDirectory.parent != storageDirectoryProvider.getStorageDirectory() / PDFS) return null
-        val part = path.name.removeSuffix(PDF_EXTENSION).takeIf { it != path.name } ?: return null
-        val isAlternate = part.endsWith(true.altSuffix())
-        val file = SheetFile(songDirectory.name, part.removeSuffix(true.altSuffix()), isAlternate)
-        return file.takeIf { pathOf(it) == path }
+        val songDirectory = path.parent?.takeIf { it.parent == storageDirectoryProvider.getStorageDirectory() / PDFS }
+        val part = path.name.removeSuffix(PDF_EXTENSION).removeSuffix(true.altSuffix())
+        val isAlternate = path.name.removeSuffix(PDF_EXTENSION).endsWith(true.altSuffix())
+        return songDirectory?.let { SheetFile(it.name, part, isAlternate) }?.takeIf { pathOf(it) == path }
     }
 
     @Suppress("SwallowedException") // a directory that vanished or can't be read lists nothing

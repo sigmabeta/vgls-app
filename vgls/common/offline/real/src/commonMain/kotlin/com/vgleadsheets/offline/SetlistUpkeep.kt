@@ -235,8 +235,9 @@ class SetlistUpkeep(
     }
 
     /**
-     * Downloads [songId]'s [file] if it is not current, recording it if [kept] names the Song. A failure, even a cancellation not aimed at
-     * this download, is logged, and leaves any retained copy as it was.
+     * Downloads [songId]'s [file] if it is not current, recording it if [kept] names the Song. A
+     * failure, even a cancellation not aimed at this download, is logged, and leaves any retained
+     * copy as it was.
      */
     @Suppress("TooGenericExceptionCaught") // a failed Sheet must not stop the others
     private suspend fun fetch(file: SheetFile, songId: Long, kept: Set<Long>) {

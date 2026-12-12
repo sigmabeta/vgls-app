@@ -234,7 +234,8 @@ class SetlistUpkeepTest {
 
         assertEquals(sheets, records.getAll().value.size)
         assertTrue(protectedReads.get() < sheets, "kept Songs read ${protectedReads.get()} times for $sheets Sheets")
-        assertTrue(records.allReads.get() < sheets, "all records read ${records.allReads.get()} times for $sheets Sheets")
+        val allReads = records.allReads.get()
+        assertTrue(allReads < sheets, "all records read $allReads times for $sheets Sheets")
     }
 
     @Test
