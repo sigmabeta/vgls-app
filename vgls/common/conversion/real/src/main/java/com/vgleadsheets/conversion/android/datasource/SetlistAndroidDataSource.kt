@@ -34,6 +34,17 @@ class SetlistAndroidDataSource(
     override suspend fun addEntry(setlistId: Long, songId: Long, timeMs: Long) =
         roomImpl.appendEntry(setlistId, songId, timeMs)
 
+    override suspend fun renameSetlist(id: Long, name: String, timeMs: Long) =
+        roomImpl.rename(id, name, timeMs)
+
+    override suspend fun reorderEntries(setlistId: Long, entryIdsInOrder: List<Long>, timeMs: Long) =
+        roomImpl.reorderEntries(setlistId, entryIdsInOrder, timeMs)
+
+    override suspend fun removeEntry(setlistId: Long, entryId: Long, timeMs: Long) =
+        roomImpl.removeEntry(setlistId, entryId, timeMs)
+
+    override suspend fun deleteSetlist(id: Long) = roomImpl.delete(id)
+
     /** The Song is resolved above this layer, against the catalog; it starts unresolved. */
     private fun SetlistEntryEntity.toModel() = SetlistEntry(
         id = id,
