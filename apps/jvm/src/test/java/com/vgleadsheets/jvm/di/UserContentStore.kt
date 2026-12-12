@@ -5,6 +5,7 @@ import com.vgleadsheets.conversion.android.datasource.SetlistAndroidDataSource
 import com.vgleadsheets.database.android.UserContentDatabase
 import com.vgleadsheets.repository.SetlistRepository
 import com.vgleadsheets.repository.SongLookup
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.datetime.LocalDate
 import net.sigmabeta.sage.time.TimeProvider
 import java.io.Closeable
@@ -26,6 +27,7 @@ class UserContentStore private constructor(
         SetlistAndroidDataSource(database.setlistDao(), SetlistConverter()),
         SongLookup { null },
         clock,
+        flowOf(0L),
     )
 
     override fun close() = database.close()

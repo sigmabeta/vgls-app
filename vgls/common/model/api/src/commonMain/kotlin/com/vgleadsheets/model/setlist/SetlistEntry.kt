@@ -14,4 +14,7 @@ data class SetlistEntry(
     val songId: Long,
     val position: Int,
     val song: Song? = null,
-)
+) {
+    /** True once the catalog no longer has the entry's Song: the list shows Unknown Song, the reader omits it. */
+    val isUnknown: Boolean get() = song == null
+}

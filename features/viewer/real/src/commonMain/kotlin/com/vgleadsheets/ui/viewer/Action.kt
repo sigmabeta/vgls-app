@@ -19,4 +19,10 @@ sealed class Action : SageAction() {
      * (a pedal bounce, a key repeat, two quick taps), the Turn is stale and does nothing.
      */
     data class TurnPastSheet(val direction: TurnDirection, val fromEntryId: Long?) : Action()
+
+    /**
+     * The musician chose Skip on the Setlist entry [entryId], whose Sheet could not be opened: leave it
+     * out of the rest of this reading pass and move on to the next entry the reader can open.
+     */
+    data class SkipEntry(val entryId: Long) : Action()
 }

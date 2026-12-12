@@ -103,6 +103,32 @@ class SetlistEntriesScreenTest {
         assertImageNameCaptionItemDisplayed(UNKNOWN_SONG)
     }
 
+    @Test
+    fun anUnknownEntryStaysInItsPlaceBetweenTheEntriesAroundIt() = runVglsUiTest {
+        val (first, dropped, last) = distinctSongs(3)
+        openSetlist(saveSetlist(first, dropped, last), first)
+
+        forgetSong(dropped)
+
+        assertDisplayedFromTopToBottom(first.name, UNKNOWN_SONG, last.name)
+    }
+
+    @Test
+    fun aRefreshThatDropsASongTurnsItsEntryUnknownWhileTheSetlistIsOpen() = runVglsUiTest {
+        val first = songWith { it.id > 0 }
+        val second = songWith { it.id > 0 && it.name != first.name }
+        openSetlist(saveSetlist(first, second), first)
+
+        forgetSong(first)
+        waitForContent(UNKNOWN_SONG)
+        assertImageNameCaptionItemDisplayed(UNKNOWN_SONG)
+        assertImageNameCaptionItemDisplayed(second.name, second.gameName)
+
+        rememberSong(first)
+        waitForContent(first.name)
+        assertImageNameCaptionItemDisplayed(first.name, first.gameName)
+    }
+
     /** On the Setlists index: creates the next Setlist (its expected [name]) and comes back. */
     private fun VglsUiTest.newSetlist(name: String) {
         clickCta("New Setlist")

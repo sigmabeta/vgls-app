@@ -74,4 +74,42 @@ class SetlistCursorTest {
         assertEquals(30L, moved.current?.id)
         assertEquals(20L, moved.neighbour(TurnDirection.BACKWARD)?.id)
     }
+
+    @Test
+    fun anEntrySkippedForThePassIsPassedOverInBothDirections() {
+        val list = entries(1, 2, 3)
+
+        val forward = SetlistCursor.over(list, entryId = 10, skipped = setOf(20L))
+        val backward = SetlistCursor.over(list, entryId = 30, skipped = setOf(20L))
+
+        assertEquals(30L, forward.neighbour(TurnDirection.FORWARD)?.id)
+        assertEquals(10L, backward.neighbour(TurnDirection.BACKWARD)?.id)
+    }
+
+    @Test
+    fun aSkippedEntryIsNotShownAndLeavesTheRunningOrderForThatPass() {
+        val cursor = SetlistCursor.over(entries(1, 2, 3), entryId = 20, skipped = setOf(20L))
+
+        assertNull(cursor.current)
+        assertEquals(listOf(10L, 30L), cursor.readable.map { it.id })
+    }
+
+    @Test
+    fun skippingTheShownEntryKeepsItInTheSetlistButOutOfThePass() {
+        val cursor = SetlistCursor.over(entries(1, 2, 3), entryId = 20)
+
+        val skipped = cursor.skip(checkNotNull(cursor.current))
+
+        assertNull(skipped.current)
+        assertEquals(10L, skipped.neighbour(TurnDirection.BACKWARD)?.id)
+        assertEquals(30L, skipped.neighbour(TurnDirection.FORWARD)?.id)
+    }
+
+    @Test
+    fun thereIsNoNeighbourWhenEveryOtherEntryIsSkipped() {
+        val cursor = SetlistCursor.over(entries(1, 2), entryId = 10, skipped = setOf(20L))
+
+        assertNull(cursor.neighbour(TurnDirection.FORWARD))
+        assertNull(cursor.neighbour(TurnDirection.BACKWARD))
+    }
 }

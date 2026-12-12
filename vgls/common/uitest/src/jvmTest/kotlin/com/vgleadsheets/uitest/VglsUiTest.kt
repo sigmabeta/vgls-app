@@ -216,6 +216,14 @@ class VglsUiTest internal constructor(
         }
     }
 
+    /** Puts [song] back in the catalogue, as a refresh that restored it would, and waits for that. */
+    fun rememberSong(song: Song) {
+        runBlocking { graph.songDataSource.insert(listOf(song)) }
+        compose.waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) {
+            runBlocking { graph.songRepository.getAllSongs().first() }.any { it.id == song.id }
+        }
+    }
+
     /** Selects [part], as the Parts screen would, and waits until the app has taken it up. */
     fun selectPart(part: Part) {
         graph.selectedPartManager.setPart(part)
@@ -269,6 +277,22 @@ class VglsUiTest internal constructor(
         compose.runOnUiThread {
             graph.eventDispatcher.sendEvent(
                 SageEvent.NavigateTo(Destination.SONG_VIEWER.forTwoArgs(song.id, page.toLong()), source = "uitest"),
+            )
+        }
+    }
+
+    /**
+     * Opens the reader on the Setlist [setlistId]'s entry [entryId] by its route, as a link does,
+     * without waiting for the Sheet.
+     */
+    fun navigateToSetlistReader(setlistId: Long, entryId: Long) {
+        waitForContent(APP_NAME)
+        compose.runOnUiThread {
+            graph.eventDispatcher.sendEvent(
+                SageEvent.NavigateTo(
+                    Destination.SETLIST_READER.forTwoArgs(setlistId, entryId),
+                    source = "uitest",
+                ),
             )
         }
     }

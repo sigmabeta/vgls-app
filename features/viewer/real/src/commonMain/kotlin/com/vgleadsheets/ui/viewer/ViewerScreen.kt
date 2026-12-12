@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -74,6 +75,8 @@ import net.sigmabeta.sage.ui.vector
  *   at the Setlist's ends the controls stop as they do at a Sheet's ends. Each Turn names the entry
  *   it came from, so a second one sent before the reader moved on does nothing. Each entry gets a
  *   strip of its own.
+ * - A Sheet that cannot be opened shows the error with Retry, and in a Setlist a Skip that leaves
+ *   that entry out of the rest of the reading pass and moves on.
  * - Under inspection mode (previews and screenshots) there is no decoder, so the Pages are drawn as
  *   placeholder sheets.
  */
@@ -148,17 +151,7 @@ private fun BoxScope.SheetStrip(
     // The config doesn't name the part, so a change of part opens the Sheet again.
     val decoder = key(sheet.partApiId) { rememberDocumentRegionDecoder(LocalSheetDecoderSource.current, sheet.config) }
     if (decoder is DecoderState.Failed) {
-        EmptyListIndicator(
-            model = ErrorStateListModel(
-                failedOperationName = OPERATION_OPEN_SHEET,
-                errorString = VglsStringId.ERROR_VIEWER_SHEET_NOT_LOADED.text(),
-                error = decoder.cause,
-            ),
-            // Like a Page that failed to load: tapping anywhere opens the Sheet again.
-            modifier = Modifier.fillMaxSize().clickable(onClick = decoder.retry),
-            showDebug = showDebug,
-            onBlack = true,
-        )
+        SheetError(decoder, state, actionSink, showDebug)
         return
     }
 
@@ -207,6 +200,45 @@ private fun BoxScope.SheetStrip(
     )
 
     TurnButtons(strip, state, actionSink, canTurnPastSheet)
+}
+
+/**
+ * The Sheet could not be opened: the viewer's error, with Retry beside it and, in a Setlist, Skip,
+ * which leaves this entry out of the rest of the reading pass. Tapping anywhere also retries.
+ */
+@Composable
+private fun BoxScope.SheetError(
+    decoder: DecoderState.Failed,
+    state: ViewerState,
+    actionSink: ActionSink,
+    showDebug: Boolean,
+) {
+    EmptyListIndicator(
+        model = ErrorStateListModel(
+            failedOperationName = OPERATION_OPEN_SHEET,
+            errorString = VglsStringId.ERROR_VIEWER_SHEET_NOT_LOADED.text(),
+            error = decoder.cause,
+        ),
+        modifier = Modifier.fillMaxSize().clickable(onClick = decoder.retry),
+        showDebug = showDebug,
+        onBlack = true,
+    )
+    val entryId = state.setlist?.takeIf { it.current != null }?.entryId
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(bottom = 32.dp),
+    ) {
+        Button(onClick = decoder.retry) {
+            Text(VglsStringId.CTA_VIEWER_RETRY.text())
+        }
+        if (entryId != null) {
+            Button(onClick = { actionSink.sendAction(Action.SkipEntry(entryId)) }) {
+                Text(VglsStringId.CTA_VIEWER_SKIP.text())
+            }
+        }
+    }
 }
 
 /**
