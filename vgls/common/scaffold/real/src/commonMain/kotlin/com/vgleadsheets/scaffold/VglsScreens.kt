@@ -11,6 +11,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.core.screen.ScreenKey
+import com.vgleadsheets.nav.Destination
 import com.vgleadsheets.nav.RoutedScreen
 import com.vgleadsheets.remaster.browse.BrowseViewModel
 import com.vgleadsheets.remaster.composers.detail.ComposerDetailViewModel
@@ -354,7 +355,7 @@ data class ViewerNavScreen(val id: Long, val page: Long) : VglsScreen {
  * one step, and a fresh tap opens a fresh reader.
  */
 data class SetlistReaderNavScreen(val setlistId: Long, val entryId: Long) : VglsScreen {
-    override val route get() = "songs/viewer/setlist/$setlistId/$entryId"
+    override val route get() = Destination.SETLIST_READER.forTwoArgs(setlistId, entryId)
     override val key: ScreenKey get() = route
 
     @Composable
