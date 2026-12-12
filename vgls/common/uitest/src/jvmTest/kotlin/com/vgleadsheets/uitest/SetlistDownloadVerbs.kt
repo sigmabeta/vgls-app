@@ -2,6 +2,7 @@ package com.vgleadsheets.uitest
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
+import com.vgleadsheets.downloader.offlineSheetFiles
 import com.vgleadsheets.model.Song
 import com.vgleadsheets.nav.Destination
 import kotlinx.coroutines.flow.first
@@ -102,6 +103,29 @@ internal fun VglsUiTest.openSetlist(setlistId: Long) {
                 .fetchSemanticsNodes().isNotEmpty()
         }
     }
+}
+
+/** Opens the Setlists index by its route and waits for it. */
+@OptIn(ExperimentalTestApi::class)
+internal fun VglsUiTest.openSetlists() {
+    waitForContent("Home")
+    ui.runOnUiThread {
+        graph.eventDispatcher.sendEvent(SageEvent.NavigateTo(Destination.SETLISTS.noArgs(), source = "uitest"))
+    }
+    waitForContent("New Setlist")
+}
+
+/** Puts every Sheet of [song] in the store, as an Offline mark would have downloaded them. */
+internal fun VglsUiTest.putSheetsOnDevice(song: Song) = runBlocking {
+    for (file in song.offlineSheetFiles()) {
+        graph.sheetFileStore.download(file)
+    }
+}
+
+/** Removes the Setlist's entry for [song], as edit mode's remove does. */
+internal fun VglsUiTest.removeEntryFor(setlistId: Long, song: Song) = runBlocking {
+    val entry = graph.setlistRepository.getEntries(setlistId).first().first { it.songId == song.id }
+    graph.setlistRepository.removeEntry(setlistId, entry.id)
 }
 
 /** Waits until exactly [count] nodes show [text]. */

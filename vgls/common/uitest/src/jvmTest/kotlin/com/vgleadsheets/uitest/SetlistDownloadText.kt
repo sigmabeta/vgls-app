@@ -7,11 +7,14 @@ internal object SetlistDownloadText {
     const val RESUME = "Resume download"
     const val STOP = "Stop keeping offline"
     const val WAITING = "Waiting for connection"
-    const val DOWNLOADED = "Downloaded"
     const val NOTHING = "Nothing to download"
+    const val READY = "Ready"
+    const val UPDATE_PENDING = "Available offline · update pending"
 
     fun downloading(done: Int, of: Int) = "Downloading $done of $of"
     fun paused(done: Int, of: Int) = "Paused · $done of $of downloaded"
-    fun incomplete(done: Int, of: Int) = "Downloaded $done of $of · some Sheets failed"
+    fun blockedBy(vararg names: String) = "Blocked by: " + names.joinToString(", ")
+    fun blockedCount(count: Int) = "Blocked ($count)"
+    fun unknownEntry(place: Int) = "Unknown Song (entry $place)"
     fun unknownSkipped(count: Int) = if (count == 1) "1 unknown Song skipped" else "$count unknown Songs skipped"
 }

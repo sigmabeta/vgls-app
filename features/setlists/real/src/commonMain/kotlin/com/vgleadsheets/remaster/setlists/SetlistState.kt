@@ -51,8 +51,7 @@ data class SetlistState(
                     if (edit.isEditing) {
                         editItems(data, stringProvider)
                     } else {
-                        offlineSection(offline, hasEntries = data.isNotEmpty(), stringProvider) +
-                            viewItems(data, stringProvider)
+                        offlineSection(offline, data, stringProvider) + viewItems(data, stringProvider)
                     }
                 }
             }
