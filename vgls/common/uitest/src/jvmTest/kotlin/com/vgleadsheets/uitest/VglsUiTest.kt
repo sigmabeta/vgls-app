@@ -41,7 +41,10 @@ import com.vgleadsheets.model.Song
 import com.vgleadsheets.nav.Destination
 import com.vgleadsheets.pdf.LocalSheetDecoderSource
 import com.vgleadsheets.ui.viewer.ViewerTags
+import com.vgleadsheets.ui.viewer.ViewerState
 import com.vgleadsheets.ui.viewer.ViewerViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
@@ -113,6 +116,9 @@ class VglsUiTest internal constructor(
     /** The viewer's ViewModel, once the viewer has opened, so a spec can read its state. */
     private var viewerViewModel: ViewerViewModel? = null
 
+    /** Every state the viewers opened in this test have had, in order. */
+    private val viewerStates = java.util.concurrent.CopyOnWriteArrayList<ViewerState>()
+
     /** The graph's ViewModels, with the viewer's recorded as it is created. */
     override val viewModelFactory: MetroViewModelFactory = SageMetroViewModelFactory(
         viewModelProviders = graph.viewModelProviders,
@@ -121,7 +127,7 @@ class VglsUiTest internal constructor(
             ViewerViewModel.Factory::class to {
                 val real = graph.manualAssistedFactoryProviders.getValue(ViewerViewModel.Factory::class)()
                     as ViewerViewModel.Factory
-                ViewerViewModel.Factory { args -> real.create(args).also { viewerViewModel = it } }
+                ViewerViewModel.Factory { args -> real.create(args).also { recordViewer(it) } }
             }
         ),
     )
@@ -274,11 +280,37 @@ class VglsUiTest internal constructor(
         pauseForObservation()
     }
 
+    /**
+     * Records [viewModel] as the viewer, and every state it takes from now on. Collected unconfined,
+     * so a state that lasts only until a database read answers is still seen.
+     */
+    private fun recordViewer(viewModel: ViewerViewModel) {
+        viewerViewModel = viewModel
+        graph.coroutineScope.launch(Dispatchers.Unconfined) {
+            viewModel.uiState.collect { viewerStates += it }
+        }
+    }
+
+    /**
+     * Asserts that no state of the Setlist reader ever resolved an entry of [song] to its regular
+     * Sheet: what it hands its strip to open is the alternate from the start.
+     */
+    fun assertReaderNeverResolvedRegularSheetOf(song: Song) {
+        val regular = viewerStates.mapNotNull { state ->
+            state.setlistSheets()?.filter { it.sheet.config.documentId == song.id && !it.sheet.config.isAltSelected }
+        }.filter { it.isNotEmpty() }
+        check(regular.isEmpty()) { "The reader resolved ${song.name}'s regular Sheet: $regular" }
+    }
+
     /** Makes the next [count] opens of a Sheet fail, as a download with no network would. */
     fun failNextSheetOpens(count: Int = 1) = graph.sheetDecoderSource.failNextOpens(count)
 
     /** Makes the next [count] opens of [song]'s Sheet fail, whenever the reader opens it. */
     fun failNextSheetOpensOf(song: Song, count: Int = 1) = graph.sheetDecoderSource.failNextOpensOf(song.id, count)
+
+    /** Each open of [song]'s Sheet so far, as whether it asked for the alternate. */
+    fun sheetOpensOf(song: Song): List<Boolean> =
+        graph.sheetDecoderSource.configsOpened.filter { it.documentId == song.id }.map { it.isAltSelected }
 
     /** Starts counting the most Sheets open at once again, from those open now. */
     fun resetOpenSheetCount() = graph.sheetDecoderSource.resetOpenCount()

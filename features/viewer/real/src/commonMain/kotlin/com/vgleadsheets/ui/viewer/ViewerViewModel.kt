@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -85,8 +86,11 @@ class ViewerViewModel(
     /** In a Setlist, where the reader is; read and written on the main thread. */
     private var cursor: SetlistCursor? = null
 
-    /** In a Setlist, the Songs of the entries the reader can open, whose alternate settings it follows. */
-    private val readableSongIds = MutableStateFlow<Set<Long>>(emptySet())
+    /**
+     * In a Setlist, the Songs of the entries the reader can open, whose alternate settings it follows;
+     * null until the entries have loaded.
+     */
+    private val readableSongIds = MutableStateFlow<Set<Long>?>(null)
 
     override val screenIdentifier = VglsAnalyticsScreen.SHEET_VIEWER
 
@@ -303,6 +307,16 @@ class ViewerViewModel(
         updateState { it.copy(focusedPage = page) }
     }
 
+    /** Whether the Song [songId]'s alternate is selected, as it changes; false if it can't be read. */
+    private fun alternateOf(songId: Long) = songRepository
+        .isAlternateSelected(songId)
+        .map { songId to it }
+        .catch { error ->
+            rethrowIfCancelled(error)
+            hatchet.e("Couldn't read Song $songId's alternate setting: ${error.message}")
+            emit(songId to false)
+        }
+
     /**
      * Leaves the failed entry [entryId] out of the rest of this reading pass. The strip drops its Sheet
      * and focuses the next entry it can open, or the previous one when there is no next; with nothing
@@ -339,15 +353,19 @@ class ViewerViewModel(
     /**
      * In a Setlist, follows the alternate setting of every Song the reader can open, in one flow over
      * the readable Songs, so each entry's Sheet in the strip shows the alternate its Song uses.
+     * [ViewerState.alternates] stays null until the settings of the first readable Songs have all
+     * loaded, so the strip never opens a Sheet before its alternate is known. A Song whose setting
+     * can't be read shows its regular Sheet, without stopping the others.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun followAlternates() {
         readableSongIds
+            .filterNotNull()
             .flatMapLatest { ids ->
                 if (ids.isEmpty()) {
                     flowOf(emptyMap())
                 } else {
-                    combine(ids.map { id -> songRepository.isAlternateSelected(id).map { id to it } }) { it.toMap() }
+                    combine(ids.map(::alternateOf)) { it.toMap() }
                 }
             }
             .distinctUntilChanged()

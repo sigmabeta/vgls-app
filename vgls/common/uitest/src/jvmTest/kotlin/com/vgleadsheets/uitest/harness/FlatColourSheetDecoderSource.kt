@@ -58,6 +58,11 @@ class FlatColourSheetDecoderSource(
     /** The most Sheets open at once since the last [resetOpenCount]. */
     val mostOpenAtOnce: Int get() = mostOpen.get()
 
+    private val opened = mutableListOf<PdfConfigById>()
+
+    /** Every config opened so far, in order, including the opens made to fail. */
+    val configsOpened: List<PdfConfigById> get() = synchronized(opened) { opened.toList() }
+
     /** Starts counting [mostOpenAtOnce] again from the Sheets open now. */
     fun resetOpenCount() = mostOpen.set(open.get())
 
@@ -78,6 +83,7 @@ class FlatColourSheetDecoderSource(
     }
 
     override suspend fun open(config: PdfConfigById): DocumentRegionDecoder {
+        synchronized(opened) { opened += config }
         if (opensToFail.getAndUpdate { maxOf(0, it - 1) } > 0) throw IOException("No network.")
         if (takeSongFailure(config.documentId)) throw IOException("No network.")
         return counted(openUncounted(config))

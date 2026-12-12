@@ -145,6 +145,24 @@ class SetlistStripScreenTest {
     }
 
     @Test
+    fun anEntrysAlternateSheetIsNeverOpenedAsItsRegularSheet() = runVglsUiTest {
+        val (one, two, _) = distinctSongs(3)
+        val first = withPages(one, count = 2)
+        val alternate = withPageCounts(two, pageCount = 2, altPageCount = 3)
+        selectAlternate(alternate)
+        openSetlistOf(first, alternate)
+
+        // The strip opens the next entry's Sheet while the first is read.
+        readEntry(first)
+        repeat(2) { pressViewerKey(ViewerKey.RIGHT) }
+        awaitViewer(alternate, page = 0)
+
+        val opens = sheetOpensOf(alternate)
+        assertTrue(opens.isNotEmpty() && opens.all { it }, "opens of the Sheet as the alternate: $opens")
+        assertReaderNeverResolvedRegularSheetOf(alternate)
+    }
+
+    @Test
     fun landscapeShowsTheNextSheetBesideTheFirstWithAGapBetweenThem() = runVglsUiTest {
         val (one, two, three) = distinctSongs(3)
         val first = withPages(one, count = 1)
