@@ -64,6 +64,7 @@ class SetlistEntriesScreenTest {
         openSongDetail(song)
 
         clickCta(ADD_TO_SETLIST)
+        assertTitle(ADD_TO_SETLIST)
         assertDisplayedFromTopToBottom("Setlist 2", "Setlist 1")
         clickItem<IconNameListModel>("Setlist 1")
         waitForContentGone("Setlist 2")
@@ -88,6 +89,20 @@ class SetlistEntriesScreenTest {
         assertViewerFocusedPage(0)
     }
 
+    @Test
+    fun anEntryWhoseSongLeftTheCatalogueReadsAsUnknownSong() = runVglsUiTest {
+        val song = songWith { it.id > 0 }
+        clickWhenShown("Setlists")
+        newSetlist("Setlist 1")
+        openSongDetail(song)
+        addToExistingSetlist("Setlist 1")
+        forgetSong(song)
+
+        clickWhenShown("Setlists")
+        clickItem<IconNameListModel>("Setlist 1")
+        assertImageNameCaptionItemDisplayed(UNKNOWN_SONG)
+    }
+
     /** On the Setlists index: creates the next Setlist (its expected [name]) and comes back. */
     private fun VglsUiTest.newSetlist(name: String) {
         clickCta("New Setlist")
@@ -108,5 +123,6 @@ class SetlistEntriesScreenTest {
 
     private companion object {
         const val ADD_TO_SETLIST = "Add to Setlist"
+        const val UNKNOWN_SONG = "Unknown Song"
     }
 }

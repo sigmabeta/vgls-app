@@ -203,6 +203,14 @@ class VglsUiTest internal constructor(
         return checkNotNull(stored)
     }
 
+    /** Removes [song] from the catalogue, as a refresh that dropped it would, and waits for that. */
+    fun forgetSong(song: Song) {
+        runBlocking { graph.songDataSource.remove(listOf(song.id)) }
+        compose.waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) {
+            runBlocking { graph.songRepository.getAllSongs().first() }.none { it.id == song.id }
+        }
+    }
+
     /** Selects [part], as the Parts screen would, and waits until the app has taken it up. */
     fun selectPart(part: Part) {
         graph.selectedPartManager.setPart(part)
