@@ -9,6 +9,12 @@ kotlin {
     }
 
     sourceSets {
+        named("jvmTest") {
+            dependencies {
+                implementation(kotlin("test"))
+                implementation(libs.kotlinx.coroutines.core)
+            }
+        }
         named("jvmSharedMain") {
             dependencies {
                 api(projects.vgls.common.downloader.api)

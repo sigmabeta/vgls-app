@@ -1,8 +1,8 @@
 package com.vgleadsheets.offline
 
 import com.vgleadsheets.downloader.SheetDownloader
+import com.vgleadsheets.downloader.offlineVariants
 import net.sigmabeta.sage.logging.Hatchet
-import com.vgleadsheets.model.Part
 import com.vgleadsheets.model.Song
 import com.vgleadsheets.model.updates.OfflineJobStatus
 import com.vgleadsheets.repository.OfflineRepository
@@ -82,27 +82,7 @@ class OfflineDownloader(
     }
 
     private suspend fun checkSong(song: Song): Boolean {
-        val hasVocals = song.hasVocals
-        val hasAlts = song.altPageCount > 0
-
-        val partsToDownload = if (hasVocals) {
-            Part.entries
-        } else {
-            Part.entries.minus(Part.VOCAL)
-        }
-
-        val isAltValuesToDownload = if (hasAlts) {
-            listOf(true, false)
-        } else {
-            listOf(false)
-        }
-
-        val variants = partsToDownload
-            .flatMap { part ->
-                isAltValuesToDownload.map { isAlt ->
-                    part to isAlt
-                }
-            }
+        val variants = song.offlineVariants().map { it.part to it.isAlternate }
 
         val isStale = song.lastModifiedOnServer > 0 &&
             song.lastDownloaded < song.lastModifiedOnServer
