@@ -208,8 +208,7 @@ class RetainingSheetRetention(
      * store, once any download of it has finished.
      */
     override suspend fun discardUnrenderable(path: Path, cause: Throwable): Boolean {
-        if (cause is IllegalArgumentException) return false
-        val file = store.fileAt(path) ?: return false
+        val file = store.fileAt(path)?.takeUnless { cause is IllegalArgumentException } ?: return false
         return store.deleteIf(file) {
             val kept = protectedSongs.songIds()
             file.songsNaming().none { it in kept } && !file.isCurrentFor(kept)

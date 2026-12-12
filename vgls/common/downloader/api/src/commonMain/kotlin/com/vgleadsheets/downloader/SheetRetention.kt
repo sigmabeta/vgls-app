@@ -99,8 +99,9 @@ interface SheetRetention {
 
     /**
      * Deletes the Sheets in the store that no kept Song's record and no Song in the catalog names any
-     * more, left by a delete that failed, a released Song or a process that stopped half-way. Leaves downloads in flight alone,
-     * and does nothing until the catalog has Songs. A file it cannot delete is logged and left.
+     * more, left by a delete that failed, a released Song or a process that stopped half-way. Leaves
+     * downloads in flight alone, and does nothing until the catalog has Songs. A file it cannot
+     * delete is logged and left.
      */
     suspend fun sweepOrphans()
 }
