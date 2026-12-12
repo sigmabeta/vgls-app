@@ -43,10 +43,12 @@ interface SheetRetention {
     suspend fun readableCopy(songId: Long, file: SheetFile): SheetFile?
 
     /**
-     * The Sheet the viewer and the Setlist reader open for [songId]'s [file]: its [readableCopy] if
-     * there is one, else a fresh [download] once [beforeDownload] (which throws when downloading is
-     * not possible, such as with no network) allows it. A retained copy may have other Pages than
-     * the catalog says, so the reader takes its Pages from the opened document.
+     * The Sheet the viewer and the Setlist reader open for [songId]'s [file], never waiting on the
+     * network while a readable copy is on disk: the current file if it is readable and not outdated;
+     * for a kept Song, else its readable retained copy, while its update downloads in the background
+     * once [beforeDownload] allows it; else a fresh [download] once [beforeDownload] (which throws
+     * when downloading is not possible, such as with no network) allows it. A retained copy may have
+     * other Pages than the catalog says, so the reader takes its Pages from the opened document.
      */
     suspend fun open(songId: Long, file: SheetFile, beforeDownload: () -> Unit = {}): SheetFileResult
 
@@ -90,13 +92,14 @@ interface SheetRetention {
 
     /**
      * The store's file at [path] failed to render (with [cause]). Deletes it, so the next request
-     * downloads it again, only when that cannot lose a readable copy; returns true when it did.
+     * downloads it again, unless it is a kept Song's current Sheet or a kept Song's record names it,
+     * or [cause] is a Page past the document's end; returns true when it did.
      */
     suspend fun discardUnrenderable(path: Path, cause: Throwable): Boolean
 
     /**
-     * Deletes the Sheets in the store that no record and no Song in the catalog names any more, left
-     * by a delete that failed or a process that stopped half-way. Leaves downloads in flight alone,
+     * Deletes the Sheets in the store that no kept Song's record and no Song in the catalog names any
+     * more, left by a delete that failed, a released Song or a process that stopped half-way. Leaves downloads in flight alone,
      * and does nothing until the catalog has Songs. A file it cannot delete is logged and left.
      */
     suspend fun sweepOrphans()

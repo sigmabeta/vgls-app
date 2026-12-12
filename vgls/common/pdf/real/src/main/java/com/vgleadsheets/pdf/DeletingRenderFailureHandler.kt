@@ -8,8 +8,7 @@ import okio.Path
 
 /**
  * A PDF that fails to render may be a corrupt download: [SheetRetention.discardUnrenderable] deletes
- * it, so the next request downloads it again, unless that could lose the only readable copy of a kept
- * Sheet. A Page past the end of the document (a retained copy with fewer Pages than the catalog says)
+ * it, so the next request downloads it again, unless a kept Song still needs it. A Page past the end of the document (a retained copy with fewer Pages than the catalog says)
  * only means there is no image of that Page.
  *
  * The renderer calls this on its decode thread and waits for it, so it blocks on the decision.
