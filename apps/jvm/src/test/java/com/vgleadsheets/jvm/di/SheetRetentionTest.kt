@@ -472,6 +472,99 @@ class SheetRetentionTest {
         }
     }
 
+    @Test
+    fun anUpdateKeepsTheCopyItSupersedesWhileAnotherKeptSongsRecordNamesIt() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val shared = partC(OLD_FILE)
+            val new = partC(NEW_FILE)
+            rig.publish(
+                apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1),
+                apiSong(OTHER_ID, OLD_FILE, pageCount = 2, lastModified = V1),
+            )
+            rig.server.pages[OLD_FILE] = 2
+            rig.refresh()
+            rig.markOffline(SONG_ID)
+            rig.markOffline(OTHER_ID)
+            rig.retention.keepCurrent(SONG_ID, shared)
+            rig.retention.keepCurrent(OTHER_ID, shared)
+            rig.publish(
+                apiSong(SONG_ID, NEW_FILE, pageCount = 3, lastModified = V2),
+                apiSong(OTHER_ID, OLD_FILE, pageCount = 2, lastModified = V1),
+            )
+            rig.refresh()
+
+            assertTrue(rig.retention.keepCurrent(SONG_ID, new))
+
+            assertTrue("the other Song's record still names it", rig.exists(shared))
+            assertEquals(shared, rig.retention.readableCopy(OTHER_ID, shared))
+        }
+    }
+
+    @Test
+    fun aRefreshKeepsAnUnkeptSongsChangedSheetWhileAKeptSongsRecordNamesIt() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val shared = partC(OLD_FILE)
+            rig.publish(
+                apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1),
+                apiSong(OTHER_ID, OLD_FILE, pageCount = 2, lastModified = V1),
+            )
+            rig.refresh()
+            rig.markOffline(SONG_ID)
+            rig.retention.keepCurrent(SONG_ID, shared)
+
+            // Only the Song nobody keeps changes.
+            rig.publish(
+                apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1),
+                apiSong(OTHER_ID, OLD_FILE, pageCount = 3, lastModified = V2),
+            )
+            rig.refresh()
+
+            assertTrue("the kept Song's record names it", rig.exists(shared))
+            assertEquals(shared, rig.retention.readableCopy(SONG_ID, shared))
+        }
+    }
+
+    @Test
+    fun aRefreshAdoptsAKeptSongsSheetDownloadedBeforeItWasRecordedAsOutdated() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val sheet = partC(OLD_FILE)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1))
+            rig.server.pages[OLD_FILE] = 2
+            rig.refresh()
+            rig.markOffline(SONG_ID)
+            // Downloaded by a version that kept no records.
+            rig.store.download(sheet)
+            assertTrue(rig.retention.retained.first().isEmpty())
+
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 3, lastModified = V2))
+            rig.server.pages[OLD_FILE] = 3
+            rig.refresh()
+
+            assertTrue(rig.retention.retained.first().single().outdated)
+            assertTrue("the adopted copy is downloaded again", rig.retention.keepCurrent(SONG_ID, sheet))
+            assertEquals(3, rig.pagesOf(sheet))
+        }
+    }
+
+    @Test
+    fun aRefreshThatRenamesAKeptSongAdoptsItsUnrecordedSheetAsTheCopyToServe() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val old = partC(OLD_FILE)
+            val new = partC(NEW_FILE)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1))
+            rig.server.pages[OLD_FILE] = 2
+            rig.refresh()
+            rig.markOffline(SONG_ID)
+            rig.store.download(old)
+
+            rig.publish(apiSong(SONG_ID, NEW_FILE, pageCount = 3, lastModified = V2))
+            rig.refresh()
+
+            assertEquals(disk(rig, old), rig.retention.open(SONG_ID, new, beforeDownload = OFFLINE))
+            assertEquals(2, rig.pagesOf(old))
+        }
+    }
+
     private fun disk(rig: RetentionRig, file: SheetFile) = SheetFileResult(rig.store.pathOf(file), SheetSourceType.DISK)
 
     private fun network(rig: RetentionRig, file: SheetFile) =
