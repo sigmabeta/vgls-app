@@ -74,6 +74,8 @@ import net.sigmabeta.sage.testing.uitest.runSageUiTest
 @OptIn(ExperimentalTestApi::class)
 fun runVglsUiTest(block: VglsUiTest.() -> Unit) {
     val graph = createTestAppGraph()
+    // What each app starts once its UI is up.
+    graph.setlistUpkeep.start()
     try {
         runSageUiTest(create = { compose -> VglsUiTest(compose, graph) }, block = block)
     } finally {
@@ -91,6 +93,9 @@ class VglsUiTest internal constructor(
     compose: ComposeUiTest,
     internal val graph: TestAppGraph,
 ) : SageUiTest(compose) {
+    /** The Compose test, for verbs kept in their own files. */
+    internal val ui: ComposeUiTest get() = compose
+
     init {
         // The shell's images resolve through Coil's singleton, as in both apps.
         SingletonImageLoader.setUnsafe(graph.imageLoader)

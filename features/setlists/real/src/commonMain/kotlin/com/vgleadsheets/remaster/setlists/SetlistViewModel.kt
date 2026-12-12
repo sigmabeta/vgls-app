@@ -4,6 +4,7 @@ import com.vgleadsheets.analytics.VglsAnalyticsScreen
 import com.vgleadsheets.model.setlist.Setlist
 import com.vgleadsheets.model.setlist.SetlistEntry
 import com.vgleadsheets.nav.Destination
+import com.vgleadsheets.offline.SetlistOfflineKeeper
 import com.vgleadsheets.repository.SetlistRepository
 import com.vgleadsheets.viewmodel.list.VglsListViewModel
 import dev.zacsweers.metro.Assisted
@@ -38,6 +39,7 @@ class SetlistViewModel(
     override val eventDispatcher: EventDispatcher,
     override val showDebugProvider: ShowDebugProvider,
     private val setlistRepository: SetlistRepository,
+    private val setlistOfflineKeeper: SetlistOfflineKeeper,
 ) : VglsListViewModel<SetlistState>() {
     override val screenIdentifier = VglsAnalyticsScreen.DETAIL_SETLIST
 
@@ -51,6 +53,7 @@ class SetlistViewModel(
         when (action) {
             is SageAction.InitWithId -> start(idArg)
             is SetlistAction.EntryClicked -> openEntry(action.entryId)
+            is SetlistOfflineAction -> onOfflineAction(action)
             else -> handleEditAction(action)
         }
     }
@@ -89,6 +92,24 @@ class SetlistViewModel(
     private fun start(id: Long) {
         collectSetlist(id)
         collectEntries(id)
+        collectOffline(id)
+    }
+
+    private fun collectOffline(id: Long) {
+        setlistOfflineKeeper.status(id)
+            .onEach { status -> updateState { it.copy(offline = status) } }
+            .runInBackground()
+    }
+
+    private fun onOfflineAction(action: SetlistOfflineAction) {
+        scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
+            when (action) {
+                SetlistOfflineAction.DownloadClicked -> setlistOfflineKeeper.keep(idArg)
+                SetlistOfflineAction.CancelClicked -> setlistOfflineKeeper.cancel(idArg)
+                SetlistOfflineAction.ResumeClicked -> setlistOfflineKeeper.resume(idArg)
+                SetlistOfflineAction.StopKeepingClicked -> setlistOfflineKeeper.stopKeeping(idArg)
+            }
+        }
     }
 
     private fun collectSetlist(id: Long) {

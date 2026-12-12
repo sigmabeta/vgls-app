@@ -38,7 +38,7 @@ class UserContentPersistenceTest {
             assertEquals(listOf("chrono"), db.searchHistoryDao().getRecentEntries().first().map { it.query })
             assertEquals(true, db.alternateSettingDao().getAlternateSetting(SEEDED_SONG_ID).first()?.isAltSelected)
         }
-        assertEquals(UserContentDatabaseVersions.ADDED_SETLISTS, userVersionOf(file))
+        assertEquals(UserContentDatabaseVersions.ADDED_SETLIST_UPKEEP, userVersionOf(file))
     }
 
     @Test
@@ -191,6 +191,105 @@ class UserContentPersistenceTest {
         }
     }
 
+    @Test
+    fun upgradingFromSetlistsKeepsSetlistsAndTheirEntriesAndKeepsNoneOffline() = runBlocking {
+        writeSetlistsDatabase(file)
+
+        UserContentStore.open(file).use { store ->
+            assertEquals(listOf("Jam"), store.setlists.getAll().first().map { it.name })
+            assertEquals(
+                listOf(REPEATED_SONG_ID, REPEATED_SONG_ID, OTHER_SONG_ID),
+                store.setlists.getEntries(SEEDED_SETLIST_ID).first().map { it.songId },
+            )
+            assertEquals(listOf(SEEDED_SONG_ID), store.database.favoriteSongDao().getAll().first().map { it.id })
+            assertEquals(emptyList<Long>(), store.setlistOffline.getKept().first().map { it.setlistId })
+        }
+        assertEquals(UserContentDatabaseVersions.ADDED_SETLIST_UPKEEP, userVersionOf(file))
+    }
+
+    @Test
+    fun aSetlistKeptOfflineAndItsPausedStateSurviveARestart() = runBlocking {
+        val (kept, other) = UserContentStore.open(file).use { store ->
+            val kept = store.setlists.createSetlist(::defaultName)
+            val other = store.setlists.createSetlist(::defaultName)
+            store.setlists.addEntry(kept, REPEATED_SONG_ID)
+            store.setlists.addEntry(kept, REPEATED_SONG_ID)
+            store.setlistOffline.keep(kept)
+            store.setlistOffline.keep(other)
+            store.setlistOffline.setPaused(kept, paused = true)
+            kept to other
+        }
+
+        UserContentStore.open(file).use { store ->
+            val byId = store.setlistOffline.getKept().first().associateBy { it.setlistId }
+            assertEquals(setOf(kept, other), byId.keys)
+            assertEquals(true, byId.getValue(kept).paused)
+            assertEquals(false, byId.getValue(other).paused)
+            assertEquals(setOf(REPEATED_SONG_ID), byId.getValue(kept).unknownSongIds)
+            store.setlistOffline.setPaused(kept, paused = false)
+        }
+
+        UserContentStore.open(file).use { store ->
+            assertEquals(listOf(false, false), store.setlistOffline.getKept().first().map { it.paused })
+        }
+    }
+
+    @Test
+    fun keepingAKeptSetlistAgainLeavesItPaused() = runBlocking {
+        UserContentStore.open(file).use { store ->
+            val id = store.setlists.createSetlist(::defaultName)
+            store.setlistOffline.keep(id)
+            store.setlistOffline.setPaused(id, paused = true)
+
+            store.setlistOffline.keep(id)
+
+            assertEquals(listOf(true), store.setlistOffline.getKept().first().map { it.paused })
+        }
+    }
+
+    @Test
+    fun stoppingKeepingASetlistOfflineReleasesOnlyItsRequest() = runBlocking {
+        val (released, kept) = UserContentStore.open(file).use { store ->
+            val released = store.setlists.createSetlist(::defaultName)
+            val kept = store.setlists.createSetlist(::defaultName)
+            store.setlistOffline.keep(released)
+            store.setlistOffline.keep(kept)
+            store.setlistOffline.release(released)
+            released to kept
+        }
+
+        UserContentStore.open(file).use { store ->
+            assertEquals(listOf(kept), store.setlistOffline.getKept().first().map { it.setlistId })
+            assertEquals(setOf(released, kept), store.setlists.getAll().first().map { it.id }.toSet())
+        }
+    }
+
+    @Test
+    fun deletingASetlistReleasesItsOfflineRequest() = runBlocking {
+        val id = UserContentStore.open(file).use { store ->
+            store.setlists.createSetlist(::defaultName).also { store.setlistOffline.keep(it) }
+        }
+
+        withConnection(file) { connection ->
+            connection.execSQL("PRAGMA foreign_keys = ON")
+            assertEquals(1L, connection.countOf("setlist_upkeep"))
+            connection.execSQL("DELETE FROM setlist WHERE id = $id")
+            assertEquals(0L, connection.countOf("setlist_upkeep"))
+        }
+    }
+
+    @Test
+    fun keepingASetlistThatWasJustDeletedKeepsNothing() = runBlocking {
+        UserContentStore.open(file).use { store ->
+            val id = store.setlists.createSetlist(::defaultName)
+            store.setlists.delete(id)
+
+            store.setlistOffline.keep(id)
+
+            assertEquals(emptyList<Long>(), store.setlistOffline.getKept().first().map { it.setlistId })
+        }
+    }
+
     private fun defaultName(number: Int) = "Setlist $number"
 
     private fun writeOfflineGamesDatabase(file: File) = withConnection(file) { connection ->
@@ -202,6 +301,21 @@ class UserContentPersistenceTest {
         connection.execSQL("INSERT INTO search_history_entry (query, timeMs) VALUES ('chrono', 1)")
         connection.execSQL("INSERT INTO alternate_setting (id, isAltSelected) VALUES ($SEEDED_SONG_ID, 1)")
         connection.execSQL("PRAGMA user_version = ${UserContentDatabaseVersions.ADDED_OFFLINE_GAMES}")
+    }
+
+    private fun writeSetlistsDatabase(file: File) = withConnection(file) { connection ->
+        OFFLINE_GAMES_SCHEMA.forEach(connection::execSQL)
+        UserContentDatabaseVersions.ADD_SETLISTS_SQL.forEach(connection::execSQL)
+        connection.execSQL("INSERT INTO favorite_song (id) VALUES ($SEEDED_SONG_ID)")
+        connection.execSQL(
+            "INSERT INTO setlist (id, name, createdAt, updatedAt) VALUES ($SEEDED_SETLIST_ID, 'Jam', 1, 1)",
+        )
+        connection.execSQL(
+            "INSERT INTO setlist_entry (setlistId, songId, position) VALUES " +
+                "($SEEDED_SETLIST_ID, $REPEATED_SONG_ID, 0), ($SEEDED_SETLIST_ID, $REPEATED_SONG_ID, 1), " +
+                "($SEEDED_SETLIST_ID, $OTHER_SONG_ID, 2)",
+        )
+        connection.execSQL("PRAGMA user_version = ${UserContentDatabaseVersions.ADDED_SETLISTS}")
     }
 
     private fun userVersionOf(file: File): Int = withConnection(file) { connection ->
@@ -233,6 +347,7 @@ class UserContentPersistenceTest {
         const val MISSING_ID = 404L
         const val REPEATED_SONG_ID = 11L
         const val OTHER_SONG_ID = 12L
+        const val SEEDED_SETLIST_ID = 3L
         const val RENAMED = "Jazz Night"
 
         /** The schema Room wrote at [UserContentDatabaseVersions.ADDED_OFFLINE_GAMES], verbatim. */

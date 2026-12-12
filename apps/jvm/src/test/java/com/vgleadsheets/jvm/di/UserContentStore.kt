@@ -2,7 +2,9 @@ package com.vgleadsheets.jvm.di
 
 import com.vgleadsheets.conversion.android.converter.SetlistConverter
 import com.vgleadsheets.conversion.android.datasource.SetlistAndroidDataSource
+import com.vgleadsheets.conversion.android.datasource.SetlistUpkeepAndroidDataSource
 import com.vgleadsheets.database.android.UserContentDatabase
+import com.vgleadsheets.repository.SetlistOfflineRepository
 import com.vgleadsheets.repository.SetlistRepository
 import com.vgleadsheets.repository.SongLookup
 import kotlinx.coroutines.flow.flowOf
@@ -28,6 +30,12 @@ class UserContentStore private constructor(
         SongLookup { null },
         clock,
         flowOf(0L),
+    )
+
+    val setlistOffline = SetlistOfflineRepository(
+        SetlistUpkeepAndroidDataSource(database.setlistUpkeepDao()),
+        SongLookup { null },
+        clock,
     )
 
     override fun close() = database.close()

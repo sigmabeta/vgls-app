@@ -60,6 +60,9 @@ val harnessDependencies: KotlinDependencyHandler.() -> Unit = {
     implementation(projects.vgls.common.network.fake)
     implementation(projects.vgls.common.downloader.api)
     implementation(projects.vgls.common.downloader.fake)
+    // The real Sheet store, over the harness's controllable PDF server.
+    implementation(projects.vgls.common.downloader.real)
+    implementation(libs.okio)
     // The viewer's sheet decoder seam, which the harness fills with flat-colour Pages.
     implementation(projects.vgls.common.pdf.api)
     implementation(libs.sage.common.pdf)

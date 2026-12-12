@@ -3,6 +3,7 @@ package com.vgleadsheets.remaster.setlists
 import com.vgleadsheets.model.Song
 import com.vgleadsheets.model.setlist.Setlist
 import com.vgleadsheets.model.setlist.SetlistEntry
+import com.vgleadsheets.offline.SetlistOfflineStatus
 import com.vgleadsheets.strings.VglsStringId
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.appcomm.SageAction
@@ -24,6 +25,8 @@ data class SetlistState(
     val setlist: LCE<Setlist?> = LCE.Uninitialized,
     val entries: LCE<List<SetlistEntry>> = LCE.Uninitialized,
     val edit: SetlistEditState = SetlistEditState(),
+    /** Download Setlist's status; null until known. */
+    val offline: SetlistOfflineStatus? = null,
 ) : ListState() {
     override val columnType = ColumnType.Regular(160)
 
@@ -48,7 +51,8 @@ data class SetlistState(
                     if (edit.isEditing) {
                         editItems(data, stringProvider)
                     } else {
-                        viewItems(data, stringProvider)
+                        offlineSection(offline, hasEntries = data.isNotEmpty(), stringProvider) +
+                            viewItems(data, stringProvider)
                     }
                 }
             }

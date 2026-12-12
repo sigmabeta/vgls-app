@@ -3,10 +3,13 @@ package com.vgleadsheets.uitest.harness
 import coil3.ImageLoader
 import coil3.PlatformContext
 import com.vgleadsheets.appcomm.ActionDeserializer
+import com.vgleadsheets.database.dao.SongDataSource
 import com.vgleadsheets.downloader.FakeSheetDownloader
 import com.vgleadsheets.downloader.SheetDownloader
+import com.vgleadsheets.downloader.SheetFetcher
+import com.vgleadsheets.downloader.SheetFileStore
 import com.vgleadsheets.downloader.StorageDirectoryProvider
-import com.vgleadsheets.database.dao.SongDataSource
+import com.vgleadsheets.downloader.VerifiedSheetFileStore
 import com.vgleadsheets.environment.Environment
 import com.vgleadsheets.network.DisabledVgmMetadataApi
 import com.vgleadsheets.network.FakeModelGenerator
@@ -19,13 +22,17 @@ import com.vgleadsheets.notif.NotifManager
 import com.vgleadsheets.notif.createNotifManager
 import com.vgleadsheets.offline.OfflineDownloader
 import com.vgleadsheets.offline.OfflineWorkScheduler
+import com.vgleadsheets.offline.SetlistOfflineKeeper
+import com.vgleadsheets.offline.SetlistUpkeep
 import com.vgleadsheets.remaster.home.ArrivalHomeSectionOrder
 import com.vgleadsheets.remaster.home.HomeSectionOrder
 import com.vgleadsheets.remaster.home.RandomProvider
 import com.vgleadsheets.remaster.home.SystemRandomProvider
 import com.vgleadsheets.repository.OfflineRepository
+import com.vgleadsheets.repository.SetlistOfflineRepository
 import com.vgleadsheets.repository.SetlistRepository
 import com.vgleadsheets.repository.SongRepository
+import com.vgleadsheets.repository.DbUpdater
 import com.vgleadsheets.repository.UpdateManager
 import com.vgleadsheets.settings.display.SheetColorManager
 import com.vgleadsheets.settings.display.SheetScrollManager
@@ -41,14 +48,11 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.createGraphFactory
 import dev.zacsweers.metrox.viewmodel.ViewModelGraph
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appinfo.AppInfo
-import net.sigmabeta.sage.connectivity.NetworkStatus
 import net.sigmabeta.sage.connectivity.NetworkStatusProvider
 import net.sigmabeta.sage.coroutines.SageDispatchers
 import net.sigmabeta.sage.coroutines.appCoroutineScope
@@ -74,6 +78,7 @@ import net.sigmabeta.sage.time.TimeProvider
 import net.sigmabeta.sage.ui.MapStringProvider
 import net.sigmabeta.sage.ui.StringProvider
 import net.sigmabeta.sage.viewmodel.factory.ViewModelFactoryBindings
+import okio.FileSystem
 import okio.Path.Companion.toOkioPath
 import java.io.File
 import java.nio.file.Files
@@ -82,7 +87,8 @@ import java.util.Random
 /**
  * The Metro graph the UI specs host the real shell over. It holds what the apps' own graphs hold, with
  * fakes where those would reach outside the test: [FakeVglsApi] over the seeded [FakeModelGenerator] for
- * the catalogue, fake sheet downloads, an in-memory [Storage], an always-online network, and an
+ * the catalogue, fake sheet downloads, an in-memory [Storage], a network the specs can switch off
+ * ([ControllableNetworkStatusProvider]), a PDF server they can hold and fail ([ControllableSheetFetcher]), and an
  * [ImageLoader] that draws a flat colour for every request, and a [FlatColourSheetDecoderSource] that opens every
  * Sheet as flat-colour Pages. The databases are the platform's own
  * (`TestDatabases`, one per test tree), in memory.
@@ -109,6 +115,17 @@ interface TestAppGraph : ViewModelGraph {
     val selectedPartManager: SelectedPartManager
     val urlInfoProvider: UrlInfoProvider
     val eventDispatcher: EventDispatcher
+
+    // What the Download Setlist specs also control (Setlists come from `setlistRepository` above):
+    // the network and the PDF server.
+    val network: ControllableNetworkStatusProvider
+    val sheetServer: ControllableSheetFetcher
+
+    /** Keeps the kept Setlists offline; `runVglsUiTest` starts it, as each app does once its UI is up. */
+    val setlistUpkeep: SetlistUpkeep
+
+    /** The catalog refresh, which deletes the stored Sheets of the Songs it changes. */
+    val dbUpdater: DbUpdater
 
     /** The app-lifetime scope; cancelled when the test ends, so no work outlives its test. */
     val coroutineScope: CoroutineScope
@@ -200,7 +217,51 @@ interface TestAppGraph : ViewModelGraph {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideNetworkStatusProvider(): NetworkStatusProvider = AlwaysOnlineNetworkStatusProvider
+    fun provideControllableNetwork(): ControllableNetworkStatusProvider = ControllableNetworkStatusProvider()
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideNetworkStatusProvider(network: ControllableNetworkStatusProvider): NetworkStatusProvider = network
+
+    // --- Download Setlist: the real store over a fake PDF server, and the app's upkeep ---
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideSheetServer(): ControllableSheetFetcher = ControllableSheetFetcher()
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideSheetFetcher(server: ControllableSheetFetcher): SheetFetcher = server
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideSheetFileStore(
+        storageDirectoryProvider: StorageDirectoryProvider,
+        fetcher: SheetFetcher,
+    ): SheetFileStore = VerifiedSheetFileStore(FileSystem.SYSTEM, storageDirectoryProvider, fetcher)
+
+    @Provides
+    @SingleIn(AppScope::class)
+    @Suppress("LongParameterList")
+    fun provideSetlistUpkeep(
+        repository: SetlistOfflineRepository,
+        store: SheetFileStore,
+        networkStatusProvider: NetworkStatusProvider,
+        coroutineScope: CoroutineScope,
+        dispatchers: SageDispatchers,
+        hatchet: Hatchet,
+    ): SetlistUpkeep = SetlistUpkeep(
+        repository = repository,
+        store = store,
+        networkStatusProvider = networkStatusProvider,
+        foreground = flowOf(true),
+        scope = coroutineScope,
+        dispatchers = dispatchers,
+        hatchet = hatchet,
+    )
+
+    @Provides
+    fun provideSetlistOfflineKeeper(upkeep: SetlistUpkeep): SetlistOfflineKeeper = upkeep
 
     // --- Images: a flat colour for every request, from neither the network nor a PDF ---
 
@@ -359,12 +420,6 @@ interface TestAppGraph : ViewModelGraph {
 
 /** Builds a fresh [TestAppGraph]: one per test, so seeded state never leaks between cases. */
 fun createTestAppGraph(): TestAppGraph = createGraphFactory<TestAppGraph.Factory>().create()
-
-private object AlwaysOnlineNetworkStatusProvider : NetworkStatusProvider {
-    private val online = MutableStateFlow(NetworkStatus.ONLINE)
-    override val status: StateFlow<NetworkStatus> = online.asStateFlow()
-    override suspend fun checkApiAvailability() = Unit
-}
 
 private object NoDelayManager : DelayManager {
     override fun shouldDelay() = false

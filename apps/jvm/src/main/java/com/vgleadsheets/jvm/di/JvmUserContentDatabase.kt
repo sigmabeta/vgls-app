@@ -19,7 +19,7 @@ object JvmUserContentDatabase {
     fun build(file: File): UserContentDatabase = Room
         .databaseBuilder<UserContentDatabase>(name = file.absolutePath)
         .setDriver(BundledSQLiteDriver())
-        .addMigrations(AddedSetlists)
+        .addMigrations(AddedSetlists, AddedSetlistUpkeep)
         .setQueryCoroutineContext(Dispatchers.IO)
         .build()
 
@@ -29,6 +29,15 @@ object JvmUserContentDatabase {
     ) {
         override fun migrate(connection: SQLiteConnection) {
             UserContentDatabaseVersions.ADD_SETLISTS_SQL.forEach(connection::execSQL)
+        }
+    }
+
+    private object AddedSetlistUpkeep : Migration(
+        UserContentDatabaseVersions.ADDED_SETLISTS,
+        UserContentDatabaseVersions.ADDED_SETLIST_UPKEEP,
+    ) {
+        override fun migrate(connection: SQLiteConnection) {
+            UserContentDatabaseVersions.ADD_SETLIST_UPKEEP_SQL.forEach(connection::execSQL)
         }
     }
 }

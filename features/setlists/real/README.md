@@ -22,6 +22,13 @@
   edit saves immediately and acts on one entry occurrence; rename and delete replace each other.
   The edit state, its reducer and the edit rows live in `SetlistEditState.kt`, `SetlistEditReducer.kt`
   and `SetlistEditItems.kt`, away from the reading path.
+  Above the entries, the **offline section** (`SetlistOfflineSection.kt`, `SetlistOfflineAction`):
+  **Download Setlist** until the Setlist is kept offline, then its status (Waiting for connection,
+  Downloading x of y, Paused, Downloaded, Nothing to download, or failed Sheets; unknown Songs
+  skipped) with Cancel or Resume and Stop keeping offline. It reads and drives `SetlistOfflineKeeper`,
+  whose upkeep (`SetlistUpkeep`) runs app-wide but only while the app is open: Android starts it when
+  the first Activity is created and downloads only while an Activity is started, so a process
+  started for WorkManager or a broadcast never touches Setlists; desktop starts it from `main()`.
 
 Both are Metro-contributed assisted ViewModels with a `Factory`; the shell maps `setlists`,
 `setlists/<id>` and `setlists/pick/<songId>` to them in `VglsScreens.kt`. Rows use each **entry's**
@@ -35,6 +42,7 @@ own id as `dataId`, so a repeated Song stays two distinct rows.
 
 - `:vgls:common:repository:real` for `SetlistRepository`, the user-content storage. It resolves each
   entry's Song through a nullable lookup, so a vanished Song never throws.
+- `:vgls:common:offline:api` for `SetlistOfflineKeeper`, Download Setlist's status and actions.
 - `:vgls:common:nav:api` for the routes, `:vgls:common:strings:api` for the text,
   `:vgls:common:analytics:api` for the screen ids.
 - SAGE's `:common:list`, `:common:ui:components` and `:common:pdf` for the list state, rows and
@@ -43,6 +51,6 @@ own id as `dataId`, so a repeated Song stays two distinct rows.
 ## Tests
 
 The screens are covered by the UI specs in `:vgls:common:uitest` (`SetlistsScreenTest`,
-`SetlistEntriesScreenTest`, `SetlistEditScreenTest`); the edit reducer by
-`SetlistEditReducerTest` in this module; entry storage, including rename, reorder, removal and delete,
-by `UserContentPersistenceTest` in `:apps:jvm`.
+`SetlistEntriesScreenTest`, `SetlistEditScreenTest`, `SetlistDownloadScreenTest`); the edit
+reducer by `SetlistEditReducerTest` in this module; entry and offline-request storage, including
+rename, reorder, removal and delete, by `UserContentPersistenceTest` in `:apps:jvm`.

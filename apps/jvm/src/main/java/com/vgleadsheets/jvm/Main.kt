@@ -12,5 +12,6 @@ fun main(args: Array<String>) {
     System.setProperty("sun.java2d.xrender", "false")
 
     val graph = createGraphFactory<JvmVglsGraph.Factory>().create()
+    graph.setlistUpkeep.start()
     runDesktop(graph, args)
 }
