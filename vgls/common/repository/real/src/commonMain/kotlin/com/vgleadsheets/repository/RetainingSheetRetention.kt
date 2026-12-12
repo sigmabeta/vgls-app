@@ -24,16 +24,21 @@ import net.sigmabeta.sage.time.TimeProvider
 import okio.Path
 
 /**
- * The [SheetRetention] over the store and the records: keeps the last readable copy of every kept Song's Sheets until a verified replacement is ready
- * (ADR 0004). A Song is kept while [protectedSongs] names it. For each kept Sheet that downloads
- * whole, [records] notes the file it went to, so the copy can still be found after a catalog refresh
- * renames the Song's Sheets or changes their Pages:
+ * The [SheetRetention] over the store and the records: keeps the last readable copy of every kept
+ * Song's Sheets until a verified replacement is ready (ADR 0004). A Song is kept while
+ * [protectedSongs] names it. For each kept Sheet that downloads whole, [records] notes the file it
+ * went to, so the copy can still be found after a catalog refresh renames the Song's Sheets or
+ * changes their Pages:
  *
- * - [readableCopy] serves the current file if it is readable, else the recorded copy if that is.
+ * - [open] serves the current file if it is readable and not outdated; for a kept Song it otherwise
+ *   tries the update and falls back to the recorded copy. A record counts only while its Song is kept.
  * - [download] and [keepCurrent] fetch through the store, which replaces a file only once the new one
- *   is whole; then they record it and delete the copy it superseded under another name.
+ *   is whole; then they record it and delete the copy it superseded under another name, logging a
+ *   delete that fails.
  * - [catalogChanged] keeps a kept Song's Sheets through a refresh, marking them outdated, and deletes
  *   the changed Sheets of Songs nobody keeps, as refreshes always did.
+ * - [discardUnrenderable] and [sweepOrphans] delete only files no record and no kept or current Song
+ *   needs.
  *
  * Releasing a Song ([forgetUnkept]) forgets its records but never deletes its files. Readability is
  * the store's [SheetFileStore.isReadable], blocking file IO, so call from a disk dispatcher.
