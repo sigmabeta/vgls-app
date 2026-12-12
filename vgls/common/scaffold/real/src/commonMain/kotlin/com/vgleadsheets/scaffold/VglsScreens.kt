@@ -122,7 +122,12 @@ data object SetlistsScreen : VglsScreen {
 
     @Composable
     override fun Content() {
-        ListScreenContent(metroViewModel<SetlistsViewModel>(), route, LocalDisplayWidthClass.current, Modifier.fillMaxSize())
+        ListScreenContent(
+            metroViewModel<SetlistsViewModel>(),
+            route,
+            LocalDisplayWidthClass.current,
+            Modifier.fillMaxSize(),
+        )
     }
 }
 

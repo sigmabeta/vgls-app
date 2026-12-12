@@ -108,11 +108,17 @@ class UserContentPersistenceTest {
     }
 
     private fun userVersionOf(file: File): Int = withConnection(file) { connection ->
-        connection.prepare("PRAGMA user_version").use { it.step(); it.getLong(0).toInt() }
+        connection.prepare("PRAGMA user_version").use {
+            it.step()
+            it.getLong(0).toInt()
+        }
     }
 
     private fun SQLiteConnection.countOf(table: String): Long =
-        prepare("SELECT COUNT(*) FROM $table").use { it.step(); it.getLong(0) }
+        prepare("SELECT COUNT(*) FROM $table").use {
+            it.step()
+            it.getLong(0)
+        }
 
     private fun <T> withConnection(file: File, block: (SQLiteConnection) -> T): T {
         val connection = BundledSQLiteDriver().open(file.absolutePath)
