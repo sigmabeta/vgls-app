@@ -57,6 +57,7 @@ class VglsApplication :
         // visibility in debug builds and skip the timing overhead in release.
         isPerfMeasurementEnabled = BuildConfig.DEBUG
         WorkManagerOfflineWorkScheduler(this).schedulePeriodicDownload()
+        appGraph.setlistUpkeep.start()
     }
 
     override val workManagerConfiguration: Configuration

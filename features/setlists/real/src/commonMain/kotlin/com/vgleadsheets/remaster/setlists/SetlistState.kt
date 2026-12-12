@@ -3,6 +3,7 @@ package com.vgleadsheets.remaster.setlists
 import com.vgleadsheets.model.Song
 import com.vgleadsheets.model.setlist.Setlist
 import com.vgleadsheets.model.setlist.SetlistEntry
+import com.vgleadsheets.offline.SetlistOfflineStatus
 import com.vgleadsheets.strings.VglsStringId
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.appcomm.SageAction
@@ -24,6 +25,8 @@ import net.sigmabeta.sage.ui.StringProvider
 data class SetlistState(
     val setlist: LCE<Setlist?> = LCE.Uninitialized,
     val entries: LCE<List<SetlistEntry>> = LCE.Uninitialized,
+    /** Download Setlist's status; null until known. */
+    val offline: SetlistOfflineStatus? = null,
 ) : ListState() {
     override val columnType = ColumnType.Regular(160)
 
@@ -52,7 +55,7 @@ data class SetlistState(
                 loadingItemCount = LOADING_ITEM_COUNT,
                 loadingWithHeader = false,
             ) {
-                if (data.isEmpty()) {
+                offlineSection(offline, hasEntries = data.isNotEmpty(), stringProvider) + if (data.isEmpty()) {
                     listOf(
                         EmptyStateListModel(
                             icon = Icon.QueueMusic,

@@ -1,6 +1,7 @@
 package com.vgleadsheets.jvm.di
 
 import coil3.ImageLoader
+import com.vgleadsheets.offline.SetlistUpkeep
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metrox.viewmodel.ViewModelGraph
@@ -42,6 +43,9 @@ interface JvmVglsGraph : ViewModelGraph {
 
     // Fed by the window via WindowFocus.TrackWindowFocus; gates JvmNetworkStatusProvider's polling.
     val windowFocus: WindowFocus
+
+    // Started by main with the process: keeps the kept Setlists offline while the app is open.
+    val setlistUpkeep: SetlistUpkeep
 
     @DependencyGraph.Factory
     fun interface Factory {

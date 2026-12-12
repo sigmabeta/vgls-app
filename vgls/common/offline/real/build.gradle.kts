@@ -15,6 +15,8 @@ kotlin {
                 implementation(libs.sage.common.logging)
                 implementation(projects.vgls.common.repository.real)
                 implementation(libs.sage.common.time)
+                implementation(libs.sage.common.connectivity)
+                implementation(libs.sage.common.coroutines)
             }
         }
     }

@@ -3,6 +3,7 @@ package com.vgleadsheets.di
 import android.app.Application
 import android.content.Context
 import com.vgleadsheets.offline.OfflineDownloader
+import com.vgleadsheets.offline.SetlistUpkeep
 import com.vgleadsheets.remaster.ActivityDependencyInitializer
 import com.vgleadsheets.wakelocks.WakeLockManagerImpl
 import dev.zacsweers.metro.DependencyGraph
@@ -40,6 +41,9 @@ interface VglsAppGraph : ViewModelGraph {
 
     // Pulled by the WorkManager WorkerFactory in VglsApplication.
     val offlineDownloader: OfflineDownloader
+
+    // Started by VglsApplication with the process: keeps the kept Setlists offline while it lives.
+    val setlistUpkeep: SetlistUpkeep
 
     // Bind the Application's Context unqualified — the single-scope graph has no @ApplicationContext
     // qualifier (dropped in the Hilt→Metro migration); contributed modules that take a Context get it here.
