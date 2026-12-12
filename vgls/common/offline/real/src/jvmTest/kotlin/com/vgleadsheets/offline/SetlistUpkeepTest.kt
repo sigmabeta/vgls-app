@@ -519,6 +519,10 @@ private class InMemoryRecords : RetainedSheetDataSource {
         all.map { if (it.songId in songIds) it.copy(outdated = true) else it }
     }
 
+    override suspend fun removeOne(songId: Long, partApiId: String, isAlternate: Boolean) = rows.update { all ->
+        all.filterNot { it.songId == songId && it.partApiId == partApiId && it.isAlternate == isAlternate }
+    }
+
     override suspend fun remove(songIds: Collection<Long>) = rows.update { all ->
         all.filterNot { it.songId in songIds }
     }

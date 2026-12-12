@@ -20,6 +20,9 @@ interface RetainedSheetDataSource {
     /** Marks every row of these Songs outdated: a newer version of their Sheets is wanted. */
     suspend fun markOutdated(songIds: Collection<Long>)
 
+    /** Forgets the row for this Song's part and alternate. Its file stays where it is. */
+    suspend fun removeOne(songId: Long, partApiId: String, isAlternate: Boolean)
+
     /** Forgets these Songs' rows. Their files stay where they are. */
     suspend fun remove(songIds: Collection<Long>)
 }

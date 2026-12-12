@@ -453,6 +453,25 @@ class SheetRetentionTest {
         }
     }
 
+    @Test
+    fun aRefreshThatDropsAKeptSongsAlternatesForgetsTheirRecordsAndOutdatesTheRest() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1, altPageCount = 1))
+            rig.refresh()
+            rig.markOffline(SONG_ID)
+            rig.offlineDownloader().checkAll()
+            assertEquals(2 * SHEETS_PER_SONG, rig.retention.retained.first().size)
+
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 3, lastModified = V2))
+            rig.refresh()
+
+            val rows = rig.retention.retained.first()
+            assertEquals(SHEETS_PER_SONG, rows.size)
+            assertTrue("only the plain Sheets are left", rows.none { it.isAlternate })
+            assertTrue("and they are outdated", rows.all { it.outdated })
+        }
+    }
+
     private fun disk(rig: RetentionRig, file: SheetFile) = SheetFileResult(rig.store.pathOf(file), SheetSourceType.DISK)
 
     private fun network(rig: RetentionRig, file: SheetFile) =

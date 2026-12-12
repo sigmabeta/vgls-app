@@ -139,8 +139,9 @@ class RetainingSheetRetention(
     /**
      * A refresh changed these Songs ([SongChange.before] as they were, [SongChange.after] as they
      * are). A kept Song's Sheets stay where they are, recorded as outdated (adopting any readable one
-     * not yet recorded); a Song nobody keeps loses its Sheets under both names, unless a kept Song's
-     * record still names the file.
+     * not yet recorded), and the records of parts or alternates it no longer has are forgotten; a
+     * Song nobody keeps loses its Sheets under both names, unless a kept Song's record still names
+     * the file.
      */
     override suspend fun catalogChanged(changes: List<SongChange>) {
         if (changes.isEmpty()) return
@@ -150,6 +151,7 @@ class RetainingSheetRetention(
 
         keptChanges.forEach { change -> adoptUnrecorded(change.before, all) }
         records.markOutdated(keptChanges.map { it.after.id })
+        keptChanges.forEach { change -> forgetDroppedVariants(change, all) }
 
         val unkeptIds = unkeptChanges.mapTo(HashSet()) { it.after.id }
         records.remove(unkeptIds)
@@ -194,6 +196,15 @@ class RetainingSheetRetention(
         if (current.isEmpty()) return
         val named = records.getAll().first().mapTo(HashSet()) { it.fileName }
         stored.filterNot { it.fileName in current || it.fileName in named }.forEach { deleteOrLog(it) }
+    }
+
+    /** Forgets the records of the parts and alternates [change] took from its Song. */
+    private suspend fun forgetDroppedVariants(change: SongChange, all: List<RetainedSheet>) {
+        val songId = change.after.id
+        val wanted = change.after.offlineSheetFiles().mapTo(HashSet()) { it.partApiId to it.isAlternate }
+        val had = change.before.offlineSheetFiles().map { it.partApiId to it.isAlternate } +
+            all.filter { it.songId == songId }.map { it.partApiId to it.isAlternate }
+        had.toSet().minus(wanted).forEach { (part, isAlternate) -> records.removeOne(songId, part, isAlternate) }
     }
 
     private suspend fun adoptUnrecorded(song: Song, all: List<RetainedSheet>) {

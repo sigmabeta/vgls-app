@@ -282,14 +282,17 @@ class RetentionRig(root: File) : Closeable {
         const val GAME_ID = 2L
         const val GAME_NAME = "Game"
 
-        /** A Song with no vocals and no alternate: kept offline as one Sheet per instrument part. */
-        fun apiSong(id: Long, filename: String, pageCount: Int, lastModified: String) = ApiSong(
+        /**
+         * A Song with no vocals: kept offline as one Sheet per instrument part, and one more for each
+         * part's alternate when it has [altPageCount] alternate Pages.
+         */
+        fun apiSong(id: Long, filename: String, pageCount: Int, lastModified: String, altPageCount: Int = 0) = ApiSong(
             id = id,
             filename = filename,
             parts = Part.entries.minus(Part.VOCAL).map { it.apiId }.toSet(),
             name = "Tune $id",
             pageCount = pageCount,
-            altPageCount = 0,
+            altPageCount = altPageCount,
             lyricsPageCount = 0,
             composers = emptyList(),
             tags = emptyMap(),

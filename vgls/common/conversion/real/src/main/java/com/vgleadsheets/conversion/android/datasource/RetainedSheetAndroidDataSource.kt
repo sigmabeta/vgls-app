@@ -31,6 +31,9 @@ class RetainedSheetAndroidDataSource(
     override suspend fun markOutdated(songIds: Collection<Long>) =
         songIds.chunked(CHUNK).forEach { roomImpl.markOutdated(it) }
 
+    override suspend fun removeOne(songId: Long, partApiId: String, isAlternate: Boolean) =
+        roomImpl.removeOne(songId, partApiId, isAlternate)
+
     override suspend fun remove(songIds: Collection<Long>) = songIds.chunked(CHUNK).forEach { roomImpl.remove(it) }
 
     private fun RetainedSheetEntity.toModel() =
