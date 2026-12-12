@@ -221,20 +221,13 @@ class RetentionRig(root: File) : Closeable {
 
     private fun newRetention(): SheetRetention = RetainingSheetRetention(
         store = object : SheetFileStore by store {
-            override suspend fun delete(file: SheetFile) {
-                if (deletesFail) throw IOException("$file is open in another process.")
-                store.delete(file)
-            }
+            override suspend fun delete(file: SheetFile) = unlessDeletesFail(file) { store.delete(file) }
 
-            override suspend fun deleteIf(file: SheetFile, unwanted: suspend () -> Boolean): Boolean {
-                if (deletesFail) throw IOException("$file is open in another process.")
-                return store.deleteIf(file, unwanted)
-            }
+            override suspend fun deleteIf(file: SheetFile, unwanted: suspend () -> Boolean): Boolean =
+                unlessDeletesFail(file) { store.deleteIf(file, unwanted) }
 
-            override suspend fun deleteIfIdle(file: SheetFile, unwanted: suspend () -> Boolean): Boolean {
-                if (deletesFail) throw IOException("$file is open in another process.")
-                return store.deleteIfIdle(file, unwanted)
-            }
+            override suspend fun deleteIfIdle(file: SheetFile, unwanted: suspend () -> Boolean): Boolean =
+                unlessDeletesFail(file) { store.deleteIfIdle(file, unwanted) }
         },
         records = userContent.retainedSheets,
         protectedSongs = KeptSongs(
@@ -252,6 +245,12 @@ class RetentionRig(root: File) : Closeable {
         hatchet = BasicHatchet(),
         updates = updates,
     )
+
+    /** Runs the store's delete [block], or fails as it would while [deletesFail]. */
+    private inline fun <T> unlessDeletesFail(file: SheetFile, block: () -> T): T {
+        if (deletesFail) throw IOException("$file is open in another process.")
+        return block()
+    }
 
     private fun updater(retention: SheetRetention): DbUpdater = RepositoryModule.provideDbUpdater(
         vglsApi = object : VglsApi {

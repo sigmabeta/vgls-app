@@ -23,30 +23,26 @@ object JvmUserContentDatabase {
         .setQueryCoroutineContext(Dispatchers.IO)
         .build()
 
-    private object AddedSetlists : Migration(
+    private val AddedSetlists = sqlMigration(
         UserContentDatabaseVersions.ADDED_OFFLINE_GAMES,
         UserContentDatabaseVersions.ADDED_SETLISTS,
-    ) {
-        override fun migrate(connection: SQLiteConnection) {
-            UserContentDatabaseVersions.ADD_SETLISTS_SQL.forEach(connection::execSQL)
-        }
-    }
+        UserContentDatabaseVersions.ADD_SETLISTS_SQL,
+    )
 
-    private object AddedSetlistUpkeep : Migration(
+    private val AddedSetlistUpkeep = sqlMigration(
         UserContentDatabaseVersions.ADDED_SETLISTS,
         UserContentDatabaseVersions.ADDED_SETLIST_UPKEEP,
-    ) {
-        override fun migrate(connection: SQLiteConnection) {
-            UserContentDatabaseVersions.ADD_SETLIST_UPKEEP_SQL.forEach(connection::execSQL)
-        }
-    }
+        UserContentDatabaseVersions.ADD_SETLIST_UPKEEP_SQL,
+    )
 
-    private object AddedRetainedSheets : Migration(
+    private val AddedRetainedSheets = sqlMigration(
         UserContentDatabaseVersions.ADDED_SETLIST_UPKEEP,
         UserContentDatabaseVersions.ADDED_RETAINED_SHEETS,
-    ) {
-        override fun migrate(connection: SQLiteConnection) {
-            UserContentDatabaseVersions.ADD_RETAINED_SHEETS_SQL.forEach(connection::execSQL)
-        }
+        UserContentDatabaseVersions.ADD_RETAINED_SHEETS_SQL,
+    )
+
+    /** The migration from [from] to [to] that runs [sql], one statement at a time. */
+    private fun sqlMigration(from: Int, to: Int, sql: List<String>): Migration = object : Migration(from, to) {
+        override fun migrate(connection: SQLiteConnection) = sql.forEach(connection::execSQL)
     }
 }
