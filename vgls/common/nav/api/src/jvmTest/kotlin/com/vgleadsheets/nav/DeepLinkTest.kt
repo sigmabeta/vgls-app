@@ -61,7 +61,9 @@ class DeepLinkTest {
         DeepLink.linkable.forEach { dest ->
             val route = when (dest.argType) {
                 ArgType.NONE -> dest.noArgs()
+
                 ArgType.LONG -> dest.forId(42)
+
                 // The Setlist reader's second argument is an entry id, which starts at 1.
                 else -> dest.forTwoArgs(42, if (dest == Destination.SETLIST_READER) 43 else 0)
             }

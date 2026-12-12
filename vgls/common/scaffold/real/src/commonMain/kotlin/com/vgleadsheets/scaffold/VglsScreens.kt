@@ -417,6 +417,9 @@ data class SetlistScreen(val id: Long) : VglsScreen {
 
 // endregion
 
+/** `songs/viewer/setlist/<setlistId>/<entryId>`: one more segment than the viewer's own route. */
+private const val SETLIST_READER_SEGMENTS = 5
+
 /**
  * Parses a VGLS route string (as emitted by VMs through `SageEvent.NavigateTo`) into the
  * corresponding [VglsScreen]. Exact matches cover the no-arg / special routes; id-arg routes
@@ -462,7 +465,7 @@ internal fun screenForRoute(route: String): VglsScreen {
 
             seg[0] == "composers" && seg.size == 2 -> ComposerDetailScreen(seg[1].toLong())
 
-            seg[0] == "songs" && seg.size == 5 && seg[1] == "viewer" && seg[2] == "setlist" ->
+            seg[0] == "songs" && seg.size == SETLIST_READER_SEGMENTS && seg[1] == "viewer" && seg[2] == "setlist" ->
                 SetlistReaderNavScreen(seg[3].toLong(), seg[4].toLong())
 
             seg[0] == "songs" && seg.size == 4 && seg[1] == "viewer" ->
