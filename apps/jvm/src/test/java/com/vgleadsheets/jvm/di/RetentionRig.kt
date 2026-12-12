@@ -36,8 +36,11 @@ import com.vgleadsheets.offline.SetlistUpkeep
 import com.vgleadsheets.repository.SetlistOfflineRepository
 import com.vgleadsheets.repository.SongFileNames
 import com.vgleadsheets.repository.SongLookup
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -81,6 +84,9 @@ class RetentionRig(root: File) : Closeable {
 
     var offlineRepository: OfflineRepository = newOfflineRepository()
         private set
+
+    /** Runs the updates the retention starts in the background; cancelled on [close]. */
+    private val updates = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     var retention: SheetRetention = newRetention()
         private set
@@ -180,6 +186,7 @@ class RetentionRig(root: File) : Closeable {
     }
 
     override fun close() {
+        updates.cancel()
         userContent.close()
         catalog.close()
     }
@@ -232,6 +239,7 @@ class RetentionRig(root: File) : Closeable {
         fileNames = SongFileNames(songs),
         timeProvider = clock,
         hatchet = BasicHatchet(),
+        updates = updates,
     )
 
     private fun updater(retention: SheetRetention): DbUpdater = RepositoryModule.provideDbUpdater(
@@ -261,7 +269,8 @@ class RetentionRig(root: File) : Closeable {
 
     /**
      * Serves each Sheet as a small, real PDF with as many Pages as [pages] says for its file name (1
-     * when it says nothing), fails every download while [failing], and cuts each short while [cutShort].
+     * when it says nothing), fails every download while [failing], cuts each short while [cutShort],
+     * and holds each while a spec [hold]s them.
      */
     class PdfServer : SheetFetcher {
         val pages: MutableMap<String, Int> = ConcurrentHashMap()
@@ -273,7 +282,21 @@ class RetentionRig(root: File) : Closeable {
         @Volatile
         var cutShort = false
 
+        @Volatile
+        private var gate: CompletableDeferred<Unit>? = null
+
+        /** Makes downloads wait until [release]; one that is never released never completes. */
+        fun hold() {
+            gate = CompletableDeferred()
+        }
+
+        fun release() {
+            gate?.complete(Unit)
+            gate = null
+        }
+
         override suspend fun fetch(file: SheetFile, sink: BufferedSink) {
+            gate?.await()
             if (failing) throw IOException("The PDF server failed $file.")
             val pdf = pdfWithPages(pages[file.fileName] ?: 1)
             sink.writeUtf8(if (cutShort) pdf.take(pdf.length / 2) else pdf)

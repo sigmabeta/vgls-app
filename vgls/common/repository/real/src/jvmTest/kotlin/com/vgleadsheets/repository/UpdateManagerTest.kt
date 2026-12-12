@@ -158,6 +158,7 @@ class UpdateManagerTest {
                 fileNames = stub<CatalogFileNames>(fallback = unused),
             timeProvider = stub<TimeProvider>(fallback = unused),
             hatchet = RecordingHatchet(),
+            updates = stub<CoroutineScope>(fallback = unused),
         ),
     )
 

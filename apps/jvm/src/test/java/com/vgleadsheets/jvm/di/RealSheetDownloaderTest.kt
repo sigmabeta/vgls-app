@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -38,7 +39,7 @@ import org.junit.rules.TemporaryFolder
 /**
  * The viewer's Sheets as the apps resolve them, over real databases and real files: the
  * [RealSheetDownloader] looks the Song up in the catalog and opens its Sheet through the retention,
- * checking the network before any download.
+ * checking the network before any download it waits for.
  */
 class RealSheetDownloaderTest {
     @get:Rule
@@ -80,8 +81,11 @@ class RealSheetDownloaderTest {
             }
             assertFalse("nothing is fetched without the network", rig.exists(other))
 
+            // Online, the retained copy still opens at once, and its update lands in the background.
             network.value = NetworkStatus.ONLINE
-            assertEquals(result(rig, new, SheetSourceType.NETWORK), downloader.getSheet(config(SONG_ID)))
+            assertEquals(result(rig, old, SheetSourceType.DISK), downloader.getSheet(config(SONG_ID)))
+            withTimeout(AWAIT_MS) { while (!rig.exists(new)) delay(POLL_MS) }
+            assertEquals(result(rig, new, SheetSourceType.DISK), downloader.getSheet(config(SONG_ID)))
             assertEquals(3, rig.pagesOf(new))
             assertEquals(result(rig, other, SheetSourceType.NETWORK), downloader.getSheet(config(OTHER_ID)))
         }
@@ -123,6 +127,7 @@ class RealSheetDownloaderTest {
 
     private companion object {
         const val AWAIT_MS = 10_000L
+        const val POLL_MS = 20L
         const val SONG_ID = 7L
         const val OTHER_ID = 8L
         const val OLD_FILE = "Game - Tune"

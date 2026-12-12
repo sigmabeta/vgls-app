@@ -15,10 +15,14 @@ import com.vgleadsheets.downloader.offlineSheetFiles
 import com.vgleadsheets.model.RetainedSheet
 import com.vgleadsheets.model.Song
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.time.TimeProvider
 import okio.Path
@@ -31,7 +35,8 @@ import okio.Path
  * changes their Pages:
  *
  * - [open] serves the current file if it is readable and not outdated; for a kept Song it otherwise
- *   tries the update and falls back to the recorded copy. A record counts only while its Song is kept.
+ *   serves the recorded copy at once and fetches the update on [updates]. A record counts only while
+ *   its Song is kept.
  * - [download] and [keepCurrent] fetch through the store, which replaces a file only once the new one
  *   is whole; then they record it and delete the copy it superseded under another name, logging a
  *   delete that fails.
@@ -43,6 +48,9 @@ import okio.Path
  * Releasing a Song deletes nothing and keeps its records, which count only while it is kept, so
  * they serve and protect its copies again if it is kept again. Readability is
  * the store's [SheetFileStore.isReadable], blocking file IO, so call from a disk dispatcher.
+ *
+ * @param updates runs the updates [open] starts in the background; it must outlive the screens that
+ *   open Sheets and run on a disk dispatcher.
  */
 class RetainingSheetRetention(
     private val store: SheetFileStore,
@@ -51,13 +59,17 @@ class RetainingSheetRetention(
     private val fileNames: CatalogFileNames,
     private val timeProvider: TimeProvider,
     private val hatchet: Hatchet,
+    private val updates: CoroutineScope,
 ) : SheetRetention {
-    /** Every record, re-emitted as Sheets are downloaded, outdated or forgotten. */
     /** Held by a refresh between its commit and [catalogChanged], and by [sweepOrphans]. */
     private val catalogLock = Mutex()
     private val lockGuard = Mutex()
     private val sheetLocks = HashMap<RetainedSheet, Mutex>()
 
+    /** The Sheets [open] is updating in the background, guarded by [lockGuard]. */
+    private val updating = HashSet<RetainedSheet>()
+
+    /** Every record, re-emitted as Sheets are downloaded, outdated or forgotten. */
     override val retained: Flow<List<RetainedSheet>> get() = records.getAll()
 
     /** The copy of [songId]'s [file] to read: the current one if readable, else the retained one if readable. */
@@ -70,9 +82,9 @@ class RetainingSheetRetention(
      * The Sheet the viewer and the Setlist reader open for [songId]'s [file]:
      *
      * - the current file when it is readable and not outdated;
-     * - for a kept Song with only an older readable copy (outdated, or under its old name), the
-     *   update, fetched with [keepCurrent] once [beforeDownload] allows it, else that older copy:
-     *   with no network or a failed download, it is still readable;
+     * - for a kept Song with only an older readable copy (outdated, or under its old name), that copy
+     *   at once, while [updates] fetches the update with [keepCurrent] once [beforeDownload] allows
+     *   it, so a slow connection never holds the reader up; a later open serves the update;
      * - otherwise a fresh [download], once [beforeDownload] (which throws when downloading is not
      *   possible, such as with no network) allows it.
      *
@@ -93,21 +105,29 @@ class RetainingSheetRetention(
                 SheetFileResult(store.pathOf(file), SheetSourceType.NETWORK)
             }
 
-            else -> updateOr(older) {
-                beforeDownload()
-                keepCurrent(songId, file)
-                SheetFileResult(store.pathOf(file), SheetSourceType.NETWORK)
+            else -> {
+                updateInBackground(songId, file, beforeDownload)
+                SheetFileResult(store.pathOf(older), SheetSourceType.DISK)
             }
         }
     }
 
-    /** What [update] opens, or the [older] copy when it fails. */
-    @Suppress("TooGenericExceptionCaught") // any failure to update leaves the older copy to read
-    private suspend fun updateOr(older: SheetFile, update: suspend () -> SheetFileResult): SheetFileResult = try {
-        update()
-    } catch (e: Exception) {
-        if (e is CancellationException) throw e
-        SheetFileResult(store.pathOf(older), SheetSourceType.DISK)
+    /** Fetches [songId]'s [file] on [updates] unless that is already under way; a failure is logged. */
+    @Suppress("TooGenericExceptionCaught") // a failed update leaves the older copy, read meanwhile
+    private fun updateInBackground(songId: Long, file: SheetFile, beforeDownload: () -> Unit) {
+        val key = sheetKey(songId, file)
+        updates.launch {
+            if (!lockGuard.withLock { updating.add(key) }) return@launch
+            try {
+                beforeDownload()
+                keepCurrent(songId, file)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                hatchet.w("Couldn't update $file, so its older copy stays: ${e.message}")
+            } finally {
+                withContext(NonCancellable) { lockGuard.withLock { updating.remove(key) } }
+            }
+        }
     }
 
     /** How the store holds [file], given its Song's [record] (null when it has none). */
@@ -261,10 +281,13 @@ class RetainingSheetRetention(
      * deletes the copy that one superseded.
      */
     private suspend fun <T> lockedSheet(songId: Long, file: SheetFile, block: suspend () -> T): T {
-        val key = file.recordFor(songId, outdated = false).copy(fileName = "", verifiedAt = 0)
-        val lock = lockGuard.withLock { sheetLocks.getOrPut(key) { Mutex() } }
+        val lock = lockGuard.withLock { sheetLocks.getOrPut(sheetKey(songId, file)) { Mutex() } }
         return lock.withLock { block() }
     }
+
+    /** Names [songId]'s Sheet for [file]'s part and alternate, whatever its file name. */
+    private fun sheetKey(songId: Long, file: SheetFile) =
+        file.recordFor(songId, outdated = false).copy(fileName = "", verifiedAt = 0)
 
     /** [songId]'s record of [file] while the Song is kept; a record a release left behind is none. */
     private suspend fun keptRecordOf(songId: Long, file: SheetFile): RetainedSheet? =

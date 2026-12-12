@@ -234,6 +234,8 @@ object RepositoryModule {
         songDataSource: SongDataSource,
         timeProvider: TimeProvider,
         hatchet: Hatchet,
+        dispatchers: SageDispatchers,
+        coroutineScope: CoroutineScope,
     ): SheetRetention = RetainingSheetRetention(
         store = store,
         records = retainedSheetDataSource,
@@ -247,6 +249,7 @@ object RepositoryModule {
         fileNames = SongFileNames(songDataSource),
         timeProvider = timeProvider,
         hatchet = hatchet,
+        updates = CoroutineScope(coroutineScope.coroutineContext + dispatchers.disk),
     )
 
     @Provides

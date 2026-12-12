@@ -259,7 +259,7 @@ class SheetRetentionTest {
     }
 
     @Test
-    fun anOutdatedSheetKeptByAnOfflineMarkOpensItsUpdateOnlineAndItsOldCopyOffline() = runBlocking {
+    fun anOutdatedSheetKeptOnlyByAnOfflineMarkOpensItsOldCopyAtOnceAndItsUpdateOnceItLands() = runBlocking {
         RetentionRig(temp.root).use { rig ->
             val sheet = partC(OLD_FILE)
             rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1))
@@ -271,21 +271,21 @@ class SheetRetentionTest {
             rig.server.pages[OLD_FILE] = 3
             rig.refresh()
 
-            assertEquals(disk(rig, sheet), rig.retention.open(SONG_ID, sheet, beforeDownload = OFFLINE))
-            assertEquals(2, rig.pagesOf(sheet))
-            rig.server.failing = true
-            assertEquals("a failed update serves the old copy", disk(rig, sheet), rig.retention.open(SONG_ID, sheet))
+            assertEquals(disk(rig, sheet), promptly { rig.retention.open(SONG_ID, sheet, beforeDownload = OFFLINE) })
             assertEquals(2, rig.pagesOf(sheet))
 
-            rig.server.failing = false
-            assertEquals(network(rig, sheet), rig.retention.open(SONG_ID, sheet))
-            assertEquals(3, rig.pagesOf(sheet))
-            assertEquals("now current", disk(rig, sheet), rig.retention.open(SONG_ID, sheet, beforeDownload = OFFLINE))
+            // Online, the old copy opens at once; its update downloads in the background.
+            rig.server.hold()
+            assertEquals(disk(rig, sheet), promptly { rig.retention.open(SONG_ID, sheet) })
+            assertEquals(2, rig.pagesOf(sheet))
+            rig.server.release()
+            eventually { rig.pagesOf(sheet) == 3 }
+            assertEquals("now current", disk(rig, sheet), promptly { rig.retention.open(SONG_ID, sheet) })
         }
     }
 
     @Test
-    fun aRenamedSheetKeptByAnOfflineMarkOpensItsNewNameOnlineAndItsOldCopyOffline() = runBlocking {
+    fun aRenamedSheetKeptByAnOfflineMarkOpensItsOldCopyAtOnceAndItsNewNameOnceItLands() = runBlocking {
         RetentionRig(temp.root).use { rig ->
             val old = partC(OLD_FILE)
             val new = partC(NEW_FILE)
@@ -298,11 +298,31 @@ class SheetRetentionTest {
             rig.publish(apiSong(SONG_ID, NEW_FILE, pageCount = 3, lastModified = V2))
             rig.refresh()
 
-            assertEquals(disk(rig, old), rig.retention.open(SONG_ID, new, beforeDownload = OFFLINE))
-
-            assertEquals(network(rig, new), rig.retention.open(SONG_ID, new))
+            rig.server.hold()
+            assertEquals(disk(rig, old), promptly { rig.retention.open(SONG_ID, new) })
+            rig.server.release()
+            eventually { !rig.exists(old) }
+            assertEquals(disk(rig, new), promptly { rig.retention.open(SONG_ID, new, beforeDownload = OFFLINE) })
             assertEquals(3, rig.pagesOf(new))
-            assertFalse("the superseded copy is reclaimed", rig.exists(old))
+        }
+    }
+
+    @Test
+    fun aKeptSheetOpensAtOnceWhileItsUpdateNeverArrives() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val old = partC(OLD_FILE)
+            val new = partC(NEW_FILE)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1))
+            rig.refresh()
+            rig.keepInSetlist(SONG_ID)
+            rig.retention.keepCurrent(SONG_ID, old)
+            rig.publish(apiSong(SONG_ID, NEW_FILE, pageCount = 3, lastModified = V2))
+            rig.refresh()
+
+            // A venue's connection that never delivers the update.
+            rig.server.hold()
+
+            repeat(2) { assertEquals(disk(rig, old), promptly { rig.retention.open(SONG_ID, new) }) }
         }
     }
 
@@ -650,6 +670,12 @@ class SheetRetentionTest {
         }
     }
 
+    private suspend fun <T> promptly(block: suspend () -> T): T = withTimeout(PROMPT_MS) { block() }
+
+    private suspend fun eventually(condition: () -> Boolean) = withTimeout(AWAIT_MS) {
+        while (!condition()) delay(POLL_MS)
+    }
+
     private fun disk(rig: RetentionRig, file: SheetFile) = SheetFileResult(rig.store.pathOf(file), SheetSourceType.DISK)
 
     private fun network(rig: RetentionRig, file: SheetFile) =
@@ -678,6 +704,9 @@ class SheetRetentionTest {
         const val OTHER_FILE = "Game - Other Tune"
         const val GONE_FILE = "Game - Gone Tune"
         const val POLL_MS = 20L
+
+        /** How long opening a Sheet that is on disk may take. */
+        const val PROMPT_MS = 2_000L
 
         /** Long enough for a sweep nothing holds back to finish. */
         const val SETTLE_MS = 300L

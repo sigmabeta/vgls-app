@@ -14,6 +14,7 @@ import com.vgleadsheets.database.source.RetainedSheetDataSource
 import com.vgleadsheets.downloader.SheetFileStore
 import com.vgleadsheets.network.VglsApi
 import com.vgleadsheets.testing.stub
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
@@ -57,6 +58,7 @@ class DbUpdaterTest {
                 fileNames = stub<CatalogFileNames>(fallback = unused),
                 timeProvider = stub<TimeProvider>(fallback = unused),
                 hatchet = RecordingHatchet(),
+                updates = stub<CoroutineScope>(fallback = unused),
             ),
         )
     }
