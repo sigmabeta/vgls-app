@@ -37,6 +37,13 @@ interface SheetFileStore {
     /** Deletes [file] from the store, waiting for any download of it to finish first. */
     suspend fun delete(file: SheetFile)
 
+    /**
+     * Deletes [file] only if [unwanted] says so when asked: after any download of it has finished,
+     * and while no other download or delete of it can start, so nothing that lands or changes in
+     * between is lost. Returns whether it deleted. [unwanted] must not call this store for [file].
+     */
+    suspend fun deleteIf(file: SheetFile, unwanted: suspend () -> Boolean): Boolean
+
     /** Deletes every file of the Song whose Sheets are stored under [fileName]. Blocking file IO. */
     fun deleteAll(fileName: String)
 

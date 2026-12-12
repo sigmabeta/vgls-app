@@ -22,7 +22,9 @@ class RetainingSheetRetentionTest {
         val file = SheetFile(fileName = "Game - Tune", partApiId = "C", isAlternate = false)
         val catalogReads = mutableListOf<String>()
         val retention = RetainingSheetRetention(
-            store = stub<SheetFileStore>("fileAt" to { file }, fallback = unused),
+            store = object : SheetFileStore by stub<SheetFileStore>("fileAt" to { file }, fallback = unused) {
+                override suspend fun deleteIf(file: SheetFile, unwanted: suspend () -> Boolean) = unwanted()
+            },
             records = object : RetainedSheetDataSource by stub<RetainedSheetDataSource>(fallback = unused) {
                 override suspend fun songsNaming(fileName: String, partApiId: String, isAlternate: Boolean) =
                     emptySet<Long>()

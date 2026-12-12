@@ -3,7 +3,11 @@ package com.vgleadsheets.jvm.di
 import com.vgleadsheets.jvm.di.RetentionRig.Companion.apiSong
 import com.vgleadsheets.jvm.di.RetentionRig.Companion.partC
 import com.vgleadsheets.pdf.DeletingRenderFailureHandler
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import net.sigmabeta.sage.logging.BasicHatchet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -157,6 +161,32 @@ class UnrenderableSheetTest {
         }
     }
 
+    @Test
+    fun aSheetKeptWhileItsDiscardWaitsForItsDownloadStays() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val sheet = partC(OLD_FILE)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 1, lastModified = V1))
+            rig.refresh()
+            rig.retention.download(SONG_ID, sheet)
+
+            // A download of the file is under way when its render fails and the Song is then kept.
+            rig.server.hold()
+            val download = async(Dispatchers.IO) { rig.store.download(sheet) }
+            delay(SETTLE_MS)
+            val failure = IOException("file not in PDF format")
+            val discard = async(Dispatchers.IO) { handler(rig).onRenderFailed(rig.store.pathOf(sheet), failure) }
+            delay(SETTLE_MS)
+            rig.markOffline(SONG_ID)
+            rig.server.release()
+            withTimeout(AWAIT_MS) {
+                download.await()
+                discard.await()
+            }
+
+            assertTrue(rig.exists(sheet))
+        }
+    }
+
     private fun handler(rig: RetentionRig) = DeletingRenderFailureHandler(rig.retention, BasicHatchet())
 
     private companion object {
@@ -165,5 +195,9 @@ class UnrenderableSheetTest {
         const val NEW_FILE = "Game - Tune (Revised)"
         const val V1 = "2026-01-01T00:00:00Z"
         const val V2 = "2026-02-01T00:00:00Z"
+
+        /** Long enough for a step nothing holds back to finish. */
+        const val SETTLE_MS = 300L
+        const val AWAIT_MS = 10_000L
     }
 }

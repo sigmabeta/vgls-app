@@ -204,15 +204,16 @@ class RetainingSheetRetention(
      * document's end (the renderer's [IllegalArgumentException]) says nothing about the file: a
      * retained copy can have fewer Pages than the catalog. A kept Song's current Sheet, or a file a
      * kept Song's record names, stays: the store replaces an unreadable one when it next downloads
-     * it, and deleting it could lose the only copy.
+     * it, and deleting it could lose the only copy. That is decided under the file's lock in the
+     * store, once any download of it has finished.
      */
     override suspend fun discardUnrenderable(path: Path, cause: Throwable): Boolean {
         if (cause is IllegalArgumentException) return false
         val file = store.fileAt(path) ?: return false
-        val kept = protectedSongs.songIds()
-        val discard = file.songsNaming().none { it in kept } && !file.isCurrentFor(kept)
-        if (discard) store.delete(file)
-        return discard
+        return store.deleteIf(file) {
+            val kept = protectedSongs.songIds()
+            file.songsNaming().none { it in kept } && !file.isCurrentFor(kept)
+        }
     }
 
     private suspend fun SheetFile.isCurrentFor(kept: Set<Long>) = fileNames.songsUsing(fileName).any { it in kept }
@@ -220,7 +221,8 @@ class RetainingSheetRetention(
     /**
      * Holds the catalog lock, so no refresh is between its commit and [catalogChanged]. Lists the
      * store before reading the catalog and the records, so a file that lands meanwhile under a name
-     * just added is either not listed or named by then.
+     * just added is either not listed or named by then; and checks each orphan again under its lock
+     * in the store, so one that its Song, kept again meanwhile, names is not deleted.
      */
     override suspend fun <T> catalogChanging(block: suspend () -> T): T = catalogLock.withLock { block() }
 
@@ -232,7 +234,9 @@ class RetainingSheetRetention(
             // A released Song's records keep nothing: it may be kept again, but its copies may go.
             val kept = protectedSongs.songIds()
             val named = records.getAll().first().filter { it.songId in kept }.mapTo(HashSet()) { it.fileName }
-            stored.filterNot { it.fileName in current || it.fileName in named }.forEach { deleteOrLog(it) }
+            stored.filterNot { it.fileName in current || it.fileName in named }.forEach { orphan ->
+                deleteOrLog(orphan) { orphan.isOrphan() }
+            }
         }
     }
 
@@ -261,15 +265,21 @@ class RetainingSheetRetention(
         if (songId !in (kept ?: protectedSongs.songIds())) return
         records.record(file.recordFor(songId, outdated = false))
         val superseded = before?.takeIf { it.fileName != file.fileName }?.file() ?: return
-        if (superseded.songsNaming().isEmpty()) deleteOrLog(superseded)
+        deleteOrLog(superseded) { superseded.songsNaming().isEmpty() }
+    }
+
+    /** True when neither the catalog nor a kept Song's record names this file. */
+    private suspend fun SheetFile.isOrphan(): Boolean {
+        val kept = protectedSongs.songIds()
+        return songsNaming().none { it in kept } && fileNames.songsUsing(fileName).isEmpty()
     }
 
     private suspend fun SheetFile.songsNaming() = records.songsNaming(fileName, partApiId, isAlternate)
 
     @Suppress("TooGenericExceptionCaught") // a file left behind is the sweep's, not the caller's failure
-    private suspend fun deleteOrLog(file: SheetFile) {
+    private suspend fun deleteOrLog(file: SheetFile, unwanted: suspend () -> Boolean) {
         try {
-            store.delete(file)
+            store.deleteIf(file, unwanted)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             hatchet.w("Couldn't delete $file, so a later sweep will: ${e.message}")

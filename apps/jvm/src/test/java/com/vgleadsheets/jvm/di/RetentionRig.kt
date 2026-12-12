@@ -224,6 +224,11 @@ class RetentionRig(root: File) : Closeable {
                 if (deletesFail) throw IOException("$file is open in another process.")
                 store.delete(file)
             }
+
+            override suspend fun deleteIf(file: SheetFile, unwanted: suspend () -> Boolean): Boolean {
+                if (deletesFail) throw IOException("$file is open in another process.")
+                return store.deleteIf(file, unwanted)
+            }
         },
         records = userContent.retainedSheets,
         protectedSongs = KeptSongs(

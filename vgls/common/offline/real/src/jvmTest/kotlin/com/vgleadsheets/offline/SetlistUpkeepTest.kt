@@ -452,6 +452,9 @@ class SetlistUpkeepTest {
             present -= file
         }
 
+        override suspend fun deleteIf(file: SheetFile, unwanted: suspend () -> Boolean) =
+            unwanted().also { if (it) present -= file }
+
         override fun deleteAll(fileName: String) {
             present.removeAll { it.fileName == fileName }
         }
