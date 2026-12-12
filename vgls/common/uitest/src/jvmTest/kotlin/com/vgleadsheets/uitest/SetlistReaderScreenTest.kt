@@ -351,6 +351,42 @@ class SetlistReaderScreenTest {
         awaitViewer(second, page = 0)
     }
 
+    @Test
+    fun turnsSkipAnUnknownEntryInBothDirections() = runVglsUiTest {
+        val (first, unknown, last) = threeSongs()
+        openSetlistOf(first, unknown, last)
+        forgetSong(unknown)
+
+        readEntry(first)
+        pressViewerKey(ViewerKey.RIGHT)
+        assertPageFullyVisible(first, page = 1)
+        pressViewerKey(ViewerKey.RIGHT)
+        awaitViewer(last, page = 0)
+
+        pressViewerKey(ViewerKey.LEFT)
+        awaitViewer(first, page = 1)
+    }
+
+    @Test
+    fun theSetlistsEndsLandOnTheFirstAndLastKnownEntries() = runVglsUiTest {
+        val (first, middle, last) = threeSongs()
+        openSetlistOf(first, middle, last)
+        forgetSong(first)
+        forgetSong(last)
+
+        readEntry(middle)
+        assertViewerButtonEnabled(ViewerButton.PREVIOUS, enabled = false)
+        pressViewerKey(ViewerKey.LEFT)
+        assertPageFullyVisible(middle, page = 0)
+        assertViewerFocusedPage(0)
+
+        repeat(2) { pressViewerKey(ViewerKey.RIGHT) }
+        assertPageFullyVisible(middle, page = 2)
+        assertViewerButtonEnabled(ViewerButton.NEXT, enabled = false)
+        pressViewerKey(ViewerKey.RIGHT)
+        assertViewerFocusedPage(2)
+    }
+
     private companion object {
         const val NO_LYRICS = "No lyrics available for this sheet."
         const val SHEET_NOT_LOADED = "Could not load this sheet. Click here to try again."

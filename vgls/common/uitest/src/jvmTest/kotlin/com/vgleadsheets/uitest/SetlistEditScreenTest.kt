@@ -156,6 +156,49 @@ class SetlistEditScreenTest {
         assertImageNameCaptionItemDisplayed(other.name)
     }
 
+    @Test
+    fun draggingAnUnknownEntryReordersItAndItSticks() = runVglsUiTest {
+        val songs = threeDistinctSongs()
+        openSetlistWith(*songs.toTypedArray())
+        forgetSong(songs[1])
+        waitForContent(UNKNOWN_SONG)
+
+        clickCta(EDIT)
+        dragSetlistEntry(fromRow = 1, rows = -1)
+
+        assertDisplayedFromTopToBottom(UNKNOWN_SONG, songs[0].name, songs[2].name)
+
+        clickCta(DONE)
+        clickContentDescription(GO_BACK)
+        waitForContent(NEW_SETLIST)
+        clickItem<IconNameListModel>(DEFAULT_NAME)
+        waitForContent(EDIT)
+        assertDisplayedFromTopToBottom(UNKNOWN_SONG, songs[0].name, songs[2].name)
+    }
+
+    @Test
+    fun swipingAnUnknownEntryRemovesOnlyItAndItSticks() = runVglsUiTest {
+        val songs = threeDistinctSongs()
+        openSetlistWith(*songs.toTypedArray())
+        forgetSong(songs[1])
+        waitForContent(UNKNOWN_SONG)
+
+        clickCta(EDIT)
+        swipeSetlistEntryLeft(row = 1)
+
+        waitForContentGone(UNKNOWN_SONG)
+        assertImageNameCaptionItemDisplayed(songs[0].name)
+        assertImageNameCaptionItemDisplayed(songs[2].name)
+
+        clickCta(DONE)
+        clickContentDescription(GO_BACK)
+        waitForContent(NEW_SETLIST)
+        clickItem<IconNameListModel>(DEFAULT_NAME)
+        waitForContent(EDIT)
+        waitForContentGone(UNKNOWN_SONG)
+        assertDisplayedFromTopToBottom(songs[0].name, songs[2].name)
+    }
+
     /** Three catalogue Songs with distinct names, so their rows are told apart by title. */
     private fun VglsUiTest.threeDistinctSongs(): List<Song> {
         val first = songWith { it.id > 0 }
@@ -231,6 +274,7 @@ class SetlistEditScreenTest {
         const val DELETE_CONFIRM = "Delete"
         const val KEEP = "Keep"
         const val ADD_TO_SETLIST = "Add to Setlist"
+        const val UNKNOWN_SONG = "Unknown Song"
 
         const val GO_BACK = "Go back"
     }
