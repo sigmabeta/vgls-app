@@ -11,6 +11,8 @@ import com.vgleadsheets.model.SheetColorMode
 import com.vgleadsheets.ui.theme.contentColorFilter
 import com.vgleadsheets.ui.theme.paperColor
 import net.sigmabeta.sage.pdf.DocumentRegionDecoder
+import net.sigmabeta.sage.pdf.DocumentRegionDecoderSource
+import net.sigmabeta.sage.pdf.PdfConfigById
 
 /**
  * Lays each of [inner]'s tiles on the sheet's paper, in [mode]'s colours. SAGE's decoders leave the
@@ -37,5 +39,24 @@ internal class PaperDecoder(
             )
         }
         return tile
+    }
+}
+
+/**
+ * Opens Sheets through [inner] and lays each on the sheet's paper in [mode]'s colours, as
+ * [PaperDecoder] does: the source a strip that opens its own Sheets draws from. A Sheet that opens
+ * with no Pages has nothing to show, so it fails to open, as a broken file would.
+ */
+internal class PaperSource(
+    private val inner: DocumentRegionDecoderSource,
+    private val mode: SheetColorMode,
+) : DocumentRegionDecoderSource {
+    override suspend fun open(config: PdfConfigById): DocumentRegionDecoder {
+        val opened = inner.open(config)
+        if (opened.pageCount < 1) {
+            opened.close()
+            throw IllegalStateException("The Sheet has no Pages.")
+        }
+        return PaperDecoder(opened, mode)
     }
 }

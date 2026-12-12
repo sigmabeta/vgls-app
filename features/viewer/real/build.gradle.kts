@@ -47,6 +47,8 @@ kotlin {
                 implementation(kotlin("test"))
                 implementation(libs.kotlinx.coroutines.test)
                 implementation(compose.desktop.currentOs)
+                // The Setlist strip's save-and-restore spec.
+                implementation(libs.jetbrains.compose.ui.test)
             }
         }
     }

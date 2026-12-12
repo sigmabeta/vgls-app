@@ -2,7 +2,6 @@ package com.vgleadsheets.ui.viewer
 
 import com.vgleadsheets.model.Song
 import com.vgleadsheets.model.setlist.SetlistEntry
-import net.sigmabeta.sage.ui.pagestrip.TurnDirection
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -34,36 +33,27 @@ class SetlistCursorTest {
     }
 
     @Test
-    fun theNeighboursAreTheEntriesEitherSide() {
+    fun theReadableEntriesAreTheSetlistInRunningOrder() {
         val cursor = SetlistCursor.over(entries(1, 2, 3), entryId = 20)
 
-        assertEquals(30L, cursor.neighbour(TurnDirection.FORWARD)?.id)
-        assertEquals(10L, cursor.neighbour(TurnDirection.BACKWARD)?.id)
+        assertEquals(listOf(10L, 20L, 30L), cursor.readable.map { it.id })
+        assertEquals(20L, cursor.current?.id)
     }
 
     @Test
-    fun thereIsNoNeighbourPastEitherEnd() {
-        val list = entries(1, 2)
-
-        assertNull(SetlistCursor.over(list, entryId = 10).neighbour(TurnDirection.BACKWARD))
-        assertNull(SetlistCursor.over(list, entryId = 20).neighbour(TurnDirection.FORWARD))
-    }
-
-    @Test
-    fun entriesWhoseSongLeftTheCatalogAreSkippedBothWays() {
+    fun entriesWhoseSongLeftTheCatalogAreLeftOut() {
         val cursor = SetlistCursor.over(entries(1, null, 3, null), entryId = 30)
 
-        assertEquals(10L, cursor.neighbour(TurnDirection.BACKWARD)?.id)
-        assertNull(cursor.neighbour(TurnDirection.FORWARD))
-        assertEquals(30L, SetlistCursor.over(entries(1, null, 3), entryId = 10).neighbour(TurnDirection.FORWARD)?.id)
+        assertEquals(listOf(10L, 30L), cursor.readable.map { it.id })
+        assertNull(SetlistCursor.over(entries(1, null, 3), entryId = 20).current)
     }
 
     @Test
     fun aRepeatedSongKeepsEachEntrysPlace() {
         val list = entries(1, 2, 1)
 
-        assertEquals(20L, SetlistCursor.over(list, entryId = 10).neighbour(TurnDirection.FORWARD)?.id)
-        assertNull(SetlistCursor.over(list, entryId = 30).neighbour(TurnDirection.FORWARD))
+        assertEquals(listOf(10L, 20L, 30L), SetlistCursor.over(list, entryId = 10).readable.map { it.id })
+        assertEquals(30L, SetlistCursor.over(list, entryId = 30).current?.id)
     }
 
     @Test
@@ -72,18 +62,7 @@ class SetlistCursorTest {
         val moved = SetlistCursor.over(list, entryId = 10).moveTo(list[2])
 
         assertEquals(30L, moved.current?.id)
-        assertEquals(20L, moved.neighbour(TurnDirection.BACKWARD)?.id)
-    }
-
-    @Test
-    fun anEntrySkippedForThePassIsPassedOverInBothDirections() {
-        val list = entries(1, 2, 3)
-
-        val forward = SetlistCursor.over(list, entryId = 10, skipped = setOf(20L))
-        val backward = SetlistCursor.over(list, entryId = 30, skipped = setOf(20L))
-
-        assertEquals(30L, forward.neighbour(TurnDirection.FORWARD)?.id)
-        assertEquals(10L, backward.neighbour(TurnDirection.BACKWARD)?.id)
+        assertEquals(listOf(10L, 20L, 30L), moved.readable.map { it.id })
     }
 
     @Test
@@ -101,15 +80,14 @@ class SetlistCursorTest {
         val skipped = cursor.skip(checkNotNull(cursor.current))
 
         assertNull(skipped.current)
-        assertEquals(10L, skipped.neighbour(TurnDirection.BACKWARD)?.id)
-        assertEquals(30L, skipped.neighbour(TurnDirection.FORWARD)?.id)
+        assertEquals(listOf(10L, 30L), skipped.readable.map { it.id })
+        assertEquals(listOf(10L, 20L, 30L), cursor.readable.map { it.id })
     }
 
     @Test
-    fun thereIsNoNeighbourWhenEveryOtherEntryIsSkipped() {
+    fun onlyTheShownEntryIsLeftWhenEveryOtherEntryIsSkipped() {
         val cursor = SetlistCursor.over(entries(1, 2), entryId = 10, skipped = setOf(20L))
 
-        assertNull(cursor.neighbour(TurnDirection.FORWARD))
-        assertNull(cursor.neighbour(TurnDirection.BACKWARD))
+        assertEquals(listOf(10L), cursor.readable.map { it.id })
     }
 }

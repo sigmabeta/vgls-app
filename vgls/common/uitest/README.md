@@ -17,7 +17,8 @@ in both places.
   it so a spec can turn the app between portrait and landscape. It fills the scene until a spec sets a
   size; `openViewer`/`awaitViewer` measure "fills the window" against it.
 - `SetlistVerbs.kt`: building a Setlist straight through the repository, opening it, and reading an
-  entry.
+  entry. The viewer's verbs (Turns, swipes, zoom, where a Page is) are in `VglsUiTest.kt`; a repeated
+  Song's Pages share their descriptions, so they ask whether any Page so described is in view.
 - `harness/TestAppGraph.kt`: the Metro graph. It holds what the apps' graphs hold, with fakes where
   those would leave the test: `FakeVglsApi` over the seeded `FakeModelGenerator` (the apps' seed, so
   the catalogue has the names the specs use), fake sheet downloads, SAGE's `FakeStorage`, a network
@@ -27,7 +28,9 @@ in both places.
   (`harness/FakeImageLoader.kt`). Sheets open as flat-colour Pages with the catalogue's Page count
   (`harness/FlatColourSheetDecoderSource.kt`), unless a spec calls `readFromStore()` on it: then
   they open as the app opens them, from the store's readable copy (or a download, which fails
-  offline), with the Pages of the file opened. One graph per test. `runVglsUiTest` starts the Setlist upkeep, as
+  offline), with the Pages of the file opened. It can fail the next opens, or the next opens of one
+  Song's Sheet, and counts the Sheets open at once, so a spec can check that the Setlist reader keeps
+  only a few open. One graph per test. `runVglsUiTest` starts the Setlist upkeep, as
   each app does once its UI is up, and the test app always counts as in the foreground.
 - `SetlistDownloadVerbs.kt`: the Download Setlist specs' verbs (seeding and editing Setlists, the
   network switch, catalog refreshes, holding and counting downloads, putting Sheets on the device

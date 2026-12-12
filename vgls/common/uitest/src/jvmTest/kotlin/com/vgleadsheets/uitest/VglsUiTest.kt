@@ -32,6 +32,7 @@ import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
@@ -40,7 +41,10 @@ import com.vgleadsheets.model.Song
 import com.vgleadsheets.nav.Destination
 import com.vgleadsheets.pdf.LocalSheetDecoderSource
 import com.vgleadsheets.ui.viewer.ViewerTags
+import com.vgleadsheets.ui.viewer.ViewerState
 import com.vgleadsheets.ui.viewer.ViewerViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
@@ -112,6 +116,9 @@ class VglsUiTest internal constructor(
     /** The viewer's ViewModel, once the viewer has opened, so a spec can read its state. */
     private var viewerViewModel: ViewerViewModel? = null
 
+    /** Every state the viewers opened in this test have had, in order. */
+    private val viewerStates = java.util.concurrent.CopyOnWriteArrayList<ViewerState>()
+
     /** The graph's ViewModels, with the viewer's recorded as it is created. */
     override val viewModelFactory: MetroViewModelFactory = SageMetroViewModelFactory(
         viewModelProviders = graph.viewModelProviders,
@@ -120,7 +127,7 @@ class VglsUiTest internal constructor(
             ViewerViewModel.Factory::class to {
                 val real = graph.manualAssistedFactoryProviders.getValue(ViewerViewModel.Factory::class)()
                     as ViewerViewModel.Factory
-                ViewerViewModel.Factory { args -> real.create(args).also { viewerViewModel = it } }
+                ViewerViewModel.Factory { args -> real.create(args).also { recordViewer(it) } }
             }
         ),
     )
@@ -273,8 +280,52 @@ class VglsUiTest internal constructor(
         pauseForObservation()
     }
 
+    /**
+     * Records [viewModel] as the viewer, and every state it takes from now on. Collected unconfined,
+     * so a state that lasts only until a database read answers is still seen.
+     */
+    private fun recordViewer(viewModel: ViewerViewModel) {
+        viewerViewModel = viewModel
+        graph.coroutineScope.launch(Dispatchers.Unconfined) {
+            viewModel.uiState.collect { viewerStates += it }
+        }
+    }
+
+    /**
+     * Asserts that no state of the Setlist reader ever resolved an entry of [song] to its regular
+     * Sheet: what it hands its strip to open is the alternate from the start.
+     */
+    fun assertReaderNeverResolvedRegularSheetOf(song: Song) {
+        val regular = viewerStates.mapNotNull { state ->
+            state.setlistSheets()?.filter { it.sheet.config.documentId == song.id && !it.sheet.config.isAltSelected }
+        }.filter { it.isNotEmpty() }
+        check(regular.isEmpty()) { "The reader resolved ${song.name}'s regular Sheet: $regular" }
+    }
+
     /** Makes the next [count] opens of a Sheet fail, as a download with no network would. */
     fun failNextSheetOpens(count: Int = 1) = graph.sheetDecoderSource.failNextOpens(count)
+
+    /** Makes the next [count] opens of [song]'s Sheet fail, whenever the reader opens it. */
+    fun failNextSheetOpensOf(song: Song, count: Int = 1) = graph.sheetDecoderSource.failNextOpensOf(song.id, count)
+
+    /**
+     * Makes the next open of [song]'s Sheet wait, as a slow download would, until the returned
+     * function is called.
+     */
+    fun holdNextSheetOpenOf(song: Song): () -> Unit {
+        val release = graph.sheetDecoderSource.holdNextOpenOf(song.id)
+        return { compose.runOnIdle { release() } }
+    }
+
+    /** Each open of [song]'s Sheet so far, as whether it asked for the alternate. */
+    fun sheetOpensOf(song: Song): List<Boolean> =
+        graph.sheetDecoderSource.configsOpened.filter { it.documentId == song.id }.map { it.isAltSelected }
+
+    /** Starts counting the most Sheets open at once again, from those open now. */
+    fun resetOpenSheetCount() = graph.sheetDecoderSource.resetOpenCount()
+
+    /** The most Sheets the viewer has had open at once since [resetOpenSheetCount]. */
+    val mostSheetsOpenAtOnce: Int get() = graph.sheetDecoderSource.mostOpenAtOnce
 
     /** Navigates to the viewer on [song]'s 0-based [page] by its route, without waiting for the Sheet. */
     fun navigateToViewer(song: Song, page: Int) {
@@ -401,6 +452,36 @@ class VglsUiTest internal constructor(
         pauseForObservation()
     }
 
+    /**
+     * Swipes the viewer's page strip with one finger, in one gesture, across [fraction] of its width:
+     * [SwipeDirection.FORWARD] drags the Pages leftwards, towards the Setlist's end.
+     */
+    fun swipeViewer(direction: SwipeDirection, fraction: Float = SWIPE_FRACTION, durationMillis: Long = SWIPE_MS) {
+        strip().performTouchInput {
+            val half = width * fraction / 2
+            val sign = if (direction == SwipeDirection.FORWARD) 1f else -1f
+            swipe(
+                start = center + Offset(sign * half, 0f),
+                end = center - Offset(sign * half, 0f),
+                durationMillis = durationMillis,
+            )
+        }
+        compose.waitForIdle()
+        pauseForObservation()
+    }
+
+    /**
+     * Swipes the viewer's page strip forward a short way at a time, slowly, until some of [song]'s
+     * 0-based [page] shows: for a zoomed strip, whose Pages are far wider than a swipe.
+     */
+    fun swipeViewerUntilOnScreen(song: Song, page: Int) {
+        var swipes = 0
+        while (!isOnScreen(song, page)) {
+            check(swipes++ < MAX_SEEKING_SWIPES) { "page ${page + 1} never came on screen" }
+            swipeViewer(SwipeDirection.FORWARD, fraction = SEEKING_SWIPE_FRACTION, durationMillis = SEEKING_SWIPE_MS)
+        }
+    }
+
     /** Pinches the viewer's page strip open, zooming in. */
     fun zoomViewerIn() {
         strip().performTouchInput {
@@ -423,6 +504,39 @@ class VglsUiTest internal constructor(
     /** Asserts that [song]'s 0-based [page] is cut off by, or outside, the strip's viewport. */
     fun assertPageNotFullyVisible(song: Song, page: Int) =
         check(!isFullyVisible(song, page)) { "page ${page + 1} is fully visible" }
+
+    /** Asserts that some of [song]'s 0-based [page] comes to show inside the strip's viewport. */
+    fun assertPageOnScreen(song: Song, page: Int) = eventually("page ${page + 1} is on screen") {
+        isOnScreen(song, page)
+    }
+
+    /** Asserts that [song]'s 0-based [page] comes to be in the strip, open, whether on screen or not. */
+    fun assertPageInStrip(song: Song, page: Int) = eventually("page ${page + 1} is in the strip") {
+        pageBounds(song, page).isNotEmpty()
+    }
+
+    /** Asserts that [song]'s 0-based [page] isn't in the strip now: its Sheet isn't open. */
+    fun assertPageNotInStrip(song: Song, page: Int) =
+        check(pageBounds(song, page).isEmpty()) { "page ${page + 1} is in the strip" }
+
+    /** Waits until the reader has started opening [song]'s Sheet. */
+    fun awaitSheetOpenStarted(song: Song) = eventually("${song.name}'s Sheet is being opened") {
+        sheetOpensOf(song).isNotEmpty()
+    }
+
+    /** Asserts that none of [song]'s 0-based [page] shows inside the strip's viewport. */
+    fun assertPageNotOnScreen(song: Song, page: Int) =
+        check(!isOnScreen(song, page)) { "page ${page + 1} is on screen" }
+
+    /**
+     * The space between [before]'s 0-based [beforePage] and [after]'s [afterPage] as the strip shows
+     * them, from the right edge of one to the left edge of the other.
+     */
+    fun spaceBetweenPages(before: Song, beforePage: Int, after: Song, afterPage: Int): Dp {
+        val left = pageBounds(before, beforePage).single()
+        val right = pageBounds(after, afterPage).single()
+        return right.left - left.right
+    }
 
     /** Asserts that [button] is, or comes to be, enabled or disabled as [enabled] says. */
     fun assertViewerButtonEnabled(button: ViewerButton, enabled: Boolean) {
@@ -479,13 +593,36 @@ class VglsUiTest internal constructor(
     private fun stripRange() = compose.onAllNodes(stripMatcher()).fetchSemanticsNodes().singleOrNull()
         ?.config?.getOrNull(SemanticsProperties.HorizontalScrollAxisRange)
 
+    /** True when one of the Pages announced as [song]'s [page] (a repeated Song has several) is whole in view. */
     private fun isFullyVisible(song: Song, page: Int): Boolean {
-        val nodes = compose.onAllNodes(hasContentDescription(pageDescription(song, page))).fetchSemanticsNodes()
-        if (nodes.isEmpty()) return false
+        val pages = pageBounds(song, page)
+        if (pages.isEmpty()) return false
         val viewport = strip().getUnclippedBoundsInRoot()
-        val bounds = compose.onNode(hasContentDescription(pageDescription(song, page))).getUnclippedBoundsInRoot()
         val slack = 1.dp
-        return bounds.left >= viewport.left - slack && bounds.right <= viewport.right + slack
+        return pages.any { bounds ->
+            bounds.left >= viewport.left - slack && bounds.right <= viewport.right + slack
+        }
+    }
+
+    /**
+     * True when part of one of the Pages announced as [song]'s [page] is in view. A zoomed Page's
+     * node is placed where the Page starts, but keeps its unzoomed width.
+     */
+    private fun isOnScreen(song: Song, page: Int): Boolean {
+        val pages = pageBounds(song, page)
+        if (pages.isEmpty()) return false
+        val viewport = strip().getUnclippedBoundsInRoot()
+        val slack = 1.dp
+        return pages.any { bounds ->
+            bounds.right > viewport.left + slack && bounds.left < viewport.right - slack
+        }
+    }
+
+    /** Where every Page announced as [song]'s [page] is, in the root's coordinates. */
+    private fun pageBounds(song: Song, page: Int): List<DpRect> {
+        val matcher = hasContentDescription(pageDescription(song, page))
+        val count = compose.onAllNodes(matcher).fetchSemanticsNodes().size
+        return (0 until count).map { compose.onAllNodes(matcher)[it].getUnclippedBoundsInRoot() }
     }
 
     private fun eventually(what: String, condition: () -> Boolean) {
@@ -517,6 +654,15 @@ class VglsUiTest internal constructor(
 
         const val QUICK_TAP_GAP_MS = 100L
 
+        /** A swipe across most of the strip, quick enough to count as a deliberate one. */
+        const val SWIPE_FRACTION = 0.8f
+        const val SWIPE_MS = 300L
+
+        /** A short, slow swipe, which moves the strip less than a Page's unzoomed width. */
+        const val SEEKING_SWIPE_FRACTION = 0.3f
+        const val SEEKING_SWIPE_MS = 1_000L
+        const val MAX_SEEKING_SWIPES = 60
+
         const val DRAG_PX = 500f
         const val DRAG_MS = 1_000L
 
@@ -539,6 +685,9 @@ enum class ViewerKey(val key: Key) {
     PAGE_DOWN(Key.PageDown),
     ESCAPE(Key.Escape),
 }
+
+/** Which way a swipe moves through the Pages: forward drags them leftwards. */
+enum class SwipeDirection { FORWARD, BACKWARD }
 
 /** The viewer's Turn buttons. */
 enum class ViewerButton(val tag: String) {

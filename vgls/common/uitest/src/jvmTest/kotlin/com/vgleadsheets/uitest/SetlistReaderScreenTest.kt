@@ -5,6 +5,7 @@ import com.vgleadsheets.model.Part
 import com.vgleadsheets.model.Song
 import net.sigmabeta.sage.components.ImageNameCaptionListModel
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /**
  * The reader opened from a Setlist entry: it opens the entry's Sheet on Page 1, and the same Turn
@@ -65,18 +66,19 @@ class SetlistReaderScreenTest {
     }
 
     @Test
-    fun twoForwardKeysAtOnceAtTheEndOfASheetOpenOnlyTheNextEntry() = runVglsUiTest {
+    fun twoForwardKeysAtOnceAtTheEndOfASheetTurnTwiceAsWithinASheet() = runVglsUiTest {
         val (first, middle, last) = threeSongs()
         openSetlistOf(first, middle, last)
         readEntry(first)
         pressViewerKey(ViewerKey.RIGHT)
         assertPageFullyVisible(first, page = 1)
 
-        // A pedal bounce: both presses reach the reader before it has moved on.
+        // Both presses reach the strip before the first Turn has landed: the second counts from
+        // where the first lands, across the boundary as inside a Sheet.
         pressViewerKey(ViewerKey.RIGHT, times = 2)
 
-        awaitViewer(middle, page = 0)
-        assertViewerFocusedPage(0)
+        assertPageFullyVisible(middle, page = 1)
+        assertViewerFocusedPage(1)
         assertViewerButtonEnabled(ViewerButton.PREVIOUS, enabled = true)
     }
 
@@ -305,22 +307,28 @@ class SetlistReaderScreenTest {
         failNextSheetOpens()
         clickItem<ImageNameCaptionListModel>(first.name)
         assertExistsWhenShown(SHEET_NOT_LOADED)
+        assertPageInStrip(middle, page = 0)
+        val middleOpens = sheetOpensOf(middle).size
 
         clickWhenShown(RETRY)
 
         awaitViewer(first, page = 0)
         assertViewerFocusedPage(0)
+        // The same strip: the next Sheet is still open in it (off screen to the right), never opened again.
+        assertPageInStrip(middle, page = 0)
+        assertEquals(middleOpens, sheetOpensOf(middle).size, "opens of the next Sheet")
     }
 
     @Test
     fun skippingAFailedEntryMovesOnAndLeavesItOutOfTheRestOfThePass() = runVglsUiTest {
         val (first, middle, last) = threeSongs()
         openSetlistOf(first, middle, last)
+        // The reader opens the next entry's Sheet ahead of reaching it, so it fails from the start.
+        failNextSheetOpensOf(middle)
         readEntry(first)
         pressViewerKey(ViewerKey.RIGHT)
         assertPageFullyVisible(first, page = 1)
 
-        failNextSheetOpens()
         pressViewerKey(ViewerKey.RIGHT)
         assertExistsWhenShown(SHEET_NOT_LOADED)
 

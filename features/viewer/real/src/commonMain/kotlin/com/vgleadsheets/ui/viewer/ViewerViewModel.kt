@@ -16,11 +16,18 @@ import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
@@ -46,7 +53,6 @@ import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.settings.GeneralSettingsManager
 import net.sigmabeta.sage.ui.StringProvider
-import net.sigmabeta.sage.ui.pagestrip.TurnDirection
 import com.vgleadsheets.wakelocks.WakeLockManager
 
 @AssistedInject
@@ -80,11 +86,11 @@ class ViewerViewModel(
     /** In a Setlist, where the reader is; read and written on the main thread. */
     private var cursor: SetlistCursor? = null
 
-    /** The way the reader last moved through the Setlist; a Skip carries on that way. */
-    private var travelDirection = TurnDirection.FORWARD
-
-    /** The work that follows the Sheet shown in a Setlist, cancelled when another entry opens. */
-    private var entryJobs: List<Job> = emptyList()
+    /**
+     * In a Setlist, the Songs of the entries the reader can open, whose alternate settings it follows;
+     * null until the entries have loaded.
+     */
+    private val readableSongIds = MutableStateFlow<Set<Long>?>(null)
 
     override val screenIdentifier = VglsAnalyticsScreen.SHEET_VIEWER
 
@@ -125,7 +131,7 @@ class ViewerViewModel(
             is Action.PrevButtonClicked, Action.NextButtonClicked -> onButtonClicked()
             is Action.LeftArrowPressed, Action.RightArrowPressed -> onButtonClicked()
             is Action.FocusedPageChanged -> updateState { it.copy(focusedPage = action.page) }
-            is Action.TurnPastSheet -> turnPastSheet(action.direction, action.fromEntryId)
+            is Action.EntryFocused -> onEntryFocused(action.entryId, action.page)
             is Action.SkipEntry -> skipEntry(action.entryId)
         }
     }
@@ -190,13 +196,12 @@ class ViewerViewModel(
         }
     }
 
-    private fun fetchSong(id: Long): Job {
+    private fun fetchSong(id: Long) {
         val operationName = OPERATION_FETCH_SONG
-        return songRepository
+        songRepository
             .getSong(id)
             .onEach { song ->
                 updateState {
-                    if (isForAnotherEntry(id)) return@updateState it
                     it.copy(
                         song = LCE.Content(song),
                         isSongHistoryEntryRecorded = false,
@@ -206,7 +211,6 @@ class ViewerViewModel(
             .catch { error ->
                 rethrowIfCancelled(error)
                 updateState {
-                    if (isForAnotherEntry(id)) return@updateState it
                     it.copy(
                         song = LCE.Error(operationName, error)
                     )
@@ -227,22 +231,19 @@ class ViewerViewModel(
             .runInBackground(shouldDelay = false)
     }
 
-    private fun checkAltSelectionStatus(id: Long): Job {
+    private fun checkAltSelectionStatus(id: Long) {
         updateIsAltSelected(LCE.Loading(LOAD_OPERATION_IS_ALT_SELECTED))
-        return songRepository
+        songRepository
             .isAlternateSelected(id)
             .asLce(LOAD_OPERATION_IS_ALT_SELECTED)
-            .onEach { isAltSelected ->
-                updateState {
-                    if (isForAnotherEntry(id)) it else it.copy(isAltSelected = isAltSelected)
-                }
-            }
+            .onEach { isAltSelected -> updateState { it.copy(isAltSelected = isAltSelected) } }
             .runInBackground()
     }
 
     /**
-     * Reads the Setlist from the tapped entry: follows the Setlist's entries, opens the tapped one on
-     * its Page 1, and keeps the title on whichever entry is shown.
+     * Reads the Setlist from the tapped entry: follows the Setlist's entries and the alternate setting
+     * of every Song the reader can open, opens on the tapped entry's Page 1, and keeps the title on
+     * whichever entry the strip focuses.
      */
     private fun startReading(args: ViewerArgs.InSetlist) {
         hatchet.v("Reading Setlist ${args.setlistId} from entry ${args.entryId}")
@@ -251,6 +252,7 @@ class ViewerViewModel(
         checkScrollFreelySetting()
         startScreenOnManagement()
         followTitle()
+        followAlternates()
 
         setlistRepository
             .getEntries(args.setlistId)
@@ -271,83 +273,118 @@ class ViewerViewModel(
             previous?.skipped.orEmpty(),
         )
         cursor = updated
-        if (previous != null) {
-            updateState { it.copy(setlist = updated) }
-            // A tapped entry the reader found Unknown opens as soon as its Song is back in the catalog.
-            val resolved = updated.current
-            if (previous.current == null && resolved != null && internalUiState.value.song is LCE.Error) {
-                openEntry(resolved, FIRST_PAGE)
-            }
-            return
-        }
+        readableSongIds.value = updated.readable.mapTo(mutableSetOf()) { it.songId }
 
-        val tapped = updated.current
-        if (tapped == null) {
-            updateState {
+        val shown = updated.current
+        when {
+            // The tapped entry can't be read; it opens if its Song comes back to the catalog.
+            shown == null && previous == null -> updateState {
                 it.copy(
                     setlist = updated,
                     song = LCE.Error(OPERATION_FETCH_SONG, NoSuchElementException("No readable entry $tappedEntryId")),
                 )
             }
-            return
-        }
-        openEntry(tapped, FIRST_PAGE)
-    }
 
-    private fun turnPastSheet(direction: TurnDirection, fromEntryId: Long?) {
-        val from = cursor?.takeIf { it.entryId == fromEntryId } ?: return
-        val entry = from.neighbour(direction) ?: return
-        travelDirection = direction
-        onButtonClicked()
-        openEntry(entry, if (direction == TurnDirection.FORWARD) FIRST_PAGE else LAST_PAGE)
+            // The shown entry left the readable list: the strip focuses another, and says which.
+            shown == null -> updateState { it.copy(setlist = updated) }
+
+            else -> showEntry(updated, shown, isNewEntry = previous?.current?.id != shown.id)
+        }
     }
 
     /**
-     * Leaves the failed entry [entryId] out of the rest of this reading pass and moves on: to the next
-     * entry the reader can open in the direction it was travelling, or the previous one when there is
-     * no next. With nothing left, it stays put with no neighbour to Turn to.
+     * The strip focused the 0-based [page] of the Setlist entry [entryId]: the reader follows it there,
+     * and when that is another entry, so do the title and the play history.
+     */
+    private fun onEntryFocused(entryId: Long, page: Int) {
+        val from = cursor ?: return
+        if (entryId != from.entryId) {
+            val entry = from.readable.firstOrNull { it.id == entryId } ?: return
+            val moved = from.moveTo(entry)
+            cursor = moved
+            showEntry(moved, entry, isNewEntry = true)
+        }
+        updateState { it.copy(focusedPage = page) }
+    }
+
+    /** Whether the Song [songId]'s alternate is selected, as it changes; false if it can't be read. */
+    private fun alternateOf(songId: Long) = songRepository
+        .isAlternateSelected(songId)
+        .map { songId to it }
+        .catch { error ->
+            rethrowIfCancelled(error)
+            hatchet.e("Couldn't read Song $songId's alternate setting: ${error.message}")
+            emit(songId to false)
+        }
+
+    /**
+     * Leaves the failed entry [entryId] out of the rest of this reading pass. The strip drops its Sheet
+     * and focuses the next entry it can open, or the previous one when there is no next; with nothing
+     * left, the reader shows that the Setlist has ended.
      */
     private fun skipEntry(entryId: Long) {
-        val shown = cursor?.takeIf { it.entryId == entryId }?.current ?: return
-        val skipped = checkNotNull(cursor).skip(shown)
+        val from = cursor ?: return
+        val entry = from.readable.firstOrNull { it.id == entryId } ?: return
+        val skipped = from.skip(entry)
         cursor = skipped
-        val direction = if (skipped.neighbour(travelDirection) != null) travelDirection else travelDirection.opposite()
-        val next = skipped.neighbour(direction)
-        if (next == null) {
-            updateState { it.copy(setlist = skipped) }
-            return
-        }
-        openEntry(next, if (direction == TurnDirection.FORWARD) FIRST_PAGE else LAST_PAGE)
+        readableSongIds.value = skipped.readable.mapTo(mutableSetOf()) { it.songId }
+        updateState { it.copy(setlist = skipped) }
     }
 
     /**
-     * Shows [entry]'s Sheet on the 0-based [page], resolved by the same rules as a Sheet opened on its own.
-     * [LAST_PAGE] stands for the Sheet's last Page, which the screen records once it knows the count.
+     * Shows [entry] of [setlist]: its Song, for the title and the lyrics warning, and its alternate
+     * setting. A [isNewEntry] starts its own play history timer.
      */
-    private fun openEntry(entry: SetlistEntry, page: Int) {
-        val moved = checkNotNull(cursor).moveTo(entry)
-        cursor = moved
-        entryJobs.forEach { it.cancel() }
+    private fun showEntry(setlist: SetlistCursor, entry: SetlistEntry, isNewEntry: Boolean) {
+        val song = entry.song ?: return
         updateState {
             it.copy(
-                setlist = moved,
-                song = LCE.Loading(OPERATION_FETCH_SONG),
-                isAltSelected = LCE.Loading(LOAD_OPERATION_IS_ALT_SELECTED),
-                focusedPage = page,
-                isSongHistoryEntryRecorded = false,
+                setlist = setlist,
+                song = LCE.Content(song),
+                isAltSelected = it.alternates?.get(song.id)?.let { alt -> LCE.Content(alt) }
+                    ?: LCE.Loading(LOAD_OPERATION_IS_ALT_SELECTED),
+                isSongHistoryEntryRecorded = it.isSongHistoryEntryRecorded && !isNewEntry,
             )
         }
-        entryJobs = listOf(fetchSong(entry.songId), checkAltSelectionStatus(entry.songId))
         // After the state above, so the history timer waits for this entry's Song.
-        viewModelScope.launch(scheduler.dispatchers.main) {
-            if (isResumed) startRecordSongHistoryEntryTimerMaybe()
-        }
+        if (isNewEntry && isResumed) startRecordSongHistoryEntryTimerMaybe()
     }
 
-    /** True when a load for the Song [songId] arrives after the reader has moved to another entry. */
-    private fun isForAnotherEntry(songId: Long): Boolean {
-        val shown = cursor?.current ?: return false
-        return shown.songId != songId
+    /**
+     * In a Setlist, follows the alternate setting of every Song the reader can open, in one flow over
+     * the readable Songs, so each entry's Sheet in the strip shows the alternate its Song uses.
+     * [ViewerState.alternates] stays null until the settings of the first readable Songs have all
+     * loaded, so the strip never opens a Sheet before its alternate is known. A Song whose setting
+     * can't be read shows its regular Sheet, without stopping the others.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun followAlternates() {
+        readableSongIds
+            .filterNotNull()
+            .flatMapLatest { ids ->
+                if (ids.isEmpty()) {
+                    flowOf(emptyMap())
+                } else {
+                    combine(ids.map(::alternateOf)) { it.toMap() }
+                }
+            }
+            .distinctUntilChanged()
+            .onEach { alternates ->
+                updateState { state ->
+                    val shownSongId = (state.song as? LCE.Content)?.data?.id
+                    val shownAlternate = shownSongId?.let { alternates[it] }
+                    state.copy(
+                        alternates = alternates.toImmutableMap(),
+                        isAltSelected = shownAlternate?.let { LCE.Content(it) } ?: state.isAltSelected,
+                    )
+                }
+            }
+            .catch { error ->
+                rethrowIfCancelled(error)
+                hatchet.e("Couldn't follow the Setlist's alternate settings: ${error.message}")
+            }
+            .flowOn(scheduler.dispatchers.disk)
+            .launchIn(viewModelScope)
     }
 
     /** In a Setlist, sends the title again whenever another Song is shown. */
@@ -559,9 +596,5 @@ class ViewerViewModel(
         internal const val LOAD_OPERATION_IS_ALT_SELECTED = "songs.detail.alternate"
         private const val OPERATION_FETCH_SONG = "fetchSong"
         private const val OPERATION_FETCH_SETLIST = "fetchSetlist"
-        private const val FIRST_PAGE = 0
-
-        /** Past any Sheet's end: the screen opens the Sheet on its last Page and records that Page. */
-        private const val LAST_PAGE = Int.MAX_VALUE
     }
 }
