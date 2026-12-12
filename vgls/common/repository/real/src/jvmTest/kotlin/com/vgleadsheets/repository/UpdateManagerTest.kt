@@ -11,7 +11,8 @@ import com.vgleadsheets.database.dao.SongAliasDataSource
 import com.vgleadsheets.database.dao.SongDataSource
 import com.vgleadsheets.database.dao.TagKeyDataSource
 import com.vgleadsheets.database.dao.TagValueDataSource
-import com.vgleadsheets.downloader.SheetDownloader
+import com.vgleadsheets.database.source.RetainedSheetDataSource
+import com.vgleadsheets.downloader.SheetFileStore
 import com.vgleadsheets.model.time.Time
 import com.vgleadsheets.network.VglsApi
 import com.vgleadsheets.network.VgmMetadataApi
@@ -150,7 +151,12 @@ class UpdateManagerTest {
         tagKeyDataSource = stub<TagKeyDataSource>(fallback = noOp),
         tagValueDataSource = stub<TagValueDataSource>(fallback = noOp),
         dbStatisticsDataSource = statistics,
-        sheetDownloader = stub<SheetDownloader>(fallback = unused),
+        sheetRetention = SheetRetention(
+            store = stub<SheetFileStore>(fallback = unused),
+            records = stub<RetainedSheetDataSource>(fallback = unused),
+            protectedSongs = { error("unexpected call to songIds") },
+            timeProvider = stub<TimeProvider>(fallback = unused),
+        ),
     )
 
     private companion object {

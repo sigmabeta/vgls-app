@@ -1,0 +1,236 @@
+package com.vgleadsheets.jvm.di
+
+import com.vgleadsheets.conversion.android.converter.ComposerAliasConverter
+import com.vgleadsheets.conversion.android.converter.ComposerConverter
+import com.vgleadsheets.conversion.android.converter.GameAliasConverter
+import com.vgleadsheets.conversion.android.converter.GameConverter
+import com.vgleadsheets.conversion.android.converter.OfflineComposerConverter
+import com.vgleadsheets.conversion.android.converter.OfflineGameConverter
+import com.vgleadsheets.conversion.android.converter.OfflineSongConverter
+import com.vgleadsheets.conversion.android.converter.OfflineUpdateResultConverter
+import com.vgleadsheets.conversion.android.converter.SongAliasConverter
+import com.vgleadsheets.conversion.android.converter.SongConverter
+import com.vgleadsheets.conversion.android.converter.TagKeyConverter
+import com.vgleadsheets.conversion.android.converter.TagValueConverter
+import com.vgleadsheets.conversion.android.di.DataSourceModule
+import com.vgleadsheets.database.android.VglsDatabase
+import com.vgleadsheets.downloader.SheetFetcher
+import com.vgleadsheets.downloader.SheetFile
+import com.vgleadsheets.downloader.StorageDirectoryProvider
+import com.vgleadsheets.downloader.VerifiedSheetFileStore
+import com.vgleadsheets.model.Part
+import com.vgleadsheets.network.VglsApi
+import com.vgleadsheets.network.model.ApiDigest
+import com.vgleadsheets.network.model.ApiSong
+import com.vgleadsheets.network.model.VglsApiGame
+import com.vgleadsheets.repository.DbUpdater
+import com.vgleadsheets.repository.KeptSongs
+import com.vgleadsheets.repository.OfflineRepository
+import com.vgleadsheets.repository.SheetRetention
+import com.vgleadsheets.repository.SongRepository
+import com.vgleadsheets.repository.di.RepositoryModule
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import net.sigmabeta.sage.coroutines.SageDispatchers
+import net.sigmabeta.sage.logging.BasicHatchet
+import okio.BufferedSink
+import okio.FileSystem
+import okio.Path
+import okio.Path.Companion.toOkioPath
+import java.io.Closeable
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * The app's Sheet keeping over real files and databases: the catalog and user-content databases on
+ * disk, the verified Sheet store over a temporary directory, a catalog refresh fed by a [publish]ed
+ * digest, and a PDF server whose Sheets have as many Pages as a spec says. [restart] closes the
+ * user-content database and builds the store and its keepers again over the same files, as a new
+ * process would.
+ */
+class RetentionRig(root: File) : Closeable {
+    val server = PdfServer()
+    private val clock = StepClock()
+    private val dispatchers = Dispatchers.IO.let { SageDispatchers(it, it, it, it) }
+    private val catalog: VglsDatabase = JvmDatabaseModule.provideVglsDatabase(File(root, "catalog").apply { mkdirs() })
+    private val userContentFile = File(root, "user-content")
+    private val storageDirectory: Path = File(root, "files").apply { mkdirs() }.toOkioPath()
+    private var digest = ApiDigest(composers = emptyList(), games = emptyList())
+
+    val songs = DataSourceModule.songDataSource(SongConverter(), catalog.songDao())
+
+    var userContent = UserContentStore.open(userContentFile, clock)
+        private set
+
+    var store = newStore()
+        private set
+
+    var offlineRepository = newOfflineRepository()
+        private set
+
+    var retention = newRetention()
+        private set
+
+    val songRepository: SongRepository
+        get() = RepositoryModule.provideSongRepository(
+            songs,
+            DataSourceModule.songAliasDataSource(SongAliasConverter(), catalog.songAliasDao()),
+            DataSourceModule.alternateSettingDataSource(userContent.database.alternateSettingDao()),
+        )
+
+    /** What the server's catalog says from now on: these Songs, all in one Game. */
+    fun publish(vararg songs: ApiSong) {
+        digest = ApiDigest(
+            composers = emptyList(),
+            games = listOf(VglsApiGame(game_id = GAME_ID, game_name = GAME_NAME, songs = songs.toList())),
+        )
+    }
+
+    /** Runs a catalog refresh to the end against the [publish]ed digest. */
+    suspend fun refresh() {
+        check(updater().refresh().first()) { "The catalog refresh did not complete." }
+    }
+
+    /** Saves a Setlist with [songId] as its only entry and keeps it offline; returns its id. */
+    suspend fun keepInSetlist(songId: Long): Long {
+        val id = userContent.setlists.createSetlistWithSong(songId) { "Setlist $it" }.id
+        userContent.setlistOffline.keep(id)
+        return id
+    }
+
+    /** Gives [songId] an ordinary Offline mark. */
+    suspend fun markOffline(songId: Long) = offlineRepository.addOfflineSong(songId)
+
+    /** The Pages in the PDF at [file]'s place in the store. */
+    fun pagesOf(file: SheetFile): Int = pagesIn(store.pathOf(file))
+
+    fun exists(file: SheetFile) = FileSystem.SYSTEM.exists(store.pathOf(file))
+
+    /** Leaves a download's temporary file beside [file], as a process killed mid-download does. */
+    fun leaveInterruptedDownload(file: SheetFile): Path {
+        val partial = store.pathOf(file).let { it.parent!! / "${it.name}.cut${VerifiedSheetFileStore.TEMP_SUFFIX}" }
+        FileSystem.SYSTEM.createDirectories(partial.parent!!)
+        FileSystem.SYSTEM.write(partial) { writeUtf8("%PDF-1.4\n") }
+        return partial
+    }
+
+    fun restart() {
+        userContent.close()
+        userContent = UserContentStore.open(userContentFile, clock)
+        store = newStore()
+        offlineRepository = newOfflineRepository()
+        retention = newRetention()
+    }
+
+    override fun close() {
+        userContent.close()
+        catalog.close()
+    }
+
+    private fun newStore() = VerifiedSheetFileStore(
+        FileSystem.SYSTEM,
+        object : StorageDirectoryProvider {
+            override fun getStorageDirectory() = storageDirectory
+        },
+        server,
+    )
+
+    private fun newOfflineRepository() = OfflineRepository(
+        songs,
+        DataSourceModule.composerDataSource(ComposerConverter(), catalog.composerDao()),
+        DataSourceModule.gameDataSource(GameConverter(), catalog.gameDao()),
+        DataSourceModule.offlineSongDataSource(userContent.database.offlineSongDao(), OfflineSongConverter()),
+        DataSourceModule.offlineComposerDataSource(
+            userContent.database.offlineComposerDao(),
+            OfflineComposerConverter(),
+        ),
+        DataSourceModule.offlineGameDataSource(userContent.database.offlineGameDao(), OfflineGameConverter()),
+        DataSourceModule.offlineUpdateResultDataSource(catalog.offlineUpdateDao(), OfflineUpdateResultConverter()),
+        DataSourceModule.dbstatsDataSource(catalog.dbStatisticsDao()),
+        clock,
+    )
+
+    private fun newRetention() = SheetRetention(
+        store = store,
+        records = userContent.retainedSheets,
+        protectedSongs = KeptSongs(offlineRepository, userContent.setlistUpkeep),
+        timeProvider = clock,
+    )
+
+    private fun updater(): DbUpdater = RepositoryModule.provideDbUpdater(
+        vglsApi = object : VglsApi {
+            override suspend fun getDigest() = digest
+
+            override suspend fun getLastUpdateTime() = error("Not asked for by a refresh.")
+        },
+        transactionDao = catalog.transactionDao(),
+        threeTenTime = clock,
+        dispatchers = dispatchers,
+        hatchet = BasicHatchet(),
+        composerAliasDataSource = DataSourceModule.composerAliasDataSource(
+            ComposerAliasConverter(),
+            catalog.composerAliasDao(),
+        ),
+        composerDataSource = DataSourceModule.composerDataSource(ComposerConverter(), catalog.composerDao()),
+        dbStatisticsDataSource = DataSourceModule.dbstatsDataSource(catalog.dbStatisticsDao()),
+        gameAliasDataSource = DataSourceModule.gameAliasDataSource(GameAliasConverter(), catalog.gameAliasDao()),
+        gameDataSource = DataSourceModule.gameDataSource(GameConverter(), catalog.gameDao()),
+        songDataSource = songs,
+        tagKeyDataSource = DataSourceModule.tagKeyDataSource(TagKeyConverter(), catalog.tagKeyDao()),
+        tagValueDataSource = DataSourceModule.tagValueDataSource(TagValueConverter(), catalog.tagValueDao()),
+        songAliasDataSource = DataSourceModule.songAliasDataSource(SongAliasConverter(), catalog.songAliasDao()),
+        sheetRetention = retention,
+    )
+
+    /**
+     * Serves each Sheet as a small, real PDF with as many Pages as [pages] says for its file name (1
+     * when it says nothing), or fails every download while [failing].
+     */
+    class PdfServer : SheetFetcher {
+        val pages: MutableMap<String, Int> = ConcurrentHashMap()
+
+        @Volatile
+        var failing = false
+
+        override suspend fun fetch(file: SheetFile, sink: BufferedSink) {
+            if (failing) throw IOException("The PDF server failed $file.")
+            sink.writeUtf8(pdfWithPages(pages[file.fileName] ?: 1))
+        }
+    }
+
+    companion object {
+        const val GAME_ID = 2L
+        const val GAME_NAME = "Game"
+
+        /** A Song with no vocals and no alternate: kept offline as one Sheet per instrument part. */
+        fun apiSong(id: Long, filename: String, pageCount: Int, lastModified: String) = ApiSong(
+            id = id,
+            filename = filename,
+            parts = Part.entries.minus(Part.VOCAL).map { it.apiId }.toSet(),
+            name = "Tune $id",
+            pageCount = pageCount,
+            altPageCount = 0,
+            lyricsPageCount = 0,
+            composers = emptyList(),
+            tags = emptyMap(),
+            lastModified = lastModified,
+        )
+
+        /** Part C's plain Sheet in the file [fileName]. */
+        fun partC(fileName: String) = SheetFile(fileName, Part.C.apiId, isAlternate = false)
+
+        fun pdfWithPages(count: Int) = listOf(
+            "%PDF-1.4",
+            "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj",
+            "2 0 obj << /Type /Pages /Count $count >> endobj",
+            "trailer << /Root 1 0 R >>",
+            "%%EOF",
+        ).joinToString(separator = "\n", postfix = "\n")
+
+        fun pagesIn(path: Path): Int = FileSystem.SYSTEM.read(path) { readUtf8() }
+            .let { Regex("/Count (\\d+)").find(it) }
+            ?.groupValues?.get(1)?.toInt()
+            ?: error("$path is not one of the server's PDFs.")
+    }
+}

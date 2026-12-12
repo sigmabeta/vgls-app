@@ -10,7 +10,8 @@ import com.vgleadsheets.database.dao.SongAliasDataSource
 import com.vgleadsheets.database.dao.SongDataSource
 import com.vgleadsheets.database.dao.TagKeyDataSource
 import com.vgleadsheets.database.dao.TagValueDataSource
-import com.vgleadsheets.downloader.SheetDownloader
+import com.vgleadsheets.database.source.RetainedSheetDataSource
+import com.vgleadsheets.downloader.SheetFileStore
 import com.vgleadsheets.network.VglsApi
 import com.vgleadsheets.testing.stub
 import kotlinx.coroutines.CancellationException
@@ -49,7 +50,12 @@ class DbUpdaterTest {
             tagKeyDataSource = stub<TagKeyDataSource>(fallback = unused),
             tagValueDataSource = stub<TagValueDataSource>(fallback = unused),
             dbStatisticsDataSource = stub<DbStatisticsDataSource>(fallback = unused),
-            sheetDownloader = stub<SheetDownloader>(fallback = unused),
+            sheetRetention = SheetRetention(
+                store = stub<SheetFileStore>(fallback = unused),
+                records = stub<RetainedSheetDataSource>(fallback = unused),
+                protectedSongs = { error("unexpected call to songIds") },
+                timeProvider = stub<TimeProvider>(fallback = unused),
+            ),
         )
     }
 

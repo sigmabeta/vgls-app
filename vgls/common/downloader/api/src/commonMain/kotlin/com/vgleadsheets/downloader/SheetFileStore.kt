@@ -28,6 +28,12 @@ interface SheetFileStore {
      */
     suspend fun download(file: SheetFile)
 
+    /** Deletes [file] from the store, waiting for any download of it to finish first. */
+    suspend fun delete(file: SheetFile)
+
+    /** Deletes every file of the Song whose Sheets are stored under [fileName]. Blocking file IO. */
+    fun deleteAll(fileName: String)
+
     /** Deletes what downloads cut short (by a crash or a killed process) left behind. Blocking file IO. */
     fun clearInterruptedDownloads()
 }

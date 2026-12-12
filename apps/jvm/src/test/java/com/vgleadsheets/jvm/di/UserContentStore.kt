@@ -33,8 +33,10 @@ class UserContentStore private constructor(
         flowOf(0L),
     )
 
+    val setlistUpkeep = SetlistUpkeepAndroidDataSource(database.setlistUpkeepDao())
+
     val setlistOffline = SetlistOfflineRepository(
-        SetlistUpkeepAndroidDataSource(database.setlistUpkeepDao()),
+        setlistUpkeep,
         SongLookup { null },
         clock,
     )

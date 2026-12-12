@@ -20,9 +20,8 @@ import java.util.concurrent.ConcurrentHashMap
  * error, an unreadable response, cancellation) deletes the temporary file and leaves the target as
  * it was. Downloads and ensures of one target take turns, so a Sheet is never fetched twice at once.
  *
- * Other code deletes and writes these files too (a catalog refresh clears a Song's folder; the viewer
- * writes a Sheet directly), so reading a file that disappears counts as "not readable", never as an
- * error.
+ * A catalog refresh can delete a Song's files while they are read ([deleteAll]), so reading a file
+ * that disappears counts as "not readable", never as an error.
  */
 class VerifiedSheetFileStore(
     private val fileSystem: FileSystem,
@@ -52,6 +51,14 @@ class VerifiedSheetFileStore(
     }
 
     override suspend fun download(file: SheetFile) = lockFor(pathOf(file)).withLock { downloadLocked(file) }
+
+    override suspend fun delete(file: SheetFile) = lockFor(pathOf(file)).withLock {
+        fileSystem.delete(pathOf(file), mustExist = false)
+    }
+
+    override fun deleteAll(fileName: String) {
+        fileSystem.deleteRecursively(storageDirectoryProvider.getStorageDirectory() / PDFS / fileName, mustExist = false)
+    }
 
     /**
      * Removes temporary files left by downloads that stopped without cleaning up (the process died).

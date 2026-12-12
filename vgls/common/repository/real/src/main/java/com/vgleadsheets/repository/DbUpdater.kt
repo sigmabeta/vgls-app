@@ -11,7 +11,6 @@ import com.vgleadsheets.database.dao.SongAliasDataSource
 import com.vgleadsheets.database.dao.SongDataSource
 import com.vgleadsheets.database.dao.TagKeyDataSource
 import com.vgleadsheets.database.dao.TagValueDataSource
-import com.vgleadsheets.downloader.SheetDownloader
 import com.vgleadsheets.model.Composer
 import com.vgleadsheets.model.Song
 import com.vgleadsheets.model.alias.ComposerAlias
@@ -58,13 +57,14 @@ class DbUpdater(
     private val tagKeyDataSource: TagKeyDataSource,
     private val tagValueDataSource: TagValueDataSource,
     private val dbStatisticsDataSource: DbStatisticsDataSource,
-    private val sheetDownloader: SheetDownloader,
+    private val sheetRetention: SheetRetention,
 ) {
     private val refreshesCompleted = MutableStateFlow(0)
 
     /**
-     * How many refreshes have finished writing the catalog and deleting the stored Sheets of the
-     * Songs they changed; counts up from 0 once per completed refresh.
+     * How many refreshes have finished writing the catalog and handing the Songs they changed to
+     * [SheetRetention.catalogChanged] (which outdates kept Sheets and deletes the others); counts up
+     * from 0 once per completed refresh.
      */
     val completedRefreshes: StateFlow<Int> = refreshesCompleted
 
@@ -198,13 +198,12 @@ class DbUpdater(
             dbComposerMap.values.asIdSet { it.id } - composerMap.values.asIdSet { it.id }
 
         // A cached PDF may no longer match the song once any of its server-backed fields change
-        // (page counts, filename, game, etc.), so drop it and let the next view re-download it.
-        // Compare the full models: local-only fields (play count, favorite/offline flags) are
-        // carried over from the DB copy above, so any difference is a server-backed field.
-        val changedSongFilenames = songs
-            .filter { song -> dbSongMap[song.id]?.takeIf { dbSong -> dbSong != song } != null }
-            .flatMap { song -> listOfNotNull(song.filename, dbSongMap[song.id]?.filename) }
-            .toSet()
+        // (page counts, filename, game, etc.). Compare the full models: local-only fields (play
+        // count, favorite/offline flags) are carried over from the DB copy above, so any difference
+        // is a server-backed field.
+        val changedSongs = songs.mapNotNull { song ->
+            dbSongMap[song.id]?.takeIf { it != song }?.let { SongChange(before = it, after = song) }
+        }
 
         transactionRunner.inTransaction {
             songDataSource.remove(removedSongs.toList())
@@ -236,23 +235,24 @@ class DbUpdater(
             dbStatisticsDataSource.insert(lastDbUpdate)
         }
 
-        clearCachedPdfs(changedSongFilenames)
+        retainChangedSheets(changedSongs)
         refreshesCompleted.update { it + 1 }
         true
     }
 
-    private suspend fun clearCachedPdfs(filenames: Set<String>) = withContext(dispatchers.disk) {
-        if (filenames.isNotEmpty()) {
-            hatchet.i("Clearing cached PDFs for ${filenames.size} updated song(s).")
+    /**
+     * Kept Songs keep their Sheets until verified replacements download; the others' are deleted, so
+     * the next view downloads them again.
+     */
+    private suspend fun retainChangedSheets(changes: List<SongChange>) = withContext(dispatchers.disk) {
+        if (changes.isNotEmpty()) {
+            hatchet.i("Updating cached PDFs for ${changes.size} updated song(s).")
         }
-        filenames
-            .forEach { filename ->
-                // A failed delete must not fail the whole DB update: the cached file is stale
-                // but still usable.
-                runCatching { sheetDownloader.clearFilesForSong(filename) }
-                    .onFailure {
-                        hatchet.e("Failed to clear cached PDFs for $filename: ${it.message}")
-                    }
+        // A failure must not fail the whole DB update: the cached files are stale but still usable.
+        runCatching { sheetRetention.catalogChanged(changes) }
+            .onFailure {
+                rethrowIfCancelled(it)
+                hatchet.e("Failed to update cached PDFs: ${it.message}")
             }
     }
 

@@ -357,6 +357,14 @@ class SetlistUpkeepTest {
         }
 
         override fun clearInterruptedDownloads() = check(!failSweep) { "A folder went away during the sweep." }
+
+        override suspend fun delete(file: SheetFile) {
+            present -= file
+        }
+
+        override fun deleteAll(fileName: String) {
+            present.removeAll { it.fileName == fileName }
+        }
     }
 
     private class FakeUpkeepDataSource(
