@@ -13,6 +13,7 @@ import net.sigmabeta.sage.components.TitleBarModel
 import net.sigmabeta.sage.images.PdfSize
 import net.sigmabeta.sage.pdf.PdfConfigById
 import net.sigmabeta.sage.ui.StringProvider
+import net.sigmabeta.sage.ui.pagestrip.TurnDirection
 
 data class ViewerState(
     val song: LCE<Song> = LCE.Uninitialized,
@@ -26,7 +27,12 @@ data class ViewerState(
     val isZoomedIn: Boolean = false,
     val isAltSelected: LCE<Boolean> = LCE.Uninitialized,
     val isSongHistoryEntryRecorded: Boolean = false,
+    /** Where the reader is in a Setlist, or null for a Sheet opened on its own. */
+    val setlist: SetlistCursor? = null,
 ) : SageState {
+    /** Whether a Turn in [direction] past the end of the Sheet opens another Setlist entry. */
+    fun canTurnPastSheet(direction: TurnDirection): Boolean = setlist?.neighbour(direction) != null
+
     fun title(stringProvider: StringProvider): TitleBarModel = if (song is LCE.Content) {
             val gameName = song.data.gameName
             TitleBarModel(

@@ -14,7 +14,8 @@
 - **`SetlistViewModel`** (`SetlistState`, `SetlistAction`): one Setlist, by id. It shows the Setlist's
   name as the title and its entries in running order, with each Song's thumbnail and title. An entry
   whose Song left the catalog renders as **Unknown Song** and is not tappable. Tapping a known entry
-  opens it in the single-Sheet viewer (a stub: Setlist context comes with the reader).
+  opens the reader on it (`songs/viewer/setlist/<setlistId>/<entryId>`), which reads on through the
+  Setlist from there; the reader itself lives in `:features:viewer:real`.
 
 Both are Metro-contributed assisted ViewModels with a `Factory`; the shell maps `setlists`,
 `setlists/<id>` and `setlists/pick/<songId>` to them in `VglsScreens.kt`. Rows use each **entry's**

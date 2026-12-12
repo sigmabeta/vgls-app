@@ -7,6 +7,17 @@ import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 fun viewerViewModel(
     idArg: Long,
     pageArg: Long,
-): ViewerViewModel = assistedMetroViewModel<ViewerViewModel, ViewerViewModel.Factory> {
-    create(idArg, pageArg)
-}
+): ViewerViewModel = viewerViewModel(ViewerArgs.Sheet(idArg, pageArg))
+
+/** The viewer reading the Setlist [setlistId] from its entry [entryId]. */
+@Composable
+fun setlistReaderViewModel(
+    setlistId: Long,
+    entryId: Long,
+): ViewerViewModel = viewerViewModel(ViewerArgs.InSetlist(setlistId, entryId))
+
+@Composable
+private fun viewerViewModel(args: ViewerArgs): ViewerViewModel =
+    assistedMetroViewModel<ViewerViewModel, ViewerViewModel.Factory> {
+        create(args)
+    }
