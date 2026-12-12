@@ -1,23 +1,37 @@
 package com.vgleadsheets.downloader
 
 import com.vgleadsheets.downloader.FileUtils.fileReference
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okio.FileSystem
+import okio.IOException
 import okio.Path
 import okio.buffer
 import okio.use
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * The [SheetFileStore] over the app's storage directory. A download streams into
- * `<target>`[TEMP_SUFFIX], beside the target so the final move stays on one filesystem; the
- * temporary file is checked to be a non-empty PDF (it starts with `%PDF-`) and then atomically moved
- * over the target. Anything that stops it first (an error, an unreadable response, cancellation)
- * deletes the temporary file and leaves the target as it was.
+ * The [SheetFileStore] over the app's storage directory, safe for several callers at once.
+ *
+ * A download streams into a temporary file of its own (`<target>.<unique>`[TEMP_SUFFIX]) beside the
+ * target, so the final move stays on one filesystem. The temporary file is checked to be a whole PDF
+ * (see [isReadable]) and then atomically moved over the target. Anything that stops it first (an
+ * error, an unreadable response, cancellation) deletes the temporary file and leaves the target as
+ * it was. Downloads and ensures of one target take turns, so a Sheet is never fetched twice at once.
+ *
+ * Other code deletes and writes these files too (a catalog refresh clears a Song's folder; the viewer
+ * writes a Sheet directly), so reading a file that disappears counts as "not readable", never as an
+ * error.
  */
 class VerifiedSheetFileStore(
     private val fileSystem: FileSystem,
     private val storageDirectoryProvider: StorageDirectoryProvider,
     private val fetcher: SheetFetcher,
 ) : SheetFileStore {
+    private val locks = ConcurrentHashMap<Path, Mutex>()
+    private val activeTemporaryFiles: MutableSet<Path> = ConcurrentHashMap.newKeySet()
+
     override fun pathOf(file: SheetFile): Path = fileReference(
         storageDirectoryProvider.getStorageDirectory(),
         file.fileName,
@@ -25,20 +39,38 @@ class VerifiedSheetFileStore(
         file.isAlternate,
     )
 
+    /**
+     * Whether the Sheet is on disk as a whole PDF: it starts with `%PDF-` and has `%%EOF` within its
+     * last [TAIL_BYTES] bytes, which a file cut short by an interrupted write does not.
+     */
     override fun isReadable(file: SheetFile) = isReadablePdf(pathOf(file))
 
-    override suspend fun ensure(file: SheetFile): Boolean {
-        if (isReadable(file)) return false
-        download(file)
-        return true
+    override suspend fun ensure(file: SheetFile): Boolean = lockFor(pathOf(file)).withLock {
+        if (isReadable(file)) return@withLock false
+        downloadLocked(file)
+        true
     }
 
+    override suspend fun download(file: SheetFile) = lockFor(pathOf(file)).withLock { downloadLocked(file) }
+
+    /**
+     * Removes temporary files left by downloads that stopped without cleaning up (the process died).
+     * Leaves alone the files of downloads still running, everything that is not a regular file, and
+     * any entry that changes underneath it.
+     */
+    override fun clearInterruptedDownloads() {
+        sweep(storageDirectoryProvider.getStorageDirectory() / PDFS)
+    }
+
+    private fun lockFor(target: Path): Mutex = locks.computeIfAbsent(target) { Mutex() }
+
     @Suppress("TooGenericExceptionCaught") // rethrown: the temporary file goes whatever stopped the download
-    override suspend fun download(file: SheetFile) {
+    private suspend fun downloadLocked(file: SheetFile) {
         val target = pathOf(file)
         val directory = checkNotNull(target.parent) { "A store path always has a Song directory." }
         fileSystem.createDirectories(directory)
-        val partial = directory / "${target.name}$TEMP_SUFFIX"
+        val partial = directory / "${target.name}.${UUID.randomUUID()}$TEMP_SUFFIX"
+        activeTemporaryFiles += partial
         try {
             fileSystem.sink(partial).buffer().use { sink -> fetcher.fetch(file, sink) }
             if (!isReadablePdf(partial)) {
@@ -48,31 +80,62 @@ class VerifiedSheetFileStore(
         } catch (e: Throwable) {
             fileSystem.delete(partial, mustExist = false)
             throw e
+        } finally {
+            activeTemporaryFiles -= partial
         }
     }
 
-    override fun clearInterruptedDownloads() {
-        val pdfs = storageDirectoryProvider.getStorageDirectory() / PDFS
-        if (!fileSystem.exists(pdfs)) return
-        fileSystem.listRecursively(pdfs)
-            .filter { it.name.endsWith(TEMP_SUFFIX) }
-            .toList()
-            .forEach { fileSystem.delete(it, mustExist = false) }
+    @Suppress("SwallowedException") // a path that vanished or can't be read is simply skipped
+    private fun sweep(directory: Path) {
+        val entries = try {
+            fileSystem.listOrNull(directory)
+        } catch (e: IOException) {
+            null
+        }
+        entries.orEmpty().forEach { entry ->
+            try {
+                val metadata = fileSystem.metadataOrNull(entry)
+                when {
+                    metadata == null -> Unit
+                    metadata.isDirectory -> sweep(entry)
+                    metadata.isRegularFile && isAbandoned(entry) -> fileSystem.delete(entry, mustExist = false)
+                }
+            } catch (e: IOException) {
+                // Changed underneath the sweep (deleted, replaced); the next sweep looks again.
+            }
+        }
     }
 
-    private fun isReadablePdf(path: Path): Boolean {
+    private fun isAbandoned(path: Path) = path.name.endsWith(TEMP_SUFFIX) && path !in activeTemporaryFiles
+
+    @Suppress("SwallowedException") // a file deleted while it is read is not readable
+    private fun isReadablePdf(path: Path): Boolean = try {
         val size = fileSystem.metadataOrNull(path)?.size ?: 0L
-        return size >= PDF_MAGIC.size && head(path).contentEquals(PDF_MAGIC)
+        size >= PDF_MAGIC.size + PDF_END.size && hasPdfEnds(path, size)
+    } catch (e: IOException) {
+        false
     }
 
-    private fun head(path: Path): ByteArray =
-        fileSystem.source(path).buffer().use { it.readByteArray(PDF_MAGIC.size.toLong()) }
+    private fun hasPdfEnds(path: Path, size: Long): Boolean = fileSystem.source(path).buffer().use { source ->
+        val head = source.readByteArray(PDF_MAGIC.size.toLong())
+        val tailLength = minOf(TAIL_BYTES, size - PDF_MAGIC.size)
+        source.skip(size - PDF_MAGIC.size - tailLength)
+        val tail = source.readByteArray(tailLength)
+        head.contentEquals(PDF_MAGIC) && tail.contains(PDF_END)
+    }
+
+    private fun ByteArray.contains(needle: ByteArray): Boolean =
+        (0..size - needle.size).any { start -> needle.indices.all { this[start + it] == needle[it] } }
 
     companion object {
         /** The suffix of a download that has not been checked and moved into place yet. */
         const val TEMP_SUFFIX = ".download"
 
+        /** How far from the end of a PDF its `%%EOF` marker may be (trailing whitespace, padding). */
+        const val TAIL_BYTES = 1024L
+
         private const val PDFS = "pdfs"
         private val PDF_MAGIC = "%PDF-".encodeToByteArray()
+        private val PDF_END = "%%EOF".encodeToByteArray()
     }
 }

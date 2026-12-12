@@ -13,12 +13,14 @@ kotlin {
             dependencies {
                 implementation(kotlin("test"))
                 implementation(libs.kotlinx.coroutines.core)
+                implementation(libs.okio.fakefilesystem)
             }
         }
         named("jvmSharedMain") {
             dependencies {
                 api(projects.vgls.common.downloader.api)
                 implementation(libs.okio)
+                implementation(libs.kotlinx.coroutines.core)
                 implementation(libs.ktor.client.core)
                 implementation(libs.sage.common.connectivity)
                 implementation(libs.sage.common.logging)
