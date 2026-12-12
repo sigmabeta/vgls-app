@@ -10,14 +10,6 @@ import net.sigmabeta.sage.components.NameCaptionListModel
 import net.sigmabeta.sage.ui.Icon
 import net.sigmabeta.sage.ui.StringProvider
 
-/** What the Setlist screen's offline section sends. */
-sealed class SetlistOfflineAction : SageAction() {
-    data object DownloadClicked : SetlistOfflineAction()
-    data object CancelClicked : SetlistOfflineAction()
-    data object ResumeClicked : SetlistOfflineAction()
-    data object StopKeepingClicked : SetlistOfflineAction()
-}
-
 /**
  * The Setlist screen's offline section, above the entries: **Download Setlist** while the Setlist is
  * not kept offline (and has entries); once it is, where its download stands and what can be done
@@ -30,12 +22,16 @@ fun offlineSection(
     stringProvider: StringProvider,
 ): List<ListModel> = when (status) {
     null -> emptyList()
+
     SetlistOfflineStatus.NotKept -> if (hasEntries) {
-        listOf(cta(Icon.OfflineOutline, VglsStringId.CTA_SETLIST_DOWNLOAD, SetlistOfflineAction.DownloadClicked, stringProvider))
+        val download = SetlistOfflineAction.DownloadClicked
+        listOf(cta(Icon.OfflineOutline, VglsStringId.CTA_SETLIST_DOWNLOAD, download, stringProvider))
     } else {
         emptyList()
     }
-    is SetlistOfflineStatus.Kept -> listOf(statusRow(status, stringProvider)) + keptActions(status.phase, stringProvider)
+
+    is SetlistOfflineStatus.Kept ->
+        listOf(statusRow(status, stringProvider)) + keptActions(status.phase, stringProvider)
 }
 
 private fun statusRow(status: SetlistOfflineStatus.Kept, stringProvider: StringProvider): ListModel {
@@ -64,13 +60,14 @@ private fun statusRow(status: SetlistOfflineStatus.Kept, stringProvider: StringP
 private fun keptActions(phase: Phase, stringProvider: StringProvider): List<ListModel> {
     val pauseOrResume = when (phase) {
         Phase.WAITING_FOR_CONNECTION, Phase.DOWNLOADING, Phase.INCOMPLETE ->
-            cta(Icon.Pause, VglsStringId.CTA_SETLIST_DOWNLOAD_CANCEL, SetlistOfflineAction.CancelClicked, stringProvider)
-        Phase.PAUSED ->
-            cta(Icon.Play, VglsStringId.CTA_SETLIST_DOWNLOAD_RESUME, SetlistOfflineAction.ResumeClicked, stringProvider)
+            Triple(Icon.Pause, VglsStringId.CTA_SETLIST_DOWNLOAD_CANCEL, SetlistOfflineAction.CancelClicked)
+
+        Phase.PAUSED -> Triple(Icon.Play, VglsStringId.CTA_SETLIST_DOWNLOAD_RESUME, SetlistOfflineAction.ResumeClicked)
+
         Phase.DOWNLOADED -> null
     }
-    val stop = cta(Icon.Clear, VglsStringId.CTA_SETLIST_DOWNLOAD_STOP, SetlistOfflineAction.StopKeepingClicked, stringProvider)
-    return listOfNotNull(pauseOrResume, stop)
+    val stop = Triple(Icon.Clear, VglsStringId.CTA_SETLIST_DOWNLOAD_STOP, SetlistOfflineAction.StopKeepingClicked)
+    return listOfNotNull(pauseOrResume, stop).map { (icon, label, action) -> cta(icon, label, action, stringProvider) }
 }
 
 private fun cta(icon: Icon, label: VglsStringId, action: SageAction, stringProvider: StringProvider) =

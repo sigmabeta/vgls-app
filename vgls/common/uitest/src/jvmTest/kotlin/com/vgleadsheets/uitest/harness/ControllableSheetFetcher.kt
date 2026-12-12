@@ -60,12 +60,13 @@ class ControllableSheetFetcher : SheetFetcher {
 
     private companion object {
         /** A minimal one-page PDF: what the store checks for is a non-empty file starting `%PDF-`. */
-        val ONE_PAGE_PDF = (
-            "%PDF-1.4\n" +
-                "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n" +
-                "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n" +
-                "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >> endobj\n" +
-                "trailer << /Root 1 0 R >>\n%%EOF\n"
-            ).encodeToByteArray()
+        val ONE_PAGE_PDF = listOf(
+            "%PDF-1.4",
+            "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj",
+            "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj",
+            "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >> endobj",
+            "trailer << /Root 1 0 R >>",
+            "%%EOF",
+        ).joinToString(separator = "\n", postfix = "\n").encodeToByteArray()
     }
 }

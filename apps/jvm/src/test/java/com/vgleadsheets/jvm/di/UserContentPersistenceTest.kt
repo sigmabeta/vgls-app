@@ -247,7 +247,9 @@ class UserContentPersistenceTest {
         OFFLINE_GAMES_SCHEMA.forEach(connection::execSQL)
         UserContentDatabaseVersions.ADD_SETLISTS_SQL.forEach(connection::execSQL)
         connection.execSQL("INSERT INTO favorite_song (id) VALUES ($SEEDED_SONG_ID)")
-        connection.execSQL("INSERT INTO setlist (id, name, createdAt, updatedAt) VALUES ($SEEDED_SETLIST_ID, 'Jam', 1, 1)")
+        connection.execSQL(
+            "INSERT INTO setlist (id, name, createdAt, updatedAt) VALUES ($SEEDED_SETLIST_ID, 'Jam', 1, 1)",
+        )
         connection.execSQL(
             "INSERT INTO setlist_entry (setlistId, songId, position) VALUES " +
                 "($SEEDED_SETLIST_ID, $REPEATED_SONG_ID, 0), ($SEEDED_SETLIST_ID, $REPEATED_SONG_ID, 1), " +

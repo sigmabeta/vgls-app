@@ -61,11 +61,12 @@ class VerifiedSheetFileStore(
     }
 
     private fun isReadablePdf(path: Path): Boolean {
-        val size = fileSystem.metadataOrNull(path)?.size ?: return false
-        if (size < PDF_MAGIC.size) return false
-        val head = fileSystem.source(path).buffer().use { it.readByteArray(PDF_MAGIC.size.toLong()) }
-        return head.contentEquals(PDF_MAGIC)
+        val size = fileSystem.metadataOrNull(path)?.size ?: 0L
+        return size >= PDF_MAGIC.size && head(path).contentEquals(PDF_MAGIC)
     }
+
+    private fun head(path: Path): ByteArray =
+        fileSystem.source(path).buffer().use { it.readByteArray(PDF_MAGIC.size.toLong()) }
 
     companion object {
         /** The suffix of a download that has not been checked and moved into place yet. */

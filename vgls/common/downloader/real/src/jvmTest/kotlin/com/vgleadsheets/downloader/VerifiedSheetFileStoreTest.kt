@@ -175,7 +175,9 @@ class VerifiedSheetFileStoreTest {
         if (fs.exists(dir)) fs.list(dir).map { it.name }.sorted() else emptyList()
 
     private companion object {
-        val PDF = "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n".encodeToByteArray()
+        val PDF = listOf("%PDF-1.4", "1 0 obj << /Type /Catalog >> endobj", "trailer << /Root 1 0 R >>", "%%EOF")
+            .joinToString(separator = "\n", postfix = "\n")
+            .encodeToByteArray()
         const val PARTIAL = 12
     }
 }
