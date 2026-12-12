@@ -28,6 +28,8 @@ enum class Destination(
     TAGS_VALUES_LIST("tags", ArgType.LONG),
     TAGS_VALUES_SONG_LIST("tags/value", ArgType.LONG),
     FAVORITES("favorites", ArgType.NONE),
+    SETLISTS("setlists", ArgType.NONE),
+    SETLIST_DETAIL("setlists", ArgType.LONG),
     LICENSES("licenses", ArgType.NONE),
     UPDATES("updates", ArgType.NONE),
     OFFLINE("offline", ArgType.NONE),

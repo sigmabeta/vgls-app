@@ -31,6 +31,7 @@ val harnessDependencies: KotlinDependencyHandler.() -> Unit = {
     implementation(projects.features.difficulty.list.real)
     implementation(projects.features.difficulty.values.real)
     implementation(projects.features.favorites.real)
+    implementation(projects.features.setlists.real)
     implementation(projects.features.games.detail.real)
     implementation(projects.features.games.list.real)
     implementation(projects.features.home.real)

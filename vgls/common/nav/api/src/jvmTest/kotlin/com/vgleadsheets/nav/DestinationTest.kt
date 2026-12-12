@@ -28,6 +28,8 @@ class DestinationTest {
         Destination.TAGS_VALUES_LIST to ("tags/7" to "tags/{argOne}"),
         Destination.TAGS_VALUES_SONG_LIST to ("tags/value/7" to "tags/value/{argOne}"),
         Destination.FAVORITES to ("favorites" to "favorites"),
+        Destination.SETLISTS to ("setlists" to "setlists"),
+        Destination.SETLIST_DETAIL to ("setlists/7" to "setlists/{argOne}"),
         Destination.LICENSES to ("licenses" to "licenses"),
         Destination.UPDATES to ("updates" to "updates"),
         Destination.OFFLINE to ("offline" to "offline"),
