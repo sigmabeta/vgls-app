@@ -41,6 +41,8 @@ import com.vgleadsheets.bitmaps.SheetConstants
 import com.vgleadsheets.pdf.LocalSheetDecoderSource
 import com.vgleadsheets.strings.VglsStringId
 import com.vgleadsheets.ui.theme.LocalSheetColorMode
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import net.sigmabeta.sage.appcomm.ActionSink
 import net.sigmabeta.sage.appcomm.SageAction
@@ -53,6 +55,7 @@ import net.sigmabeta.sage.ui.composables.text
 import net.sigmabeta.sage.ui.list.LocalListSideInsets
 import net.sigmabeta.sage.ui.pagestrip.DecoderState
 import net.sigmabeta.sage.ui.pagestrip.DocumentStrip
+import net.sigmabeta.sage.ui.pagestrip.DocumentStripState
 import net.sigmabeta.sage.ui.pagestrip.PageStrip
 import net.sigmabeta.sage.ui.pagestrip.StripDocument
 import net.sigmabeta.sage.ui.pagestrip.StripFocus
@@ -160,6 +163,19 @@ private fun BoxScope.SetlistContent(state: ViewerState, actionSink: ActionSink, 
 }
 
 /**
+ * Tells the reader once where [strip] first focuses. The strip reports only changes of its Focused
+ * page, so a strip restored on another entry than the reader's (after the process was killed) would
+ * otherwise leave the reader on the tapped entry until the next Turn.
+ */
+@Composable
+private fun ReportFirstFocus(strip: DocumentStripState, actionSink: ActionSink) {
+    LaunchedEffect(strip) {
+        val focused = snapshotFlow { strip.focused }.filterNotNull().first()
+        actionSink.sendAction(Action.EntryFocused(focused.key as Long, focused.page))
+    }
+}
+
+/**
  * Every readable entry's Sheet in one [DocumentStrip], keyed by entry id, so a repeated Song has a
  * place of its own each time. The strip opens the Sheets itself, a few at a time around the Focused
  * page, through the app's decoder source on the sheet's paper; a change of part opens them again.
@@ -185,6 +201,7 @@ private fun BoxScope.SetlistStrip(
         initialPage = state.focusedPage,
         onFocusedChange = { key, page -> actionSink.sendAction(Action.EntryFocused(key as Long, page)) },
     )
+    ReportFirstFocus(strip, actionSink)
     LaunchedEffect(strip) {
         snapshotFlow { strip.isZoomed }.collect { isZoomed ->
             actionSink.sendAction(if (isZoomed) VglsAction.PageZoomedIn else VglsAction.PageZoomedOutMax)
