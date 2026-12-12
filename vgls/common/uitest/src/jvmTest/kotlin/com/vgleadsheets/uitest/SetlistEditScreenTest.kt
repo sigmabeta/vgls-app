@@ -1,5 +1,6 @@
 package com.vgleadsheets.uitest
 
+import com.vgleadsheets.model.Song
 import net.sigmabeta.sage.components.IconNameListModel
 import kotlin.test.Test
 
@@ -116,9 +117,81 @@ class SetlistEditScreenTest {
         assertIconNameItemDisplayed(SIBLING_NAME)
     }
 
-    /** From the Setlists index: creates an empty Setlist called [name] and opens it. */
-    private fun VglsUiTest.openEmptySetlist(name: String = DEFAULT_NAME) {
+    @Test
+    fun draggingAnEntryDownReordersTheRunningOrderAndItSticks() = runVglsUiTest {
+        val songs = threeDistinctSongs()
+        openSetlistWith(*songs.toTypedArray())
+
+        clickCta(EDIT)
+        dragSetlistEntry(fromRow = 0, rows = 2)
+
+        assertDisplayedFromTopToBottom(songs[1].name, songs[2].name, songs[0].name)
+
+        clickCta(DONE)
+        clickContentDescription(GO_BACK)
+        waitForContent(NEW_SETLIST)
+        clickItem<IconNameListModel>(DEFAULT_NAME)
+        waitForContent(EDIT)
+        assertDisplayedFromTopToBottom(songs[1].name, songs[2].name, songs[0].name)
+    }
+
+    @Test
+    fun swipingOneOccurrenceRemovesOnlyThatEntryAndItSticks() = runVglsUiTest {
+        val song = songWith { it.id > 0 }
+        val other = songWith { it.id > 0 && it.name != song.name }
+        openSetlistWith(song, other, song)
+
+        clickCta(EDIT)
+        swipeSetlistEntryLeft(row = 0)
+
+        waitForDisplayedTimes(song.name, 1)
+        assertImageNameCaptionItemDisplayed(other.name)
+
+        clickCta(DONE)
+        clickContentDescription(GO_BACK)
+        waitForContent(NEW_SETLIST)
+        clickItem<IconNameListModel>(DEFAULT_NAME)
+        waitForContent(EDIT)
+        waitForDisplayedTimes(song.name, 1)
+        assertImageNameCaptionItemDisplayed(other.name)
+    }
+
+    /** Three catalogue Songs with distinct names, so their rows are told apart by title. */
+    private fun VglsUiTest.threeDistinctSongs(): List<Song> {
+        val first = songWith { it.id > 0 }
+        val second = songWith { it.id > 0 && it.name != first.name }
+        val third = songWith { it.id > 0 && it.name != first.name && it.name != second.name }
+        return listOf(first, second, third)
+    }
+
+    /** From the Setlists index: creates a Setlist holding [songs] in order, and opens it. */
+    private fun VglsUiTest.openSetlistWith(vararg songs: Song) {
         waitForContent(APP_NAME)
+        clickWhenShown(NAV_SETLISTS)
+        clickCta(NEW_SETLIST)
+        waitForContent(DEFAULT_NAME)
+        clickContentDescription(GO_BACK)
+        waitForContent(NEW_SETLIST)
+        songs.forEach { song ->
+            openSongDetail(song)
+            addToSetlist(DEFAULT_NAME)
+        }
+        clickWhenShown(NAV_SETLISTS)
+        clickItem<IconNameListModel>(DEFAULT_NAME)
+        waitForContent(EDIT)
+    }
+
+    /** From Song detail: appends the Song to the named Setlist through the picker, and returns. */
+    private fun VglsUiTest.addToSetlist(name: String) {
+        clickCta(ADD_TO_SETLIST)
+        waitForContent(name)
+        clickItem<IconNameListModel>(name)
+        waitForContentGone(name)
+        waitForContent(ADD_TO_SETLIST)
+    }
+
+    /** From the Setlists index: creates an empty Setlist called [name] and opens it. */
+    private fun VglsUiTest.openEmptySetlist(name: String = DEFAULT_NAME) {        waitForContent(APP_NAME)
         clickWhenShown(NAV_SETLISTS)
         clickCta(NEW_SETLIST)
         waitForContent(name)
@@ -156,6 +229,7 @@ class SetlistEditScreenTest {
         const val DELETE_HEADER = "Delete this Setlist?"
         const val DELETE_CONFIRM = "Delete"
         const val KEEP = "Keep"
+        const val ADD_TO_SETLIST = "Add to Setlist"
 
         const val GO_BACK = "Go back"
     }
