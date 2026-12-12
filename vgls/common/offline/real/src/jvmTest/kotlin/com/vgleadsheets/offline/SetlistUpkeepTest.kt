@@ -507,9 +507,9 @@ private class InMemoryRecords : RetainedSheetDataSource {
         it.songId == songId && it.partApiId == partApiId && it.isAlternate == isAlternate
     }
 
-    override suspend fun anyNames(fileName: String, partApiId: String, isAlternate: Boolean) = rows.value.any {
-        it.fileName == fileName && it.partApiId == partApiId && it.isAlternate == isAlternate
-    }
+    override suspend fun songsNaming(fileName: String, partApiId: String, isAlternate: Boolean) = rows.value
+        .filter { it.fileName == fileName && it.partApiId == partApiId && it.isAlternate == isAlternate }
+        .mapTo(HashSet()) { it.songId }
 
     override suspend fun record(sheet: RetainedSheet) = rows.update { all ->
         all.filterNot {

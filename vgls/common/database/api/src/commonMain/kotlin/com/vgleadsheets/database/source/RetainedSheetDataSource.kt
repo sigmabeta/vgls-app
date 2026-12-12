@@ -11,8 +11,8 @@ interface RetainedSheetDataSource {
     /** The row for this Song's part and alternate, or null when there is none. */
     suspend fun getOne(songId: Long, partApiId: String, isAlternate: Boolean): RetainedSheet?
 
-    /** Whether any row names this file: the Sheets stored under [fileName] for this part and alternate. */
-    suspend fun anyNames(fileName: String, partApiId: String, isAlternate: Boolean): Boolean
+    /** The Songs whose rows name this file: the Sheet stored under [fileName] for this part and alternate. */
+    suspend fun songsNaming(fileName: String, partApiId: String, isAlternate: Boolean): Set<Long>
 
     /** Records [sheet] as its Song's part's last verified copy, replacing the one before. */
     suspend fun record(sheet: RetainedSheet)

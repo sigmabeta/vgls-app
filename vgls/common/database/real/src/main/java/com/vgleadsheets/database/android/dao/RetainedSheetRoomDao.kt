@@ -14,8 +14,8 @@ interface RetainedSheetRoomDao {
     @Query(QUERY_ONE)
     suspend fun getOne(songId: Long, partApiId: String, isAlternate: Boolean): RetainedSheetEntity?
 
-    @Query(QUERY_ANY_NAMES)
-    suspend fun anyNames(fileName: String, partApiId: String, isAlternate: Boolean): Boolean
+    @Query(QUERY_SONGS_NAMING)
+    suspend fun songsNaming(fileName: String, partApiId: String, isAlternate: Boolean): List<Long>
 
     @Upsert
     suspend fun upsert(entity: RetainedSheetEntity)
@@ -35,8 +35,8 @@ interface RetainedSheetRoomDao {
         const val QUERY_ALL = "SELECT * FROM $TABLE ORDER BY songId, partApiId, isAlternate"
         const val QUERY_ONE =
             "SELECT * FROM $TABLE WHERE songId = :songId AND partApiId = :partApiId AND isAlternate = :isAlternate"
-        const val QUERY_ANY_NAMES = "SELECT EXISTS(SELECT 1 FROM $TABLE WHERE fileName = :fileName " +
-            "AND partApiId = :partApiId AND isAlternate = :isAlternate)"
+        const val QUERY_SONGS_NAMING = "SELECT songId FROM $TABLE WHERE fileName = :fileName " +
+            "AND partApiId = :partApiId AND isAlternate = :isAlternate"
         const val QUERY_MARK_OUTDATED = "UPDATE $TABLE SET outdated = 1 WHERE songId IN (:songIds)"
         const val QUERY_REMOVE_ONE =
             "DELETE FROM $TABLE WHERE songId = :songId AND partApiId = :partApiId AND isAlternate = :isAlternate"

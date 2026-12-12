@@ -15,8 +15,9 @@ import java.io.IOException
 
 /**
  * What the thumbnails' render-failure handler does with a Sheet that failed to render, over real
- * files and databases: it deletes only a file that is unreadable and that nobody keeps, so a
- * retained copy with fewer Pages than the catalog asks for is never lost.
+ * files and databases: it deletes a file that no kept Song's current Sheet or record names, so it
+ * downloads again, readable or not; a kept or named file stays, and a Page asked for past the end
+ * deletes nothing, so a retained copy with fewer Pages than the catalog asks for is never lost.
  */
 class UnrenderableSheetTest {
     @get:Rule
@@ -45,7 +46,23 @@ class UnrenderableSheetTest {
     }
 
     @Test
-    fun aReadableSheetThatFailsToRenderIsKept() = runBlocking {
+    fun aPagePastTheEndOfASheetNobodyKeepsLeavesItInPlace() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val sheet = partC(OLD_FILE)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 3, lastModified = V1))
+            rig.server.pages[OLD_FILE] = 2
+            rig.refresh()
+            rig.retention.download(SONG_ID, sheet)
+
+            val pastTheEnd = IllegalArgumentException("PDF only has 2 pages, can't render page 2.")
+            handler(rig).onRenderFailed(rig.store.pathOf(sheet), pastTheEnd)
+
+            assertTrue(rig.exists(sheet))
+        }
+    }
+
+    @Test
+    fun aReadableSheetNobodyKeepsThatFailsToRenderIsDeletedSoItDownloadsAgain() = runBlocking {
         RetentionRig(temp.root).use { rig ->
             val sheet = partC(OLD_FILE)
             rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 1, lastModified = V1))
@@ -54,24 +71,58 @@ class UnrenderableSheetTest {
 
             handler(rig).onRenderFailed(rig.store.pathOf(sheet), IOException("file not in PDF format"))
 
+            assertFalse(rig.exists(sheet))
+        }
+    }
+
+    @Test
+    fun aReadableSheetOfAKeptSongThatFailsToRenderIsKept() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val sheet = partC(OLD_FILE)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 1, lastModified = V1))
+            rig.refresh()
+            rig.keepInSetlist(SONG_ID)
+            rig.retention.keepCurrent(SONG_ID, sheet)
+
+            handler(rig).onRenderFailed(rig.store.pathOf(sheet), IOException("file not in PDF format"))
+
             assertTrue(rig.exists(sheet))
         }
     }
 
     @Test
-    fun anUnreadableSheetARecordNamesIsKept() = runBlocking {
+    fun anUnreadableSheetAKeptRecordNamesIsKept() = runBlocking {
         RetentionRig(temp.root).use { rig ->
-            val sheet = partC(OLD_FILE)
+            val old = partC(OLD_FILE)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 1, lastModified = V1))
+            rig.refresh()
+            rig.keepInSetlist(SONG_ID)
+            rig.retention.keepCurrent(SONG_ID, old)
+            rig.publish(apiSong(SONG_ID, NEW_FILE, pageCount = 1, lastModified = V2))
+            rig.refresh()
+            rig.corrupt(old)
+
+            handler(rig).onRenderFailed(rig.store.pathOf(old), IOException("file not in PDF format"))
+
+            assertTrue(rig.exists(old))
+        }
+    }
+
+    @Test
+    fun aSheetOnlyAReleasedSongsRecordNamesIsDeleted() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val old = partC(OLD_FILE)
             rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 1, lastModified = V1))
             rig.refresh()
             val setlist = rig.keepInSetlist(SONG_ID)
-            rig.retention.keepCurrent(SONG_ID, sheet)
+            rig.retention.keepCurrent(SONG_ID, old)
+            rig.publish(apiSong(SONG_ID, NEW_FILE, pageCount = 1, lastModified = V2))
+            rig.refresh()
             rig.userContent.setlistOffline.release(setlist)
-            rig.corrupt(sheet)
 
-            handler(rig).onRenderFailed(rig.store.pathOf(sheet), IOException("file not in PDF format"))
+            handler(rig).onRenderFailed(rig.store.pathOf(old), IOException("file not in PDF format"))
 
-            assertTrue(rig.exists(sheet))
+            assertFalse(rig.exists(old))
         }
     }
 

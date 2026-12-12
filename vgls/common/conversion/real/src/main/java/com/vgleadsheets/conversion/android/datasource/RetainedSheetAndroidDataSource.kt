@@ -14,8 +14,8 @@ class RetainedSheetAndroidDataSource(
     override suspend fun getOne(songId: Long, partApiId: String, isAlternate: Boolean) =
         roomImpl.getOne(songId, partApiId, isAlternate)?.toModel()
 
-    override suspend fun anyNames(fileName: String, partApiId: String, isAlternate: Boolean) =
-        roomImpl.anyNames(fileName, partApiId, isAlternate)
+    override suspend fun songsNaming(fileName: String, partApiId: String, isAlternate: Boolean) =
+        roomImpl.songsNaming(fileName, partApiId, isAlternate).toSet()
 
     override suspend fun record(sheet: RetainedSheet) = roomImpl.upsert(
         RetainedSheetEntity(
