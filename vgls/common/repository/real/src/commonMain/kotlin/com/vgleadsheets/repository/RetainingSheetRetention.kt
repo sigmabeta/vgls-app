@@ -14,6 +14,7 @@ import com.vgleadsheets.downloader.sameSheetAs
 import com.vgleadsheets.downloader.offlineSheetFiles
 import com.vgleadsheets.model.RetainedSheet
 import com.vgleadsheets.model.Song
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import net.sigmabeta.sage.time.TimeProvider
@@ -47,20 +48,42 @@ class RetainingSheetRetention(
     /** The copy of [songId]'s [file] to read: the current one if readable, else the retained one if readable. */
     override suspend fun readableCopy(songId: Long, file: SheetFile): SheetFile? {
         if (store.isReadable(file)) return file
-        return recordOf(songId, file)?.let { it.file() }?.takeIf(store::isReadable)
+        return keptRecordOf(songId, file)?.file()?.takeIf(store::isReadable)
     }
 
     /**
-     * The Sheet the viewer and the Setlist reader open for [songId]'s [file]: its [readableCopy] if
-     * there is one, else a fresh [download] once [beforeDownload] (which throws when downloading is
-     * not possible, such as with no network) allows it. A retained copy may have other Pages than
-     * the catalog says, so the reader takes its Pages from the opened document.
+     * The Sheet the viewer and the Setlist reader open for [songId]'s [file]:
+     *
+     * - the current file when it is readable and not outdated;
+     * - for a kept Song with only an older readable copy (outdated, or under its old name), the
+     *   update, fetched with [keepCurrent] once [beforeDownload] allows it, else that older copy:
+     *   with no network or a failed download, it is still readable;
+     * - otherwise a fresh [download], once [beforeDownload] (which throws when downloading is not
+     *   possible, such as with no network) allows it.
+     *
+     * Only a Song kept now falls back to its record: a record a release left behind is never served.
+     * A retained copy may have other Pages than the catalog says, so the reader takes its Pages from
+     * the opened document.
      */
+    @Suppress("TooGenericExceptionCaught") // any failure to update leaves the older copy to read
     override suspend fun open(songId: Long, file: SheetFile, beforeDownload: () -> Unit): SheetFileResult {
-        readableCopy(songId, file)?.let { return SheetFileResult(store.pathOf(it), SheetSourceType.DISK) }
-        beforeDownload()
-        download(songId, file)
-        return SheetFileResult(store.pathOf(file), SheetSourceType.NETWORK)
+        val record = keptRecordOf(songId, file)
+        val outdated = record != null && record.outdated && record.fileName == file.fileName
+        if (!outdated && store.isReadable(file)) return SheetFileResult(store.pathOf(file), SheetSourceType.DISK)
+        val older = record?.file()?.takeIf(store::isReadable)
+        if (older == null) {
+            beforeDownload()
+            download(songId, file)
+            return SheetFileResult(store.pathOf(file), SheetSourceType.NETWORK)
+        }
+        return try {
+            beforeDownload()
+            keepCurrent(songId, file)
+            SheetFileResult(store.pathOf(file), SheetSourceType.NETWORK)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            SheetFileResult(store.pathOf(older), SheetSourceType.DISK)
+        }
     }
 
     /** How the store holds [file], given its Song's [record] (null when it has none). */
@@ -159,10 +182,14 @@ class RetainingSheetRetention(
     private suspend fun verified(songId: Long, file: SheetFile, before: RetainedSheet?) {
         if (songId !in protectedSongs.songIds()) return
         records.record(file.recordFor(songId, outdated = false))
-        val superseded = before?.takeIf { it.fileName != file.fileName }?.let { it.file() } ?: return
+        val superseded = before?.takeIf { it.fileName != file.fileName }?.file() ?: return
         val stillNamed = records.getAll().first().any { it.file() == superseded }
         if (!stillNamed) store.delete(superseded)
     }
+
+    /** [songId]'s record of [file] while the Song is kept; a record a release left behind is none. */
+    private suspend fun keptRecordOf(songId: Long, file: SheetFile): RetainedSheet? =
+        recordOf(songId, file)?.takeIf { songId in protectedSongs.songIds() }
 
     private suspend fun recordOf(songId: Long, file: SheetFile): RetainedSheet? =
         records.getAll().first().firstOrNull { it.songId == songId && it.sameSheetAs(file) }

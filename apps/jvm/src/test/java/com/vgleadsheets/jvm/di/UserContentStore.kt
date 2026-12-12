@@ -25,12 +25,14 @@ import kotlin.time.Instant
 class UserContentStore private constructor(
     val database: UserContentDatabase,
     clock: TimeProvider,
+    releaseSheets: suspend () -> Unit,
 ) : Closeable {
     val setlists = SetlistRepository(
         SetlistAndroidDataSource(database.setlistDao(), SetlistConverter()),
         SongLookup { null },
         clock,
         flowOf(0L),
+        releaseSheets,
     )
 
     val setlistUpkeep = SetlistUpkeepAndroidDataSource(database.setlistUpkeepDao())
@@ -46,10 +48,9 @@ class UserContentStore private constructor(
     override fun close() = database.close()
 
     companion object {
-        fun open(file: File, clock: TimeProvider = StepClock()) = UserContentStore(
-            JvmUserContentDatabase.build(file),
-            clock,
-        )
+        /** Opens the store over [file]; deleting a Setlist calls [releaseSheets]. */
+        fun open(file: File, clock: TimeProvider = StepClock(), releaseSheets: suspend () -> Unit = {}) =
+            UserContentStore(JvmUserContentDatabase.build(file), clock, releaseSheets)
     }
 }
 

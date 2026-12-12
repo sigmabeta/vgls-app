@@ -226,14 +226,22 @@ object RepositoryModule {
     fun provideSheetRetention(
         store: SheetFileStore,
         retainedSheetDataSource: RetainedSheetDataSource,
-        offlineRepository: OfflineRepository,
+        offlineSongDataSource: OfflineSongDataSource,
+        offlineGameDataSource: OfflineGameDataSource,
+        offlineComposerDataSource: OfflineComposerDataSource,
         setlistUpkeepDataSource: SetlistUpkeepDataSource,
         songDataSource: SongDataSource,
         timeProvider: TimeProvider,
     ): SheetRetention = RetainingSheetRetention(
         store = store,
         records = retainedSheetDataSource,
-        protectedSongs = KeptSongs(offlineRepository, setlistUpkeepDataSource),
+        protectedSongs = KeptSongs(
+            offlineSongDataSource,
+            offlineGameDataSource,
+            offlineComposerDataSource,
+            songDataSource,
+            setlistUpkeepDataSource,
+        ),
         songs = SongLookup(songDataSource::getOneByIdOrNull),
         timeProvider = timeProvider,
     )
@@ -293,11 +301,13 @@ object RepositoryModule {
         setlistDataSource: SetlistDataSource,
         songDataSource: SongDataSource,
         timeProvider: TimeProvider,
+        sheetRetention: SheetRetention,
     ): SetlistRepository = SetlistRepository(
         setlistDataSource,
         SongLookup(songDataSource::getOneByIdOrNull),
         timeProvider,
         songDataSource.getHighestId(),
+        releaseSheets = sheetRetention::forgetUnkept,
     )
 
     /**
@@ -331,6 +341,7 @@ object RepositoryModule {
         offlineUpdateResultDataSource: OfflineUpdateResultDataSource,
         dbStatisticsDataSource: DbStatisticsDataSource,
         threeTenTime: TimeProvider,
+        sheetRetention: SheetRetention,
     ): OfflineRepository = OfflineRepository(
         songDataSource,
         composerDataSource,
@@ -341,6 +352,7 @@ object RepositoryModule {
         offlineUpdateResultDataSource,
         dbStatisticsDataSource,
         threeTenTime,
+        releaseSheets = sheetRetention::forgetUnkept,
     )
 
     @Provides

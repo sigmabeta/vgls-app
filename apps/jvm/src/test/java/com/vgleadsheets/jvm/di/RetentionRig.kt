@@ -71,16 +71,16 @@ class RetentionRig(root: File) : Closeable {
 
     val songs = DataSourceModule.songDataSource(SongConverter(), catalog.songDao())
 
-    var userContent = UserContentStore.open(userContentFile, clock)
+    var userContent: UserContentStore = UserContentStore.open(userContentFile, clock) { retention.forgetUnkept() }
         private set
 
-    var store = newStore()
+    var store: VerifiedSheetFileStore = newStore()
         private set
 
-    var offlineRepository = newOfflineRepository()
+    var offlineRepository: OfflineRepository = newOfflineRepository()
         private set
 
-    var retention = newRetention()
+    var retention: SheetRetention = newRetention()
         private set
 
     val songRepository: SongRepository
@@ -168,7 +168,7 @@ class RetentionRig(root: File) : Closeable {
 
     fun restart() {
         userContent.close()
-        userContent = UserContentStore.open(userContentFile, clock)
+        userContent = UserContentStore.open(userContentFile, clock) { retention.forgetUnkept() }
         store = newStore()
         offlineRepository = newOfflineRepository()
         retention = newRetention()
@@ -200,12 +200,22 @@ class RetentionRig(root: File) : Closeable {
         DataSourceModule.offlineUpdateResultDataSource(catalog.offlineUpdateDao(), OfflineUpdateResultConverter()),
         DataSourceModule.dbstatsDataSource(catalog.dbStatisticsDao()),
         clock,
+        releaseSheets = { retention.forgetUnkept() },
     )
 
-    private fun newRetention() = RetainingSheetRetention(
+    private fun newRetention(): SheetRetention = RetainingSheetRetention(
         store = store,
         records = userContent.retainedSheets,
-        protectedSongs = KeptSongs(offlineRepository, userContent.setlistUpkeep),
+        protectedSongs = KeptSongs(
+            DataSourceModule.offlineSongDataSource(userContent.database.offlineSongDao(), OfflineSongConverter()),
+            DataSourceModule.offlineGameDataSource(userContent.database.offlineGameDao(), OfflineGameConverter()),
+            DataSourceModule.offlineComposerDataSource(
+                userContent.database.offlineComposerDao(),
+                OfflineComposerConverter(),
+            ),
+            songs,
+            userContent.setlistUpkeep,
+        ),
         songs = SongLookup(songs::getOneByIdOrNull),
         timeProvider = clock,
     )

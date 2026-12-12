@@ -1,5 +1,6 @@
 package com.vgleadsheets.jvm.di
 
+import com.vgleadsheets.downloader.SheetFile
 import com.vgleadsheets.downloader.SheetFileResult
 import com.vgleadsheets.downloader.SheetSourceType
 import com.vgleadsheets.downloader.UnreadableSheetException
@@ -254,6 +255,130 @@ class SheetRetentionTest {
         }
     }
 
+    @Test
+    fun anOutdatedSheetKeptByAnOfflineMarkOpensItsUpdateOnlineAndItsOldCopyOffline() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val sheet = partC(OLD_FILE)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1))
+            rig.server.pages[OLD_FILE] = 2
+            rig.refresh()
+            rig.markOffline(SONG_ID)
+            rig.retention.keepCurrent(SONG_ID, sheet)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 3, lastModified = V2))
+            rig.server.pages[OLD_FILE] = 3
+            rig.refresh()
+
+            assertEquals(disk(rig, sheet), rig.retention.open(SONG_ID, sheet, beforeDownload = OFFLINE))
+            assertEquals(2, rig.pagesOf(sheet))
+            rig.server.failing = true
+            assertEquals("a failed update serves the old copy", disk(rig, sheet), rig.retention.open(SONG_ID, sheet))
+            assertEquals(2, rig.pagesOf(sheet))
+
+            rig.server.failing = false
+            assertEquals(network(rig, sheet), rig.retention.open(SONG_ID, sheet))
+            assertEquals(3, rig.pagesOf(sheet))
+            assertEquals("now current", disk(rig, sheet), rig.retention.open(SONG_ID, sheet, beforeDownload = OFFLINE))
+        }
+    }
+
+    @Test
+    fun aRenamedSheetKeptByAnOfflineMarkOpensItsNewNameOnlineAndItsOldCopyOffline() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val old = partC(OLD_FILE)
+            val new = partC(NEW_FILE)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1))
+            rig.server.pages[OLD_FILE] = 2
+            rig.server.pages[NEW_FILE] = 3
+            rig.refresh()
+            rig.markOffline(SONG_ID)
+            rig.retention.keepCurrent(SONG_ID, old)
+            rig.publish(apiSong(SONG_ID, NEW_FILE, pageCount = 3, lastModified = V2))
+            rig.refresh()
+
+            assertEquals(disk(rig, old), rig.retention.open(SONG_ID, new, beforeDownload = OFFLINE))
+
+            assertEquals(network(rig, new), rig.retention.open(SONG_ID, new))
+            assertEquals(3, rig.pagesOf(new))
+            assertFalse("the superseded copy is reclaimed", rig.exists(old))
+        }
+    }
+
+    @Test
+    fun aRenamedSongWhoseOfflineMarkIsRemovedOpensOnlyItsNewName() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val old = partC(OLD_FILE)
+            val new = partC(NEW_FILE)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1))
+            rig.server.pages[OLD_FILE] = 2
+            rig.server.pages[NEW_FILE] = 3
+            rig.refresh()
+            rig.markOffline(SONG_ID)
+            rig.retention.keepCurrent(SONG_ID, old)
+            rig.publish(apiSong(SONG_ID, NEW_FILE, pageCount = 3, lastModified = V2))
+            rig.refresh()
+
+            rig.offlineRepository.removeOfflineSong(SONG_ID)
+
+            assertTrue("its records are forgotten", rig.retention.retained.first().isEmpty())
+            assertThrows(IOException::class.java) {
+                runBlocking { rig.retention.open(SONG_ID, new, beforeDownload = OFFLINE) }
+            }
+            assertEquals(network(rig, new), rig.retention.open(SONG_ID, new))
+            assertEquals(3, rig.pagesOf(new))
+        }
+    }
+
+    @Test
+    fun aLeftoverRecordOfASongNobodyKeepsIsNeverServed() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val old = partC(OLD_FILE)
+            val new = partC(NEW_FILE)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1))
+            rig.refresh()
+            val setlist = rig.keepInSetlist(SONG_ID)
+            rig.retention.keepCurrent(SONG_ID, old)
+            rig.publish(apiSong(SONG_ID, NEW_FILE, pageCount = 3, lastModified = V2))
+            rig.refresh()
+
+            // Released without forgetting its records, as a process killed in between leaves it.
+            rig.userContent.setlistOffline.release(setlist)
+
+            assertEquals(1, rig.retention.retained.first().size)
+            assertNull(rig.retention.readableCopy(SONG_ID, new))
+            assertThrows(IOException::class.java) {
+                runBlocking { rig.retention.open(SONG_ID, new, beforeDownload = OFFLINE) }
+            }
+            Unit
+        }
+    }
+
+    @Test
+    fun removingAGameMarkOrDeletingASetlistForgetsTheRecordsOfSongsNobodyKeepsNow() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val sheet = partC(OLD_FILE)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1))
+            rig.refresh()
+
+            rig.offlineRepository.addOfflineGame(RetentionRig.GAME_ID)
+            rig.retention.keepCurrent(SONG_ID, sheet)
+            assertEquals(1, rig.retention.retained.first().size)
+            rig.offlineRepository.removeOfflineGame(RetentionRig.GAME_ID)
+            assertTrue("a Game mark removed", rig.retention.retained.first().isEmpty())
+
+            val setlist = rig.keepInSetlist(SONG_ID)
+            rig.retention.download(SONG_ID, sheet)
+            assertEquals(1, rig.retention.retained.first().size)
+            rig.userContent.setlists.delete(setlist)
+            assertTrue("a kept Setlist deleted", rig.retention.retained.first().isEmpty())
+            assertTrue("no file is deleted", rig.exists(sheet))
+        }
+    }
+
+    private fun disk(rig: RetentionRig, file: SheetFile) = SheetFileResult(rig.store.pathOf(file), SheetSourceType.DISK)
+
+    private fun network(rig: RetentionRig, file: SheetFile) =
+        SheetFileResult(rig.store.pathOf(file), SheetSourceType.NETWORK)
+
     private suspend fun awaitKept(
         upkeep: SetlistUpkeep,
         setlistId: Long,
@@ -264,6 +389,8 @@ class SheetRetentionTest {
 
     private companion object {
         const val AWAIT_MS = 10_000L
+
+        val OFFLINE: () -> Unit = { throw IOException("No network.") }
 
         /** Every part but Vocals, no alternates: see [RetentionRig.apiSong]. */
         const val SHEETS_PER_SONG = 7
