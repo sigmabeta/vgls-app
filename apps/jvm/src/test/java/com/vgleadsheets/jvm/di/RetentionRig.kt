@@ -102,9 +102,12 @@ class RetentionRig(root: File) : Closeable {
 
     private val refreshes = MutableStateFlow(0)
 
-    /** Runs a catalog refresh to the end against the [publish]ed digest. */
-    suspend fun refresh() {
-        check(updater().refresh().first()) { "The catalog refresh did not complete." }
+    /**
+     * Runs a catalog refresh to the end against the [publish]ed digest, handing the Songs it changed
+     * to [retention] (the rig's own unless a spec stands in for it).
+     */
+    suspend fun refresh(retention: SheetRetention = this.retention) {
+        check(updater(retention).refresh().first()) { "The catalog refresh did not complete." }
         refreshes.update { it + 1 }
     }
 
@@ -231,7 +234,7 @@ class RetentionRig(root: File) : Closeable {
         hatchet = BasicHatchet(),
     )
 
-    private fun updater(): DbUpdater = RepositoryModule.provideDbUpdater(
+    private fun updater(retention: SheetRetention): DbUpdater = RepositoryModule.provideDbUpdater(
         vglsApi = object : VglsApi {
             override suspend fun getDigest() = digest
 

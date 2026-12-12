@@ -9,6 +9,10 @@ import com.vgleadsheets.jvm.di.RetentionRig.Companion.partC
 import com.vgleadsheets.offline.SetlistOfflineStatus
 import com.vgleadsheets.offline.SetlistOfflineStatus.Phase
 import com.vgleadsheets.offline.SetlistUpkeep
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import com.vgleadsheets.downloader.SheetRetention
+import com.vgleadsheets.downloader.SongChange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -610,6 +614,42 @@ class SheetRetentionTest {
         }
     }
 
+    @Test
+    fun aSweepDuringARefreshKeepsTheUnrecordedSheetTheRefreshIsAboutToAdopt() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val old = partC(OLD_FILE)
+            val new = partC(NEW_FILE)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1))
+            rig.refresh()
+            rig.markOffline(SONG_ID)
+            // Downloaded by a version that kept no records.
+            rig.store.download(old)
+            rig.publish(apiSong(SONG_ID, NEW_FILE, pageCount = 3, lastModified = V2))
+
+            // Holds the refresh after its commit, before it hands the changes to the retention.
+            val committed = CompletableDeferred<Unit>()
+            val proceed = CompletableDeferred<Unit>()
+            val retention = rig.retention
+            val held = object : SheetRetention by retention {
+                override suspend fun catalogChanged(changes: List<SongChange>) {
+                    committed.complete(Unit)
+                    proceed.await()
+                    retention.catalogChanged(changes)
+                }
+            }
+            val refresh = async(Dispatchers.IO) { rig.refresh(held) }
+            withTimeout(AWAIT_MS) { committed.await() }
+            val sweep = async(Dispatchers.IO) { rig.retention.sweepOrphans() }
+            delay(SETTLE_MS)
+            proceed.complete(Unit)
+            refresh.await()
+            withTimeout(AWAIT_MS) { sweep.await() }
+
+            assertTrue(rig.exists(old))
+            assertEquals(disk(rig, old), rig.retention.open(SONG_ID, new, beforeDownload = OFFLINE))
+        }
+    }
+
     private fun disk(rig: RetentionRig, file: SheetFile) = SheetFileResult(rig.store.pathOf(file), SheetSourceType.DISK)
 
     private fun network(rig: RetentionRig, file: SheetFile) =
@@ -638,6 +678,9 @@ class SheetRetentionTest {
         const val OTHER_FILE = "Game - Other Tune"
         const val GONE_FILE = "Game - Gone Tune"
         const val POLL_MS = 20L
+
+        /** Long enough for a sweep nothing holds back to finish. */
+        const val SETTLE_MS = 300L
         const val V1 = "2026-01-01T00:00:00Z"
         const val V2 = "2026-02-01T00:00:00Z"
     }

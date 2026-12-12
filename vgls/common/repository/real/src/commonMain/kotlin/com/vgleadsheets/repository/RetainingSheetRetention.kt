@@ -53,6 +53,8 @@ class RetainingSheetRetention(
     private val hatchet: Hatchet,
 ) : SheetRetention {
     /** Every record, re-emitted as Sheets are downloaded, outdated or forgotten. */
+    /** Held by a refresh between its commit and [catalogChanged], and by [sweepOrphans]. */
+    private val catalogLock = Mutex()
     private val lockGuard = Mutex()
     private val sheetLocks = HashMap<RetainedSheet, Mutex>()
 
@@ -195,17 +197,22 @@ class RetainingSheetRetention(
         protectedSongs.songIds().any { fileNames.of(it) == fileName }
 
     /**
-     * Lists the store before reading the catalog and the records, so a file that lands meanwhile
-     * under a name just added is either not listed or named by then.
+     * Holds the catalog lock, so no refresh is between its commit and [catalogChanged]. Lists the
+     * store before reading the catalog and the records, so a file that lands meanwhile under a name
+     * just added is either not listed or named by then.
      */
+    override suspend fun <T> catalogChanging(block: suspend () -> T): T = catalogLock.withLock { block() }
+
     override suspend fun sweepOrphans() {
-        val stored = store.storedFiles()
-        val current = fileNames.all()
-        if (current.isEmpty()) return
-        // A released Song's records keep nothing: it may be kept again, but its copies may go.
-        val kept = protectedSongs.songIds()
-        val named = records.getAll().first().filter { it.songId in kept }.mapTo(HashSet()) { it.fileName }
-        stored.filterNot { it.fileName in current || it.fileName in named }.forEach { deleteOrLog(it) }
+        catalogLock.withLock {
+            val stored = store.storedFiles()
+            val current = fileNames.all()
+            if (current.isEmpty()) return
+            // A released Song's records keep nothing: it may be kept again, but its copies may go.
+            val kept = protectedSongs.songIds()
+            val named = records.getAll().first().filter { it.songId in kept }.mapTo(HashSet()) { it.fileName }
+            stored.filterNot { it.fileName in current || it.fileName in named }.forEach { deleteOrLog(it) }
+        }
     }
 
     /** Forgets the records of the parts and alternates [change] took from its Song. */

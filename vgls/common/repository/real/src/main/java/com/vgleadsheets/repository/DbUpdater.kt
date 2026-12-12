@@ -207,37 +207,40 @@ class DbUpdater(
             dbSongMap[song.id]?.takeIf { it != song }?.let { SongChange(before = it, after = song) }
         }
 
-        transactionRunner.inTransaction {
-            songDataSource.remove(removedSongs.toList())
-            gameDataSource.remove(removedGames.toList())
-            composerDataSource.remove(removedComposers.toList())
+        // No sweep may run between the commit and the retention recording the old Sheets it keeps.
+        sheetRetention.catalogChanging {
+            transactionRunner.inTransaction {
+                songDataSource.remove(removedSongs.toList())
+                gameDataSource.remove(removedGames.toList())
+                composerDataSource.remove(removedComposers.toList())
 
-            gameDataSource.insert(games)
-            composerDataSource.insert(composerMap.values.toList())
-            songDataSource.insert(songs)
+                gameDataSource.insert(games)
+                composerDataSource.insert(composerMap.values.toList())
+                songDataSource.insert(songs)
 
-            tagKeyDataSource.nukeTable()
-            tagKeyDataSource.insert(tagKeys.values.toList())
+                tagKeyDataSource.nukeTable()
+                tagKeyDataSource.insert(tagKeys.values.toList())
 
-            tagValueDataSource.nukeTable()
-            tagValueDataSource.insert(tagValues.values.toList())
+                tagValueDataSource.nukeTable()
+                tagValueDataSource.insert(tagValues.values.toList())
 
-            gameAliasDataSource.nukeTable()
-            gameAliasDataSource.insert(gameAliases)
+                gameAliasDataSource.nukeTable()
+                gameAliasDataSource.insert(gameAliases)
 
-            composerAliasDataSource.nukeTable()
-            composerAliasDataSource.insert(composerAliases)
+                composerAliasDataSource.nukeTable()
+                composerAliasDataSource.insert(composerAliases)
 
-            songAliasDataSource.nukeTable()
-            songAliasDataSource.insert(songAliases)
+                songAliasDataSource.nukeTable()
+                songAliasDataSource.insert(songAliases)
 
-            composerDataSource.insertRelations(songComposerRelations)
-            tagValueDataSource.insertRelations(songTagValueRelations)
+                composerDataSource.insertRelations(songComposerRelations)
+                tagValueDataSource.insertRelations(songTagValueRelations)
 
-            dbStatisticsDataSource.insert(lastDbUpdate)
+                dbStatisticsDataSource.insert(lastDbUpdate)
+            }
+
+            retainChangedSheets(changedSongs)
         }
-
-        retainChangedSheets(changedSongs)
         refreshesCompleted.update { it + 1 }
         true
     }

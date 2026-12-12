@@ -82,6 +82,13 @@ interface SheetRetention {
     suspend fun catalogChanged(changes: List<SongChange>)
 
     /**
+     * Runs [block], a catalog refresh from before it writes the catalog until [catalogChanged]
+     * returns, while no [sweepOrphans] runs: between the two, the catalog no longer names a kept
+     * Song's old file and its record may not be written yet.
+     */
+    suspend fun <T> catalogChanging(block: suspend () -> T): T
+
+    /**
      * The store's file at [path] failed to render (with [cause]). Deletes it, so the next request
      * downloads it again, only when that cannot lose a readable copy; returns true when it did.
      */
