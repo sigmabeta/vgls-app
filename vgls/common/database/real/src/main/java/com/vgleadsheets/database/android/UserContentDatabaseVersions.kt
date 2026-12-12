@@ -21,4 +21,15 @@ object UserContentDatabaseVersions {
         "CREATE TABLE IF NOT EXISTS `setlist_entry` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `setlistId` INTEGER NOT NULL, `songId` INTEGER NOT NULL, `position` INTEGER NOT NULL, FOREIGN KEY(`setlistId`) REFERENCES `setlist`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "CREATE INDEX IF NOT EXISTS `index_setlist_entry_setlistId` ON `setlist_entry` (`setlistId`)",
     )
+
+    /**
+     *  - Added the "setlist_upkeep" table: the Setlists kept available offline.
+     */
+    const val ADDED_SETLIST_UPKEEP = 6
+
+    /** The table added in [ADDED_SETLIST_UPKEEP], shared and copied as [ADD_SETLISTS_SQL] is. */
+    @Suppress("MaxLineLength")
+    val ADD_SETLIST_UPKEEP_SQL = listOf(
+        "CREATE TABLE IF NOT EXISTS `setlist_upkeep` (`setlistId` INTEGER NOT NULL, `paused` INTEGER NOT NULL, `requestedAt` INTEGER NOT NULL, PRIMARY KEY(`setlistId`), FOREIGN KEY(`setlistId`) REFERENCES `setlist`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+    )
 }

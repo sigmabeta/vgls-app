@@ -23,6 +23,7 @@ import com.vgleadsheets.database.source.OfflineSongDataSource
 import com.vgleadsheets.database.source.OfflineUpdateResultDataSource
 import com.vgleadsheets.database.source.SearchHistoryDataSource
 import com.vgleadsheets.database.source.SetlistDataSource
+import com.vgleadsheets.database.source.SetlistUpkeepDataSource
 import com.vgleadsheets.database.source.SongHistoryDataSource
 import com.vgleadsheets.database.source.SongPlayCountDataSource
 import com.vgleadsheets.database.source.TagValuePlayCountDataSource
@@ -38,6 +39,7 @@ import com.vgleadsheets.repository.GameRepository
 import com.vgleadsheets.repository.OfflineRepository
 import com.vgleadsheets.repository.RandomRepository
 import com.vgleadsheets.repository.SearchRepository
+import com.vgleadsheets.repository.SetlistOfflineRepository
 import com.vgleadsheets.repository.SetlistRepository
 import com.vgleadsheets.repository.SongLookup
 import com.vgleadsheets.repository.SongRepository
@@ -273,6 +275,20 @@ object RepositoryModule {
         setlistDataSource,
         SongLookup(songDataSource::getOneByIdOrNull),
         timeProvider,
+    )
+
+    /** The catalog's highest Song id stands in for "the Songs changed": Room re-runs it on every change. */
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideSetlistOfflineRepository(
+        setlistUpkeepDataSource: SetlistUpkeepDataSource,
+        songDataSource: SongDataSource,
+        timeProvider: TimeProvider,
+    ): SetlistOfflineRepository = SetlistOfflineRepository(
+        setlistUpkeepDataSource,
+        SongLookup(songDataSource::getOneByIdOrNull),
+        timeProvider,
+        catalogChanges = songDataSource.getHighestId(),
     )
 
     @Provides
