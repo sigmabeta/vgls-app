@@ -31,7 +31,8 @@ data class SongChange(val before: Song, val after: Song)
  * whole, a [RetainedSheet] record notes the file it went to, so the copy can still be found after a
  * catalog refresh renames the Song's Sheets or changes their Pages.
  *
- * Releasing a Song ([forgetUnkept]) forgets its records but never deletes its files. Readability is
+ * Releasing a Song deletes nothing and keeps its records, which count again once it is kept again:
+ * a record counts (is served, or keeps its file from the sweep) only while its Song is kept. Readability is
  * the store's [SheetFileStore.isReadable], blocking file IO, so call from a disk dispatcher.
  */
 interface SheetRetention {
@@ -79,9 +80,6 @@ interface SheetRetention {
      * the file.
      */
     suspend fun catalogChanged(changes: List<SongChange>)
-
-    /** Forgets the records of Songs no longer kept; their files stay for existing cleanup. */
-    suspend fun forgetUnkept()
 
     /**
      * The store's file at [path] failed to render (with [cause]). Deletes it, so the next request

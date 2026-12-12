@@ -40,7 +40,8 @@ import okio.Path
  * - [discardUnrenderable] and [sweepOrphans] delete only files no record and no kept or current Song
  *   needs.
  *
- * Releasing a Song ([forgetUnkept]) forgets its records but never deletes its files. Readability is
+ * Releasing a Song deletes nothing and keeps its records, which count only while it is kept, so
+ * they serve and protect its copies again if it is kept again. Readability is
  * the store's [SheetFileStore.isReadable], blocking file IO, so call from a disk dispatcher.
  */
 class RetainingSheetRetention(
@@ -169,18 +170,11 @@ class RetainingSheetRetention(
 
         val unkeptIds = unkeptChanges.mapTo(HashSet()) { it.after.id }
         records.remove(unkeptIds)
-        val stillNamed = all.filterNot { it.songId in unkeptIds }.mapTo(HashSet()) { it.fileName }
+        val stillNamed = all.filter { it.songId in kept }.mapTo(HashSet()) { it.fileName }
         unkeptChanges
             .flatMapTo(LinkedHashSet()) { listOf(it.before.filename, it.after.filename) }
             .minus(stillNamed)
             .forEach(store::deleteAll)
-    }
-
-    /** Forgets the records of Songs no longer kept; their files stay for existing cleanup. */
-    override suspend fun forgetUnkept() {
-        val kept = protectedSongs.songIds()
-        val unkept = records.getAll().first().map { it.songId }.filterNot { it in kept }.toSet()
-        if (unkept.isNotEmpty()) records.remove(unkept)
     }
 
     /**
@@ -208,7 +202,9 @@ class RetainingSheetRetention(
         val stored = store.storedFiles()
         val current = fileNames.all()
         if (current.isEmpty()) return
-        val named = records.getAll().first().mapTo(HashSet()) { it.fileName }
+        // A released Song's records keep nothing: it may be kept again, but its copies may go.
+        val kept = protectedSongs.songIds()
+        val named = records.getAll().first().filter { it.songId in kept }.mapTo(HashSet()) { it.fileName }
         stored.filterNot { it.fileName in current || it.fileName in named }.forEach { deleteOrLog(it) }
     }
 

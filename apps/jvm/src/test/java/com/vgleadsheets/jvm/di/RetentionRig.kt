@@ -73,7 +73,7 @@ class RetentionRig(root: File) : Closeable {
 
     val songs = DataSourceModule.songDataSource(SongConverter(), catalog.songDao())
 
-    var userContent: UserContentStore = UserContentStore.open(userContentFile, clock) { retention.forgetUnkept() }
+    var userContent: UserContentStore = UserContentStore.open(userContentFile, clock)
         private set
 
     var store: VerifiedSheetFileStore = newStore()
@@ -170,7 +170,7 @@ class RetentionRig(root: File) : Closeable {
 
     fun restart() {
         userContent.close()
-        userContent = UserContentStore.open(userContentFile, clock) { retention.forgetUnkept() }
+        userContent = UserContentStore.open(userContentFile, clock)
         store = newStore()
         offlineRepository = newOfflineRepository()
         retention = newRetention()
@@ -202,7 +202,6 @@ class RetentionRig(root: File) : Closeable {
         DataSourceModule.offlineUpdateResultDataSource(catalog.offlineUpdateDao(), OfflineUpdateResultConverter()),
         DataSourceModule.dbstatsDataSource(catalog.dbStatisticsDao()),
         clock,
-        releaseSheets = { retention.forgetUnkept() },
     )
 
     /** While true, the retention's deletes fail, as deleting a file another process has open does on Windows. */

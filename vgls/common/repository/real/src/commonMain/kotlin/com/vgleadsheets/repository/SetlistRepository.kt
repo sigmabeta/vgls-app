@@ -24,14 +24,12 @@ fun interface SongLookup {
  * @param catalogChanges a flow that emits whenever the catalog's Songs change (the highest Song id
  *   does, on any insert or delete). Entries are re-resolved on each emission, so a refresh that drops
  *   or restores a Song turns its entries Unknown or known without reopening the Setlist.
- * @param releaseSheets forgets the retained Sheets of Songs nobody keeps now, after a [delete].
  */
 class SetlistRepository(
     private val setlistDataSource: SetlistDataSource,
     private val songLookup: SongLookup,
     private val timeProvider: TimeProvider,
     private val catalogChanges: Flow<Long>,
-    private val releaseSheets: suspend () -> Unit = {},
 ) {
     private val creating = Mutex()
 
@@ -93,13 +91,9 @@ class SetlistRepository(
         setlistDataSource.removeEntry(setlistId, entryId, now())
     }
 
-    /**
-     * Deletes the Setlist with [id], entries, offline request and all, then [releaseSheets]. No file
-     * is deleted.
-     */
+    /** Deletes the Setlist with [id], entries, offline request and all. No Sheet file is deleted. */
     suspend fun delete(id: Long) {
         setlistDataSource.deleteSetlist(id)
-        releaseSheets()
     }
 
     private fun now() = timeProvider.now().toEpochMilliseconds()

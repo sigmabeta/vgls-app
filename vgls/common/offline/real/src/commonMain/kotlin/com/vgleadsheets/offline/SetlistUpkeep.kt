@@ -102,11 +102,8 @@ class SetlistUpkeep(
 
     override suspend fun resume(setlistId: Long) = repository.setPaused(setlistId, paused = false)
 
-    /** Stops keeping it offline, and forgets the retained Sheets nobody keeps now; no file is deleted. */
-    override suspend fun stopKeeping(setlistId: Long) {
-        repository.release(setlistId)
-        retention.forgetUnkept()
-    }
+    /** Stops keeping it offline; no file is deleted, and its Sheets' records stay for if it is kept again. */
+    override suspend fun stopKeeping(setlistId: Long) = repository.release(setlistId)
 
     private suspend fun upkeep() = coroutineScope {
         guarded("clearing interrupted downloads", retry = false) { store.clearInterruptedDownloads() }

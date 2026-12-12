@@ -17,11 +17,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlin.time.Instant
 
-/**
- * The ordinary Offline marks (a Song's own, its Game's, a Composer's) and the offline update log.
- * Removing a mark calls [releaseSheets], which forgets the retained Sheets of Songs nobody keeps now
- * (see [com.vgleadsheets.downloader.SheetRetention.forgetUnkept]).
- */
 class OfflineRepository(
     private val songDataSource: SongDataSource,
     private val composerDataSource: ComposerDataSource,
@@ -32,7 +27,6 @@ class OfflineRepository(
     private val offlineUpdateResultDataSource: OfflineUpdateResultDataSource,
     private val dbStatisticsDataSource: DbStatisticsDataSource,
     private val threeTenTime: TimeProvider,
-    private val releaseSheets: suspend () -> Unit = {},
 ) {
     suspend fun addOfflineSong(id: Long) {
         offlineSongDataSource.addOffline(id)
@@ -44,7 +38,6 @@ class OfflineRepository(
 
     suspend fun removeOfflineSong(id: Long) {
         offlineSongDataSource.removeOffline(id)
-        releaseSheets()
     }
 
     fun getAllSongs() = offlineSongDataSource
@@ -64,7 +57,6 @@ class OfflineRepository(
 
     suspend fun removeOfflineComposer(id: Long) {
         offlineComposerDataSource.removeOffline(id)
-        releaseSheets()
     }
 
     fun getAllComposers() = offlineComposerDataSource
@@ -81,7 +73,6 @@ class OfflineRepository(
 
     suspend fun removeOfflineGame(id: Long) {
         offlineGameDataSource.removeOffline(id)
-        releaseSheets()
     }
 
     fun isOfflineGame(id: Long) = offlineGameDataSource.isOfflineGame(id)
