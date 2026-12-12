@@ -69,6 +69,9 @@ class RetainingSheetRetention(
     /** The Sheets [open] is updating in the background, guarded by [lockGuard]. */
     private val updating = HashSet<RetainedSheet>()
 
+    /** When each Sheet's last background download failed (epoch millis), guarded by [lockGuard]. */
+    private val failedUpdates = HashMap<RetainedSheet, Long>()
+
     /** Every record, re-emitted as Sheets are downloaded, outdated or forgotten. */
     override val retained: Flow<List<RetainedSheet>> get() = records.getAll()
 
@@ -112,23 +115,47 @@ class RetainingSheetRetention(
         }
     }
 
-    /** Fetches [songId]'s [file] on [updates] unless that is already under way; a failure is logged. */
-    @Suppress("TooGenericExceptionCaught") // a failed update leaves the older copy, read meanwhile
+    /**
+     * Fetches [songId]'s [file] on [updates], unless that is already under way or its last download
+     * failed less than [UPDATE_BACKOFF_MS] ago, so opening it again doesn't fetch a bad file each time.
+     */
     private fun updateInBackground(songId: Long, file: SheetFile, beforeDownload: () -> Unit) {
         val key = sheetKey(songId, file)
         updates.launch {
-            if (!lockGuard.withLock { updating.add(key) }) return@launch
+            if (!claimUpdate(key)) return@launch
             try {
-                beforeDownload()
-                keepCurrent(songId, file)
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                hatchet.w("Couldn't update $file, so its older copy stays: ${e.message}")
+                update(songId, file, key, beforeDownload)
             } finally {
                 withContext(NonCancellable) { lockGuard.withLock { updating.remove(key) } }
             }
         }
     }
+
+    private suspend fun claimUpdate(key: RetainedSheet): Boolean = lockGuard.withLock {
+        val failed = failedUpdates[key]
+        val backingOff = failed != null && now() - failed < UPDATE_BACKOFF_MS
+        !backingOff && updating.add(key)
+    }
+
+    /**
+     * Downloads the update once [beforeDownload] allows it. Not being able to download (no network)
+     * is no failure: the next open tries again. A failed download is logged and backs off.
+     */
+    @Suppress("TooGenericExceptionCaught") // a failed update leaves the older copy, read meanwhile
+    private suspend fun update(songId: Long, file: SheetFile, key: RetainedSheet, beforeDownload: () -> Unit) {
+        val allowed = runCatching(beforeDownload).onFailure { if (it is CancellationException) throw it }.isSuccess
+        if (!allowed) return
+        try {
+            keepCurrent(songId, file)
+            lockGuard.withLock { failedUpdates.remove(key) }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            lockGuard.withLock { failedUpdates[key] = now() }
+            hatchet.w("Couldn't update $file, so its older copy stays: ${e.message}")
+        }
+    }
+
+    private fun now() = timeProvider.now().toEpochMilliseconds()
 
     /** How the store holds [file], given its Song's [record] (null when it has none). */
     override fun copyOf(file: SheetFile, record: RetainedSheet?): SheetCopy = when {
@@ -315,4 +342,9 @@ class RetainingSheetRetention(
         verifiedAt = timeProvider.now().toEpochMilliseconds(),
         outdated = outdated,
     )
+
+    private companion object {
+        /** How long a failed background update waits before an open tries it again. */
+        const val UPDATE_BACKOFF_MS = 60_000L
+    }
 }

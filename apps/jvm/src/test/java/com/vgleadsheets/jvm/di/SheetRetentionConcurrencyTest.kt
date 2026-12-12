@@ -163,6 +163,32 @@ class SheetRetentionConcurrencyTest {
     }
 
     @Test
+    fun aFailedBackgroundUpdateIsNotTriedAgainAtOnce() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val sheet = partC(OLD_FILE)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1))
+            rig.server.pages[OLD_FILE] = 2
+            rig.refresh()
+            rig.markOffline(SONG_ID)
+            rig.retention.keepCurrent(SONG_ID, sheet)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 3, lastModified = V2))
+            rig.server.pages[OLD_FILE] = 3
+            rig.refresh()
+            rig.server.fetches.clear()
+
+            rig.server.failing = true
+            assertEquals(disk(rig, sheet), promptly { rig.retention.open(SONG_ID, sheet) })
+            eventually { rig.server.fetches.size == 1 }
+            delay(SETTLE_MS)
+
+            assertEquals(disk(rig, sheet), promptly { rig.retention.open(SONG_ID, sheet) })
+            delay(SETTLE_MS)
+            assertEquals("no second download yet", 1, rig.server.fetches.size)
+            assertEquals(2, rig.pagesOf(sheet))
+        }
+    }
+
+    @Test
     fun twoKeepsOfOneSheetAcrossRenamesLeaveOneRecordAndNoOrphan() = runBlocking {
         RetentionRig(temp.root).use { rig ->
             val first = partC(OLD_FILE)
