@@ -203,6 +203,8 @@
     <string name="error_viewer_song_not_found">Could not find this song. Try again later.</string>
     <string name="error_viewer_sheet_not_loaded">Could not load this sheet. Click here to try again.</string>
     <string name="viewer_warning_no_lyrics">No lyrics available for this sheet.</string>
+    <string name="cta_viewer_retry">Retry</string>
+    <string name="cta_viewer_skip">Skip</string>
     <string name="tag_caption_and_others">" and %1$d more…"</string>
     <string name="tag_caption_separator">", "</string>
     <string name="difficulty_one">Easy</string>

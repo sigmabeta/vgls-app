@@ -275,6 +275,7 @@ object RepositoryModule {
         setlistDataSource,
         SongLookup(songDataSource::getOneByIdOrNull),
         timeProvider,
+        songDataSource.getHighestId(),
     )
 
     /**

@@ -80,6 +80,9 @@ class ViewerViewModel(
     /** In a Setlist, where the reader is; read and written on the main thread. */
     private var cursor: SetlistCursor? = null
 
+    /** The way the reader last moved through the Setlist; a Skip carries on that way. */
+    private var travelDirection = TurnDirection.FORWARD
+
     /** The work that follows the Sheet shown in a Setlist, cancelled when another entry opens. */
     private var entryJobs: List<Job> = emptyList()
 
@@ -123,6 +126,7 @@ class ViewerViewModel(
             is Action.LeftArrowPressed, Action.RightArrowPressed -> onButtonClicked()
             is Action.FocusedPageChanged -> updateState { it.copy(focusedPage = action.page) }
             is Action.TurnPastSheet -> turnPastSheet(action.direction, action.fromEntryId)
+            is Action.SkipEntry -> skipEntry(action.entryId)
         }
     }
 
@@ -261,10 +265,19 @@ class ViewerViewModel(
 
     private fun onEntries(entries: List<SetlistEntry>, tappedEntryId: Long) {
         val previous = cursor
-        val updated = SetlistCursor.over(entries, previous?.entryId ?: tappedEntryId)
+        val updated = SetlistCursor.over(
+            entries,
+            previous?.entryId ?: tappedEntryId,
+            previous?.skipped.orEmpty(),
+        )
         cursor = updated
         if (previous != null) {
             updateState { it.copy(setlist = updated) }
+            // A tapped entry the reader found Unknown opens as soon as its Song is back in the catalog.
+            val resolved = updated.current
+            if (previous.current == null && resolved != null && internalUiState.value.song is LCE.Error) {
+                openEntry(resolved, FIRST_PAGE)
+            }
             return
         }
 
@@ -284,8 +297,27 @@ class ViewerViewModel(
     private fun turnPastSheet(direction: TurnDirection, fromEntryId: Long?) {
         val from = cursor?.takeIf { it.entryId == fromEntryId } ?: return
         val entry = from.neighbour(direction) ?: return
+        travelDirection = direction
         onButtonClicked()
         openEntry(entry, if (direction == TurnDirection.FORWARD) FIRST_PAGE else LAST_PAGE)
+    }
+
+    /**
+     * Leaves the failed entry [entryId] out of the rest of this reading pass and moves on: to the next
+     * entry the reader can open in the direction it was travelling, or the previous one when there is
+     * no next. With nothing left, it stays put with no neighbour to Turn to.
+     */
+    private fun skipEntry(entryId: Long) {
+        val shown = cursor?.takeIf { it.entryId == entryId }?.current ?: return
+        val skipped = checkNotNull(cursor).skip(shown)
+        cursor = skipped
+        val direction = if (skipped.neighbour(travelDirection) != null) travelDirection else travelDirection.opposite()
+        val next = skipped.neighbour(direction)
+        if (next == null) {
+            updateState { it.copy(setlist = skipped) }
+            return
+        }
+        openEntry(next, if (direction == TurnDirection.FORWARD) FIRST_PAGE else LAST_PAGE)
     }
 
     /**
