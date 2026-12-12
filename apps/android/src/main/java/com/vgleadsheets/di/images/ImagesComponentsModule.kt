@@ -1,5 +1,9 @@
 package com.vgleadsheets.di.images
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
+import dev.zacsweers.metro.SingleIn
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.vgleadsheets.bitmaps.FakePdfImageGenerator
 import com.vgleadsheets.downloader.FakeSheetDownloader
@@ -34,10 +38,17 @@ object ImagesComponentsModule {
     @Provides
     fun provideLoadingIndicatorKeyer(): LoadingIndicatorKeyer = LoadingIndicatorKeyer()
 
+    /** One keyer, reading the kept copies as they stand, so a thumbnail of an updated copy redraws. */
     @Provides
-    fun providePdfImageKeyer(urlInfoProvider: UrlInfoProvider): PdfImageKeyer = PdfImageKeyer(
-        hook = PartCacheKeyHook(urlInfoProvider),
-    )
+    @SingleIn(AppScope::class)
+    fun providePdfImageKeyer(
+        urlInfoProvider: UrlInfoProvider,
+        sheetRetention: SheetRetention,
+        coroutineScope: CoroutineScope,
+    ): PdfImageKeyer {
+        val kept = sheetRetention.retained.stateIn(coroutineScope, SharingStarted.Eagerly, emptyList())
+        return PdfImageKeyer(hook = PartCacheKeyHook(urlInfoProvider) { kept.value })
+    }
 
     @Provides
     fun providePdfImageDecoderFactory(
