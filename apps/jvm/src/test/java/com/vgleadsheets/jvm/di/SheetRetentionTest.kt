@@ -10,6 +10,8 @@ import com.vgleadsheets.offline.SetlistOfflineStatus
 import com.vgleadsheets.offline.SetlistOfflineStatus.Phase
 import com.vgleadsheets.offline.SetlistUpkeep
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.downloader.SongChange
@@ -31,6 +33,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.IOException
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Keeping the last readable Sheet of a kept Song through catalog refreshes, over real databases and
@@ -63,6 +66,29 @@ class SheetRetentionTest {
             assertEquals(sheet, rig.retention.readableCopy(SONG_ID, sheet))
             assertEquals(3, rig.pagesOf(sheet))
             assertFalse("a current copy is not downloaded again", rig.retention.keepCurrent(SONG_ID, sheet))
+        }
+    }
+
+    @Test
+    fun anUpdateThatReplacesTheCopyServedSaysItLandedAndAFirstDownloadDoesNot() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val sheet = partC(OLD_FILE)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1))
+            rig.refresh()
+            rig.keepInSetlist(SONG_ID)
+            val landed = CopyOnWriteArrayList<Long>()
+            val listening = launch(start = CoroutineStart.UNDISPATCHED) {
+                rig.retention.updatesLanded.collect { landed += it }
+            }
+            rig.retention.keepCurrent(SONG_ID, sheet)
+
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 3, lastModified = V2))
+            rig.refresh()
+            rig.retention.keepCurrent(SONG_ID, sheet)
+
+            withTimeout(AWAIT_MS) { while (landed.isEmpty()) delay(POLL_MS) }
+            listening.cancel()
+            assertEquals(listOf(SONG_ID), landed.toList())
         }
     }
 

@@ -123,6 +123,9 @@ interface TestAppGraph : ViewModelGraph {
     val sheetServer: ControllableSheetFetcher
     val sheetFileStore: SheetFileStore
 
+    /** The kept Sheets' records, which say whether a Song's Sheets are outdated. */
+    val sheetRetention: SheetRetention
+
     /** Keeps the kept Setlists offline; `runVglsUiTest` starts it, as each app does once its UI is up. */
     val setlistUpkeep: SetlistUpkeep
 

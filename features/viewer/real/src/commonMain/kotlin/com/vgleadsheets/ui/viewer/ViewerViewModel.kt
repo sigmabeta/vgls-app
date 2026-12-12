@@ -3,6 +3,7 @@ import com.vgleadsheets.analytics.VglsAnalyticsScreen
 
 import androidx.lifecycle.viewModelScope
 import com.vgleadsheets.appcomm.VglsAction
+import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.model.setlist.SetlistEntry
 import com.vgleadsheets.repository.SetlistRepository
 import com.vgleadsheets.repository.SongRepository
@@ -60,6 +61,7 @@ class ViewerViewModel(
     private val stringProvider: StringProvider,
     private val songRepository: SongRepository,
     private val setlistRepository: SetlistRepository,
+    private val sheetRetention: SheetRetention,
     private val songHistoryRepository: SongHistoryRepository,
     private val urlInfoProvider: UrlInfoProvider,
     private val generalSettingsManager: GeneralSettingsManager,
@@ -91,6 +93,15 @@ class ViewerViewModel(
      * null until the entries have loaded.
      */
     private val readableSongIds = MutableStateFlow<Set<Long>?>(null)
+
+    /**
+     * In a Setlist, the entries whose Song's update landed while their Sheet may have been on screen:
+     * each is swapped in once it is off screen. Read and written on the main thread.
+     */
+    private var pendingUpdates: Set<Long> = emptySet()
+
+    /** How many Pages the strip's viewport holds side by side, as the screen last said. */
+    private var pagesInView = 1
 
     override val screenIdentifier = VglsAnalyticsScreen.SHEET_VIEWER
 
@@ -133,6 +144,7 @@ class ViewerViewModel(
             is Action.FocusedPageChanged -> updateState { it.copy(focusedPage = action.page) }
             is Action.EntryFocused -> onEntryFocused(action.entryId, action.page)
             is Action.SkipEntry -> skipEntry(action.entryId)
+            is Action.PagesInView -> onPagesInView(action.count)
         }
     }
 
@@ -253,6 +265,7 @@ class ViewerViewModel(
         startScreenOnManagement()
         followTitle()
         followAlternates()
+        followUpdates()
 
         setlistRepository
             .getEntries(args.setlistId)
@@ -274,6 +287,7 @@ class ViewerViewModel(
         )
         cursor = updated
         readableSongIds.value = updated.readable.mapTo(mutableSetOf()) { it.songId }
+        pendingUpdates = pendingUpdates.intersect(updated.readable.mapTo(mutableSetOf()) { it.id })
 
         val shown = updated.current
         when {
@@ -305,6 +319,58 @@ class ViewerViewModel(
             showEntry(moved, entry, isNewEntry = true)
         }
         updateState { it.copy(focusedPage = page) }
+        swapInOffScreenUpdates()
+    }
+
+    /**
+     * In a Setlist, follows the kept Songs' updates as they land: each of the Song's entries gets its
+     * update once its Sheet is off screen, so the Pages never change under the musician.
+     */
+    private fun followUpdates() {
+        sheetRetention.updatesLanded
+            .onEach { songId ->
+                val readable = cursor?.readable ?: return@onEach
+                pendingUpdates = pendingUpdates + readable.filter { it.songId == songId }.map { it.id }
+                swapInOffScreenUpdates()
+            }
+            .catch { error ->
+                rethrowIfCancelled(error)
+                hatchet.e("Couldn't follow the kept Sheets' updates: ${error.message}")
+            }
+            .launchIn(viewModelScope)
+    }
+
+    /**
+     * Swaps the updates waiting in [pendingUpdates] into the entries whose Sheet is off screen
+     * ([entriesMaybeOnScreen]): each such entry's Sheet gets a new config, so the strip opens it
+     * again (keeping its key, so the focus stays where it is).
+     */
+    private fun swapInOffScreenUpdates() {
+        val setlist = cursor
+        if (setlist == null || pendingUpdates.isEmpty()) return
+        val state = internalUiState.value
+        val readable = setlist.readable
+        val pages = state.setlistSheets()?.associate { it.entryId to it.sheet.pageCount }.orEmpty()
+        val onScreen = entriesMaybeOnScreen(
+            pageCounts = readable.map { pages[it.id] ?: 1 },
+            focusedEntry = readable.indexOfFirst { it.id == setlist.entryId },
+            focusedPage = state.focusedPage,
+            pagesInView = pagesInView,
+        ).mapTo(mutableSetOf()) { readable[it].id }
+        val swapped = pendingUpdates - onScreen
+        if (swapped.isNotEmpty()) {
+            pendingUpdates = pendingUpdates - swapped
+            updateState {
+                val counts = swapped.associateWith { entryId -> (it.updatesSwappedIn[entryId] ?: 0) + 1 }
+                it.copy(updatesSwappedIn = (it.updatesSwappedIn + counts).toImmutableMap())
+            }
+        }
+    }
+
+    /** The strip's viewport now holds [count] Pages side by side: an update may be off screen now. */
+    private fun onPagesInView(count: Int) {
+        pagesInView = count
+        swapInOffScreenUpdates()
     }
 
     /** Whether the Song [songId]'s alternate is selected, as it changes; false if it can't be read. */
@@ -328,6 +394,7 @@ class ViewerViewModel(
         val skipped = from.skip(entry)
         cursor = skipped
         readableSongIds.value = skipped.readable.mapTo(mutableSetOf()) { it.songId }
+        pendingUpdates = pendingUpdates - entryId
         updateState { it.copy(setlist = skipped) }
     }
 

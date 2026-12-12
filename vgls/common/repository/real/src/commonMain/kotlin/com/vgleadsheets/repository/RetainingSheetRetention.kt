@@ -17,7 +17,9 @@ import com.vgleadsheets.model.Song
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -39,7 +41,7 @@ import okio.Path
  *   its Song is kept.
  * - [download] and [keepCurrent] fetch through the store, which replaces a file only once the new one
  *   is whole; then they record it and delete the copy it superseded under another name, logging a
- *   delete that fails.
+ *   delete that fails. When that replaces the copy [open] served, [updatesLanded] says so.
  * - [catalogChanged] keeps a kept Song's Sheets through a refresh, marking them outdated, and deletes
  *   the changed Sheets of Songs nobody keeps, as refreshes always did.
  * - [discardUnrenderable] and [sweepOrphans] delete only files no record and no kept or current Song
@@ -72,8 +74,16 @@ class RetainingSheetRetention(
     /** When each Sheet's last background download failed (epoch millis), guarded by [lockGuard]. */
     private val failedUpdates = HashMap<RetainedSheet, Long>()
 
+    private val landed = MutableSharedFlow<Long>(
+        extraBufferCapacity = LANDED_BUFFER,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
     /** Every record, re-emitted as Sheets are downloaded, outdated or forgotten. */
     override val retained: Flow<List<RetainedSheet>> get() = records.getAll()
+
+    /** A kept Song's id each time [verified] replaces the outdated or older-named copy [open] served. */
+    override val updatesLanded: Flow<Long> get() = landed
 
     /** The copy of [songId]'s [file] to read: the current one if readable, else the retained one if readable. */
     override suspend fun readableCopy(songId: Long, file: SheetFile): SheetFile? {
@@ -291,6 +301,7 @@ class RetainingSheetRetention(
     private suspend fun verified(songId: Long, file: SheetFile, before: RetainedSheet?, kept: Set<Long>?) {
         if (songId !in (kept ?: protectedSongs.songIds())) return
         records.record(file.recordFor(songId, outdated = false))
+        if (before != null && (before.outdated || before.fileName != file.fileName)) landed.tryEmit(songId)
         val superseded = before?.takeIf { it.fileName != file.fileName }?.file() ?: return
         deleteOrLog(superseded, waiting = true) { superseded.songsNaming().isEmpty() }
     }
@@ -346,5 +357,8 @@ class RetainingSheetRetention(
     private companion object {
         /** How long a failed background update waits before an open tries it again. */
         const val UPDATE_BACKOFF_MS = 60_000L
+
+        /** How many landed updates wait for a slow collector before the oldest is dropped. */
+        const val LANDED_BUFFER = 64
     }
 }

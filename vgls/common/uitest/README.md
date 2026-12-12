@@ -33,7 +33,8 @@ in both places.
   only a few open. One graph per test. `runVglsUiTest` starts the Setlist upkeep, as
   each app does once its UI is up, and the test app always counts as in the foreground.
 - `SetlistDownloadVerbs.kt`: the Download Setlist specs' verbs (seeding and editing Setlists, the
-  network switch, catalog refreshes, holding and counting downloads, putting Sheets on the device
+  network switch, catalog refreshes, holding and counting downloads, waiting for a Song's kept Sheets
+  to be current, putting Sheets on the device
   without keeping a Setlist, removing one entry, opening the index). A spec that checks nothing more
   downloads waits for the upkeep's next finished pass (`awaitUpkeepSettled`), never for a fixed time.
 - `src/jvmTest/desktop` (desktop only, not mirrored): in-memory databases on the bundled SQLite driver,
@@ -42,7 +43,8 @@ in both places.
   databases in place of `AndroidDatabaseModule`'s on-disk ones.
 - The specs: one per screen reached from Home (`SmokeTest`, `BrowseScreenTest`, `SearchScreenTest`,
   `MenuScreenTest`, the list and detail screens, Favorites, the Setlist screens and reader, the
-  offline screens, and `SetlistReadinessScreenTest` for readiness on the Setlist screen and index).
+  offline screens, `SetlistReadinessScreenTest` for readiness on the Setlist screen and index, and
+  `SetlistSheetUpdateScreenTest` for a kept Sheet's update reaching the reader only off screen).
 
 ## Running it
 

@@ -34,7 +34,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.vgleadsheets.appcomm.VglsAction
 import com.vgleadsheets.bitmaps.SheetConstants
@@ -44,6 +46,7 @@ import com.vgleadsheets.ui.theme.LocalSheetColorMode
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlin.math.ceil
 import net.sigmabeta.sage.appcomm.ActionSink
 import net.sigmabeta.sage.appcomm.SageAction
 import net.sigmabeta.sage.components.EmptyStateListModel
@@ -179,8 +182,9 @@ private fun ReportFirstFocus(strip: DocumentStripState, actionSink: ActionSink) 
  * Every readable entry's Sheet in one [DocumentStrip], keyed by entry id, so a repeated Song has a
  * place of its own each time. The strip opens the Sheets itself, a few at a time around the Focused
  * page, through the app's decoder source on the sheet's paper; a change of part opens them again.
- * Its Focused page drives the reader's place in the Setlist. A Sheet still opening, or one that
- * failed to, shows [SheetPlaceholder] in its place.
+ * Its Focused page drives the reader's place in the Setlist, and its size how many Pages it shows
+ * at once, so a landed update waits until its Sheet is off screen. A Sheet still opening, or one
+ * that failed to, shows [SheetPlaceholder] in its place.
  */
 @Composable
 private fun BoxScope.SetlistStrip(
@@ -225,7 +229,7 @@ private fun BoxScope.SetlistStrip(
         documents = documents,
         source = source,
         onTap = { actionSink.sendAction(Action.ScreenClicked) },
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().onSizeChanged(rememberPagesInViewReporter(actionSink)),
         pageDescription = { key, page -> byEntry[key]?.pageDescription(page, strings).orEmpty() },
         snapToPages = !state.scrollFreelyInPortrait,
         placeholder = { key, decoderState ->
@@ -248,6 +252,24 @@ private fun BoxScope.SetlistStrip(
         actionSink = actionSink,
         onTurn = { direction -> scope.launch { strip.turn(direction) } },
     )
+}
+
+/**
+ * What the strip's size goes to, so the reader hears how many Pages its viewport holds side by side
+ * whenever that changes.
+ */
+@Composable
+private fun rememberPagesInViewReporter(actionSink: ActionSink): (IntSize) -> Unit {
+    var pagesShown by remember { mutableIntStateOf(1) }
+    LaunchedEffect(pagesShown) { actionSink.sendAction(Action.PagesInView(pagesShown)) }
+    return remember { { size -> pagesShown = pagesInView(size) } }
+}
+
+/** How many lead-sheet Pages a viewport of [size] holds side by side at the fitted size, rounded up. */
+private fun pagesInView(size: IntSize): Int {
+    if (size.width <= 0 || size.height <= 0) return 1
+    val pageWidth = size.height * SheetConstants.ASPECT_RATIO
+    return ceil(size.width / pageWidth).toInt().coerceAtLeast(1)
 }
 
 /**
