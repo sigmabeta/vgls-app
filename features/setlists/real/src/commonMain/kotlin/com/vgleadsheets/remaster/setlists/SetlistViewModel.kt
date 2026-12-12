@@ -71,8 +71,13 @@ class SetlistViewModel(
         scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
             when (command) {
                 is SetlistEditCommand.Rename -> setlistRepository.rename(idArg, command.name)
-                is SetlistEditCommand.Reorder -> setlistRepository.reorderEntries(idArg, command.entryIdsInOrder)
-                is SetlistEditCommand.RemoveEntry -> setlistRepository.removeEntry(idArg, command.entryId)
+
+                is SetlistEditCommand.Reorder ->
+                    setlistRepository.reorderEntries(idArg, command.entryIdsInOrder)
+
+                is SetlistEditCommand.RemoveEntry ->
+                    setlistRepository.removeEntry(idArg, command.entryId)
+
                 SetlistEditCommand.Delete -> {
                     setlistRepository.delete(idArg)
                     emitEvent(SageEvent.NavigateBack(javaClass.simpleName))

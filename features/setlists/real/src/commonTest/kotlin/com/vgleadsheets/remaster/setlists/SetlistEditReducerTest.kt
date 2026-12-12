@@ -32,7 +32,10 @@ class SetlistEditReducerTest {
     @Test
     fun reorderIndicesCountTheEditHeaderRows() {
         val outcome = reduceSetlistEdit(
-            action = SageAction.Reorder(fromIndex = 0 + SETLIST_EDIT_HEADER_ROWS, toIndex = 2 + SETLIST_EDIT_HEADER_ROWS),
+            action = SageAction.Reorder(
+                fromIndex = 0 + SETLIST_EDIT_HEADER_ROWS,
+                toIndex = 2 + SETLIST_EDIT_HEADER_ROWS,
+            ),
             edit = SetlistEditState(isEditing = true),
             entryIds = listOf(10L, 11L, 12L),
         )

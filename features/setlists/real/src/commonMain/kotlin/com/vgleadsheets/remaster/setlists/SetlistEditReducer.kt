@@ -78,7 +78,10 @@ private fun reordered(
     if (!edit.isEditing || entryIds.isEmpty()) return SetlistEditOutcome(edit)
     val from = (action.fromIndex - SETLIST_EDIT_HEADER_ROWS).coerceIn(entryIds.indices)
     val to = (action.toIndex - SETLIST_EDIT_HEADER_ROWS).coerceIn(entryIds.indices)
-    if (from == to) return SetlistEditOutcome(edit)
-    val reordered = entryIds.toMutableList().apply { add(to, removeAt(from)) }
-    return SetlistEditOutcome(edit, SetlistEditCommand.Reorder(reordered))
+    return if (from == to) {
+        SetlistEditOutcome(edit)
+    } else {
+        val reordered = entryIds.toMutableList().apply { add(to, removeAt(from)) }
+        SetlistEditOutcome(edit, SetlistEditCommand.Reorder(reordered))
+    }
 }

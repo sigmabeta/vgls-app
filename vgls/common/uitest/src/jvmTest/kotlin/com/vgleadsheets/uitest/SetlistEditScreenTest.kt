@@ -191,7 +191,8 @@ class SetlistEditScreenTest {
     }
 
     /** From the Setlists index: creates an empty Setlist called [name] and opens it. */
-    private fun VglsUiTest.openEmptySetlist(name: String = DEFAULT_NAME) {        waitForContent(APP_NAME)
+    private fun VglsUiTest.openEmptySetlist(name: String = DEFAULT_NAME) {
+        waitForContent(APP_NAME)
         clickWhenShown(NAV_SETLISTS)
         clickCta(NEW_SETLIST)
         waitForContent(name)
