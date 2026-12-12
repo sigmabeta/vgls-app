@@ -36,7 +36,7 @@ import java.io.File
  */
 object FixtureDatabaseWriter {
     const val CATALOG_SCHEMA_VERSION = DatabaseVersions.ADDED_COMPOSER_PHOTOS
-    const val USER_CONTENT_SCHEMA_VERSION = UserContentDatabaseVersions.ADDED_OFFLINE_GAMES
+    const val USER_CONTENT_SCHEMA_VERSION = UserContentDatabaseVersions.ADDED_SETLISTS
 
     fun write(catalog: FixtureCatalog, directory: File) {
         directory.mkdirs()

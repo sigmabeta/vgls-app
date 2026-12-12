@@ -26,4 +26,6 @@ enum class VglsAnalyticsScreen : AnalyticsScreenId {
     UPDATES,
     LIST_OFFLINE,
     OFFLINE_UPDATES,
+    LIST_SETLIST,
+    DETAIL_SETLIST,
 }

@@ -31,6 +31,15 @@ object UserContentMigrations {
         }
     }
 
+    object AddedSetlists : Migration(
+        UserContentDatabaseVersions.ADDED_OFFLINE_GAMES,
+        UserContentDatabaseVersions.ADDED_SETLISTS
+    ) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            UserContentDatabaseVersions.ADD_SETLISTS_SQL.forEach(db::execSQL)
+        }
+    }
+
     @Suppress("MaxLineLength")
     private object AddedOfflineSqlStatements {
         // Copied from generated code in `UserContentDatabase_Impl.kt`

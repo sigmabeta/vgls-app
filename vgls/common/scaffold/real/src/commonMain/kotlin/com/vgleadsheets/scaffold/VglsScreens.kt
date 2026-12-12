@@ -25,6 +25,8 @@ import com.vgleadsheets.remaster.menu.MenuViewModel
 import com.vgleadsheets.remaster.offline.content.OfflineContentViewModel
 import com.vgleadsheets.remaster.offline.updates.OfflineUpdatesViewModel
 import com.vgleadsheets.remaster.parts.PartsListViewModel
+import com.vgleadsheets.remaster.setlists.SetlistViewModel
+import com.vgleadsheets.remaster.setlists.SetlistsViewModel
 import com.vgleadsheets.remaster.songs.detail.SongDetailViewModel
 import com.vgleadsheets.remaster.songs.list.SongListViewModel
 import com.vgleadsheets.remaster.tags.list.TagListViewModel
@@ -112,6 +114,20 @@ data object FavoritesScreen : VglsScreen {
     @Composable
     override fun Content() {
         ListScreenContent(metroViewModel<FavoritesViewModel>(), route, LocalDisplayWidthClass.current, Modifier.fillMaxSize())
+    }
+}
+
+data object SetlistsScreen : VglsScreen {
+    override val route = "setlists"
+
+    @Composable
+    override fun Content() {
+        ListScreenContent(
+            metroViewModel<SetlistsViewModel>(),
+            route,
+            LocalDisplayWidthClass.current,
+            Modifier.fillMaxSize(),
+        )
     }
 }
 
@@ -351,6 +367,21 @@ data object LicensesNavScreen : VglsScreen {
     }
 }
 
+data class SetlistScreen(val id: Long) : VglsScreen {
+    override val route get() = "setlists/$id"
+    override val key: ScreenKey get() = route
+
+    @Composable
+    override fun Content() {
+        ListScreenContent(
+            assistedMetroViewModel<SetlistViewModel, SetlistViewModel.Factory> { create(id) },
+            route,
+            LocalDisplayWidthClass.current,
+            Modifier.fillMaxSize(),
+        )
+    }
+}
+
 // endregion
 
 /**
@@ -372,6 +403,8 @@ internal fun screenForRoute(route: String): VglsScreen {
         "songs" -> SongsListScreen
 
         "favorites" -> FavoritesScreen
+
+        "setlists" -> SetlistsScreen
 
         "difficulties" -> DifficultyListScreen
 
@@ -400,6 +433,8 @@ internal fun screenForRoute(route: String): VglsScreen {
                 ViewerNavScreen(seg[2].toLong(), seg[3].toLong())
 
             seg[0] == "songs" && seg.size == 2 -> SongDetailScreen(seg[1].toLong())
+
+            seg[0] == "setlists" && seg.size == 2 -> SetlistScreen(seg[1].toLong())
 
             seg[0] == "difficulties" && seg.size == 2 -> DifficultyValuesScreen(seg[1].toLong())
 

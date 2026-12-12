@@ -29,6 +29,8 @@ class DeepLinkTest {
         Destination.TAGS_VALUES_LIST to "tags/7",
         Destination.TAGS_VALUES_SONG_LIST to "tags/value/7",
         Destination.FAVORITES to "favorites",
+        Destination.SETLISTS to "setlists",
+        Destination.SETLIST_DETAIL to "setlists/7",
         Destination.LICENSES to "licenses",
         Destination.UPDATES to "updates",
         Destination.OFFLINE to "offline",

@@ -132,6 +132,7 @@ include(
     ":features:games:detail:real",
     ":features:games:list:real",
     ":features:favorites:real",
+    ":features:setlists:real",
     ":features:home:real",
     ":features:menu:real",
     ":features:navbar:real",
