@@ -1,6 +1,7 @@
 package com.vgleadsheets.uitest
 
 import com.vgleadsheets.model.Song
+import com.vgleadsheets.model.setlist.SetlistEntry
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import net.sigmabeta.sage.components.IconNameListModel
@@ -19,10 +20,19 @@ fun VglsUiTest.distinctSongs(count: Int): List<Song> {
     return songs
 }
 
-/** Saves a new Setlist holding [songs] in that order, as the musician would build it, and returns its name. */
-fun VglsUiTest.saveSetlist(vararg songs: Song): String = runBlocking {
+/**
+ * Saves a new Setlist holding [songs] in that order, as the musician would build it, and returns its
+ * id with its entries in running order.
+ */
+fun VglsUiTest.saveSetlistWithEntries(vararg songs: Song): Pair<Long, List<SetlistEntry>> = runBlocking {
     val id = graph.setlistRepository.createSetlist { "Setlist $it" }
     songs.forEach { graph.setlistRepository.addEntry(id, it.id) }
+    id to graph.setlistRepository.getEntries(id).first()
+}
+
+/** Saves a new Setlist holding [songs] in that order, as the musician would build it, and returns its name. */
+fun VglsUiTest.saveSetlist(vararg songs: Song): String = runBlocking {
+    val id = saveSetlistWithEntries(*songs).first
     checkNotNull(graph.setlistRepository.getSetlist(id).first()).name
 }
 

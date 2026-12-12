@@ -3,6 +3,7 @@ package com.vgleadsheets.uitest
 import androidx.compose.ui.unit.dp
 import com.vgleadsheets.model.Part
 import com.vgleadsheets.model.Song
+import net.sigmabeta.sage.components.ImageNameCaptionListModel
 import kotlin.test.Test
 
 /**
@@ -296,8 +297,66 @@ class SetlistReaderScreenTest {
         assertViewerFocusedPage(1)
     }
 
+    @Test
+    fun retryingAFailedSheetOpensItOnceTheFetchSucceeds() = runVglsUiTest {
+        val (first, middle, _) = threeSongs()
+        openSetlistOf(first, middle)
+
+        failNextSheetOpens()
+        clickItem<ImageNameCaptionListModel>(first.name)
+        assertExistsWhenShown(SHEET_NOT_LOADED)
+
+        clickWhenShown(RETRY)
+
+        awaitViewer(first, page = 0)
+        assertViewerFocusedPage(0)
+    }
+
+    @Test
+    fun skippingAFailedEntryMovesOnAndLeavesItOutOfTheRestOfThePass() = runVglsUiTest {
+        val (first, middle, last) = threeSongs()
+        openSetlistOf(first, middle, last)
+        readEntry(first)
+        pressViewerKey(ViewerKey.RIGHT)
+        assertPageFullyVisible(first, page = 1)
+
+        failNextSheetOpens()
+        pressViewerKey(ViewerKey.RIGHT)
+        assertExistsWhenShown(SHEET_NOT_LOADED)
+
+        clickWhenShown(SKIP)
+        awaitViewer(last, page = 0)
+
+        // Back across the boundary omits the entry skipped for this pass.
+        pressViewerKey(ViewerKey.LEFT)
+        awaitViewer(first, page = 1)
+
+        // Leaving the reader forgets the skip: a fresh pass opens the entry again.
+        pressViewerKey(ViewerKey.ESCAPE)
+        readEntry(middle)
+    }
+
+    @Test
+    fun aTappedEntryThatWasUnknownOpensOnceItsSongReturns() = runVglsUiTest {
+        val (first, second, _) = threeSongs()
+        val (setlistId, entries) = saveSetlistWithEntries(first, second)
+        val tapped = entries.single { it.songId == second.id }
+        forgetSong(second)
+
+        navigateToSetlistReader(setlistId, tapped.id)
+        assertExistsWhenShown(SONG_NOT_FOUND)
+
+        rememberSong(second)
+
+        awaitViewer(second, page = 0)
+    }
+
     private companion object {
         const val NO_LYRICS = "No lyrics available for this sheet."
+        const val SHEET_NOT_LOADED = "Could not load this sheet. Click here to try again."
+        const val SONG_NOT_FOUND = "Could not find this song. Try again later."
+        const val RETRY = "Retry"
+        const val SKIP = "Skip"
 
         val PORTRAIT_WIDTH = 480.dp
         val PORTRAIT_HEIGHT = 700.dp

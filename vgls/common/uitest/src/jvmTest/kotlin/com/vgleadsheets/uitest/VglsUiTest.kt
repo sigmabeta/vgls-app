@@ -282,6 +282,22 @@ class VglsUiTest internal constructor(
     }
 
     /**
+     * Opens the reader on the Setlist [setlistId]'s entry [entryId] by its route, as a link does,
+     * without waiting for the Sheet.
+     */
+    fun navigateToSetlistReader(setlistId: Long, entryId: Long) {
+        waitForContent(APP_NAME)
+        compose.runOnUiThread {
+            graph.eventDispatcher.sendEvent(
+                SageEvent.NavigateTo(
+                    Destination.SETLIST_READER.forTwoArgs(setlistId, entryId),
+                    source = "uitest",
+                ),
+            )
+        }
+    }
+
+    /**
      * Opens [song]'s detail screen by its route, as a deep link does, and waits for it. The
      * Add-to-Setlist action is unique to Song detail, so it stands for "the screen is up".
      */
