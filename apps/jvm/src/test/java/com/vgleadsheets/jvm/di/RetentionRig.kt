@@ -155,6 +155,9 @@ class RetentionRig(root: File) : Closeable {
 
     fun exists(file: SheetFile) = FileSystem.SYSTEM.exists(store.pathOf(file))
 
+    /** Overwrites [file] in the store with bytes that are not a PDF. */
+    fun corrupt(file: SheetFile) = FileSystem.SYSTEM.write(store.pathOf(file)) { writeUtf8("<html>Not found</html>") }
+
     /** Leaves a download's temporary file beside [file], as a process killed mid-download does. */
     fun leaveInterruptedDownload(file: SheetFile): Path {
         val partial = store.pathOf(file).let { it.parent!! / "${it.name}.cut${VerifiedSheetFileStore.TEMP_SUFFIX}" }
@@ -203,6 +206,7 @@ class RetentionRig(root: File) : Closeable {
         store = store,
         records = userContent.retainedSheets,
         protectedSongs = KeptSongs(offlineRepository, userContent.setlistUpkeep),
+        songs = SongLookup(songs::getOneByIdOrNull),
         timeProvider = clock,
     )
 

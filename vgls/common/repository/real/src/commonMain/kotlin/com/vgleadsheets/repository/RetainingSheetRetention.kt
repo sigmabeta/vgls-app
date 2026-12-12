@@ -17,6 +17,7 @@ import com.vgleadsheets.model.Song
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import net.sigmabeta.sage.time.TimeProvider
+import okio.Path
 
 /**
  * The [SheetRetention] over the store and the records: keeps the last readable copy of every kept Song's Sheets until a verified replacement is ready
@@ -37,6 +38,7 @@ class RetainingSheetRetention(
     private val store: SheetFileStore,
     private val records: RetainedSheetDataSource,
     private val protectedSongs: ProtectedSongs,
+    private val songs: SongLookup,
     private val timeProvider: TimeProvider,
 ) : SheetRetention {
     /** Every record, re-emitted as Sheets are downloaded, outdated or forgotten. */
@@ -128,6 +130,23 @@ class RetainingSheetRetention(
         val kept = protectedSongs.songIds()
         val unkept = records.getAll().first().map { it.songId }.filterNot { it in kept }.toSet()
         if (unkept.isNotEmpty()) records.remove(unkept)
+    }
+
+    /**
+     * Deletes only an unreadable file nobody keeps. A Page asked for past the document's end (the
+     * renderer's [IllegalArgumentException]) says nothing about the file: a retained copy can have
+     * fewer Pages than the catalog. A file a record names, or a kept Song's current Sheet, stays:
+     * the store replaces an unreadable one when it next downloads it, and deleting it could lose the
+     * only copy. A readable file stays too, as the failure is then not the download's.
+     */
+    override suspend fun discardUnrenderable(path: Path, cause: Throwable): Boolean {
+        if (cause is IllegalArgumentException) return false
+        val file = store.fileAt(path) ?: return false
+        if (records.getAll().first().any { it.file() == file }) return false
+        val keptNames = protectedSongs.songIds().mapNotNullTo(HashSet()) { songs.songWithId(it)?.filename }
+        if (file.fileName in keptNames || store.isReadable(file)) return false
+        store.delete(file)
+        return true
     }
 
     private suspend fun adoptUnrecorded(song: Song, all: List<RetainedSheet>) {

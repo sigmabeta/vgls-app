@@ -38,6 +38,15 @@ class VerifiedSheetFileStore(
         file.isAlternate,
     )
 
+    override fun fileAt(path: Path): SheetFile? {
+        val songDirectory = path.parent ?: return null
+        if (songDirectory.parent != storageDirectoryProvider.getStorageDirectory() / PDFS) return null
+        val part = path.name.removeSuffix(PDF_EXTENSION).takeIf { it != path.name } ?: return null
+        val isAlternate = part.endsWith(true.altSuffix())
+        val file = SheetFile(songDirectory.name, part.removeSuffix(true.altSuffix()), isAlternate)
+        return file.takeIf { pathOf(it) == path }
+    }
+
     /**
      * Whether the Sheet is on disk as a whole PDF: it starts with `%PDF-` and has `%%EOF` within its
      * last [TAIL_BYTES] bytes, which a file cut short by an interrupted write does not.
@@ -143,6 +152,7 @@ class VerifiedSheetFileStore(
         const val TAIL_BYTES = 1024L
 
         private const val PDFS = "pdfs"
+        private const val PDF_EXTENSION = ".pdf"
         private val PDF_MAGIC = "%PDF-".encodeToByteArray()
         private val PDF_END = "%%EOF".encodeToByteArray()
     }

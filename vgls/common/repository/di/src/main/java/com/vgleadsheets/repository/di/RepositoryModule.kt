@@ -228,11 +228,13 @@ object RepositoryModule {
         retainedSheetDataSource: RetainedSheetDataSource,
         offlineRepository: OfflineRepository,
         setlistUpkeepDataSource: SetlistUpkeepDataSource,
+        songDataSource: SongDataSource,
         timeProvider: TimeProvider,
     ): SheetRetention = RetainingSheetRetention(
         store = store,
         records = retainedSheetDataSource,
         protectedSongs = KeptSongs(offlineRepository, setlistUpkeepDataSource),
+        songs = SongLookup(songDataSource::getOneByIdOrNull),
         timeProvider = timeProvider,
     )
 

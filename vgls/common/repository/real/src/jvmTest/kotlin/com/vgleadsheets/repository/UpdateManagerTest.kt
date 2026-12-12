@@ -155,6 +155,7 @@ class UpdateManagerTest {
             store = stub<SheetFileStore>(fallback = unused),
             records = stub<RetainedSheetDataSource>(fallback = unused),
             protectedSongs = { error("unexpected call to songIds") },
+                songs = { error("unexpected call to songWithId") },
             timeProvider = stub<TimeProvider>(fallback = unused),
         ),
     )

@@ -70,6 +70,7 @@ class SetlistUpkeepTest {
             store = store,
             records = records,
             protectedSongs = { kept.value.flatMapTo(HashSet()) { it.songIds } },
+            songs = { null },
             timeProvider = FixedTime,
         ),
         networkStatusProvider = AlwaysOnline,
@@ -336,6 +337,8 @@ class SetlistUpkeepTest {
         }
 
         override fun pathOf(file: SheetFile): Path = "/store/${file.fileName}/${file.partApiId}.pdf".toPath()
+
+        override fun fileAt(path: Path): SheetFile? = null
 
         override fun isReadable(file: SheetFile): Boolean {
             check(!failNextRead.also { failNextRead = false }) { "The file went away while it was read." }

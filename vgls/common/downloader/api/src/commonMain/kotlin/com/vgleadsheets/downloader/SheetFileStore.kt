@@ -13,6 +13,9 @@ interface SheetFileStore {
     /** Where [file] lives in the store. */
     fun pathOf(file: SheetFile): Path
 
+    /** The file that lives at [path] in the store, or null when [path] is not where a Sheet lives. */
+    fun fileAt(path: Path): SheetFile?
+
     /** True when [file] is in the store and reads as a PDF. Blocking file IO. */
     fun isReadable(file: SheetFile): Boolean
 

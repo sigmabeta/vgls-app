@@ -3,6 +3,7 @@ package com.vgleadsheets.downloader
 import com.vgleadsheets.model.RetainedSheet
 import com.vgleadsheets.model.Song
 import kotlinx.coroutines.flow.Flow
+import okio.Path
 
 /** The Songs whose Sheets are kept offline, by an ordinary Offline mark or a kept Setlist. */
 fun interface ProtectedSongs {
@@ -73,6 +74,12 @@ interface SheetRetention {
 
     /** Forgets the records of Songs no longer kept; their files stay for existing cleanup. */
     suspend fun forgetUnkept()
+
+    /**
+     * The store's file at [path] failed to render (with [cause]). Deletes it, so the next request
+     * downloads it again, only when that cannot lose a readable copy; returns true when it did.
+     */
+    suspend fun discardUnrenderable(path: Path, cause: Throwable): Boolean
 }
 
 /** The file a record names. */

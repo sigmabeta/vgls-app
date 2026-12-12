@@ -9,6 +9,7 @@ import com.vgleadsheets.images.FakeOtherImageDecoder
 import com.vgleadsheets.images.FakeOtherImageFetcher
 import com.vgleadsheets.images.LoadingIndicatorFetcher
 import com.vgleadsheets.images.LoadingIndicatorKeyer
+import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.pdf.DeletingRenderFailureHandler
 import com.vgleadsheets.pdf.PartCacheKeyHook
 import com.vgleadsheets.pdf.VglsPdfRenderTrace
@@ -39,10 +40,13 @@ object ImagesComponentsModule {
     )
 
     @Provides
-    fun providePdfImageDecoderFactory(hatchet: Hatchet): PdfImageDecoder.Factory = PdfImageDecoder.Factory(
+    fun providePdfImageDecoderFactory(
+        hatchet: Hatchet,
+        sheetRetention: SheetRetention,
+    ): PdfImageDecoder.Factory = PdfImageDecoder.Factory(
         hatchet = hatchet,
         trace = VglsPdfRenderTrace,
-        failureHandler = DeletingRenderFailureHandler(FileSystem.SYSTEM),
+        failureHandler = DeletingRenderFailureHandler(sheetRetention, hatchet),
     )
 
     @Provides
