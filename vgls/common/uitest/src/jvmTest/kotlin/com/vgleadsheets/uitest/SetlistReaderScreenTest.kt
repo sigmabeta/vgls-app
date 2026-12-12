@@ -5,6 +5,7 @@ import com.vgleadsheets.model.Part
 import com.vgleadsheets.model.Song
 import net.sigmabeta.sage.components.ImageNameCaptionListModel
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /**
  * The reader opened from a Setlist entry: it opens the entry's Sheet on Page 1, and the same Turn
@@ -306,11 +307,16 @@ class SetlistReaderScreenTest {
         failNextSheetOpens()
         clickItem<ImageNameCaptionListModel>(first.name)
         assertExistsWhenShown(SHEET_NOT_LOADED)
+        assertPageInStrip(middle, page = 0)
+        val middleOpens = sheetOpensOf(middle).size
 
         clickWhenShown(RETRY)
 
         awaitViewer(first, page = 0)
         assertViewerFocusedPage(0)
+        // The same strip: the next Sheet is still open in it (off screen to the right), never opened again.
+        assertPageInStrip(middle, page = 0)
+        assertEquals(middleOpens, sheetOpensOf(middle).size, "opens of the next Sheet")
     }
 
     @Test

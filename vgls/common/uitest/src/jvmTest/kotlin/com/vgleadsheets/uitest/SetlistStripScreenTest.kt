@@ -4,6 +4,7 @@ import androidx.compose.ui.unit.dp
 import com.vgleadsheets.model.Song
 import net.sigmabeta.sage.components.ImageNameCaptionListModel
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
@@ -265,11 +266,16 @@ class SetlistStripScreenTest {
         failNextSheetOpensOf(middle)
         readEntry(first)
         repeat(2) { pressViewerKey(ViewerKey.RIGHT) }
+        assertExistsWhenShown(RETRY)
+        val firstOpens = sheetOpensOf(first).size
 
         clickWhenShown(RETRY)
 
         awaitViewer(middle, page = 0)
         assertViewerFocusedPage(0)
+        // The same strip: the previous Sheet is still beside it, never opened again.
+        assertPageOnScreen(first, page = 1)
+        assertEquals(firstOpens, sheetOpensOf(first).size, "opens of the previous Sheet")
     }
 
     @Test

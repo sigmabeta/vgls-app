@@ -501,6 +501,11 @@ class VglsUiTest internal constructor(
         isOnScreen(song, page)
     }
 
+    /** Asserts that [song]'s 0-based [page] comes to be in the strip, open, whether on screen or not. */
+    fun assertPageInStrip(song: Song, page: Int) = eventually("page ${page + 1} is in the strip") {
+        pageBounds(song, page).isNotEmpty()
+    }
+
     /** Asserts that none of [song]'s 0-based [page] shows inside the strip's viewport. */
     fun assertPageNotOnScreen(song: Song, page: Int) =
         check(!isOnScreen(song, page)) { "page ${page + 1} is on screen" }
