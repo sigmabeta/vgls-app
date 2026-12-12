@@ -223,7 +223,7 @@ private fun BoxScope.SheetError(
         showDebug = showDebug,
         onBlack = true,
     )
-    val entryId = state.setlist?.entryId
+    val entryId = state.setlist?.takeIf { it.current != null }?.entryId
     Row(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier
@@ -245,7 +245,8 @@ private fun BoxScope.SheetError(
  * Takes the Turn keys (a pedal sends the same keys) ahead of the strip when [canTurnPastSheet] says
  * they go past the Sheet, and asks for the neighbouring entry. Otherwise the strip has them as usual,
  * which while zoomed only resets the zoom.
- */private fun Modifier.turnsPastSheet(
+ */
+private fun Modifier.turnsPastSheet(
     canTurnPastSheet: (TurnDirection) -> Boolean,
     fromEntryId: Long?,
     actionSink: ActionSink,
