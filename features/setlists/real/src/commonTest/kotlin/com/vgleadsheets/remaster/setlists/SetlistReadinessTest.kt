@@ -103,10 +103,15 @@ class SetlistReadinessTest {
 
     @Test
     fun anUnknownEntryBlocksWhileTheRestIsStillDownloading() {
-        val entries = listOf(entry(1, song(1)), entry(2, null))
+        val song = song(1)
+        val entries = listOf(entry(1, song), entry(2, null))
 
-        val readiness = readinessOf(kept(Phase.DOWNLOADING, downloaded = 3, required = 7, unknownSongs = 1), entries)
+        val readiness = readinessOf(
+            kept(Phase.DOWNLOADING, downloaded = 3, required = 7, unknownSongs = 1, missing = setOf(song.id)),
+            entries,
+        )
 
+        // Still downloading is not missing: only the Unknown entry is named.
         assertEquals(SetlistReadiness.Blocked(unknown = listOf(2), missing = emptyList()), readiness)
     }
 

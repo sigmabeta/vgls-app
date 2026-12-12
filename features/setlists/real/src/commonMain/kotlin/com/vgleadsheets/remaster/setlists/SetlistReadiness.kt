@@ -40,11 +40,16 @@ sealed interface SetlistReadiness {
 fun readinessOf(status: SetlistOfflineStatus, entries: List<SetlistEntry>): SetlistReadiness {
     if (status !is SetlistOfflineStatus.Kept) return SetlistReadiness.NotStarted
     val unknown = entries.filter { it.isUnknown }.map { it.position + 1 }
-    val missing = entries
-        .filterNot { it.isUnknown }
-        .filter { it.songId in status.missingSongIds }
-        .distinctBy { it.songId }
-        .mapNotNull { it.song?.name }
+    // A Song is named only when its downloads failed; one still downloading is progress, not a blocker.
+    val missing = if (status.phase == Phase.INCOMPLETE) {
+        entries
+            .filterNot { it.isUnknown }
+            .filter { it.songId in status.missingSongIds }
+            .distinctBy { it.songId }
+            .mapNotNull { it.song?.name }
+    } else {
+        emptyList()
+    }
     return when {
         // Nothing required and nothing unknown: the "nothing to download" state, never Ready.
         status.phase == Phase.NOTHING_TO_DOWNLOAD ->
