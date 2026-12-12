@@ -65,18 +65,19 @@ class SetlistReaderScreenTest {
     }
 
     @Test
-    fun twoForwardKeysAtOnceAtTheEndOfASheetOpenOnlyTheNextEntry() = runVglsUiTest {
+    fun twoForwardKeysAtOnceAtTheEndOfASheetTurnTwiceAsWithinASheet() = runVglsUiTest {
         val (first, middle, last) = threeSongs()
         openSetlistOf(first, middle, last)
         readEntry(first)
         pressViewerKey(ViewerKey.RIGHT)
         assertPageFullyVisible(first, page = 1)
 
-        // A pedal bounce: both presses reach the reader before it has moved on.
+        // Both presses reach the strip before the first Turn has landed: the second counts from
+        // where the first lands, across the boundary as inside a Sheet.
         pressViewerKey(ViewerKey.RIGHT, times = 2)
 
-        awaitViewer(middle, page = 0)
-        assertViewerFocusedPage(0)
+        assertPageFullyVisible(middle, page = 1)
+        assertViewerFocusedPage(1)
         assertViewerButtonEnabled(ViewerButton.PREVIOUS, enabled = true)
     }
 
@@ -316,11 +317,12 @@ class SetlistReaderScreenTest {
     fun skippingAFailedEntryMovesOnAndLeavesItOutOfTheRestOfThePass() = runVglsUiTest {
         val (first, middle, last) = threeSongs()
         openSetlistOf(first, middle, last)
+        // The reader opens the next entry's Sheet ahead of reaching it, so it fails from the start.
+        failNextSheetOpensOf(middle)
         readEntry(first)
         pressViewerKey(ViewerKey.RIGHT)
         assertPageFullyVisible(first, page = 1)
 
-        failNextSheetOpens()
         pressViewerKey(ViewerKey.RIGHT)
         assertExistsWhenShown(SHEET_NOT_LOADED)
 

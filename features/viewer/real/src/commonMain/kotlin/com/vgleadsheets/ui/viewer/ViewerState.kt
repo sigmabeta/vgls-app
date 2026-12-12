@@ -4,6 +4,7 @@ import com.vgleadsheets.downloader.sheetPartApiId
 import com.vgleadsheets.model.Song
 import com.vgleadsheets.strings.VglsStringId
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import net.sigmabeta.sage.appcomm.LCE
@@ -13,7 +14,6 @@ import net.sigmabeta.sage.components.TitleBarModel
 import net.sigmabeta.sage.images.PdfSize
 import net.sigmabeta.sage.pdf.PdfConfigById
 import net.sigmabeta.sage.ui.StringProvider
-import net.sigmabeta.sage.ui.pagestrip.TurnDirection
 
 data class ViewerState(
     val song: LCE<Song> = LCE.Uninitialized,
@@ -29,10 +29,12 @@ data class ViewerState(
     val isSongHistoryEntryRecorded: Boolean = false,
     /** Where the reader is in a Setlist, or null for a Sheet opened on its own. */
     val setlist: SetlistCursor? = null,
+    /**
+     * In a Setlist, whether each Song's alternate is selected, by Song id, for every entry the reader
+     * can open; null until they have loaded.
+     */
+    val alternates: ImmutableMap<Long, Boolean>? = null,
 ) : SageState {
-    /** Whether a Turn in [direction] past the end of the Sheet opens another Setlist entry. */
-    fun canTurnPastSheet(direction: TurnDirection): Boolean = setlist?.neighbour(direction) != null
-
     fun title(stringProvider: StringProvider): TitleBarModel = if (song is LCE.Content) {
             val gameName = song.data.gameName
             TitleBarModel(
@@ -50,23 +52,21 @@ data class ViewerState(
      */
     fun sheet(): ViewerSheet? {
         if (song !is LCE.Content || partApiId == null || isAltSelected !is LCE.Content) return null
-        val actualPartApiId = song.data.sheetPartApiId(partApiId)
-        val pageCount = song.data.pageCount(actualPartApiId, isAltSelected.data)
-        return pageCount.takeIf { it > 0 }?.let { count ->
-            ViewerSheet(
-                config = PdfConfigById(
-                    documentId = song.data.id,
-                    pageNumber = null,
-                    isAltSelected = isAltSelected.data,
-                    pdfSize = PdfSize.FILL,
-                    cacheVersion = song.data.lastModifiedOnServer,
-                ),
-                partApiId = actualPartApiId,
-                title = song.data.name,
-                gameName = song.data.gameName,
-                composers = song.data.composers?.map { it.name }?.toImmutableList() ?: persistentListOf(),
-                pageCount = count,
-            )
+        return song.data.viewerSheet(partApiId, isAltSelected.data).takeIf { it.pageCount > 0 }
+    }
+
+    /**
+     * In a Setlist, the Sheet of every entry the reader can open, in running order, each resolved by
+     * the same rules as [sheet]; null until the part and the alternates have loaded, or outside a
+     * Setlist. A Song whose alternate setting hasn't loaded yet (an entry just added) shows its
+     * regular Sheet until it has.
+     */
+    fun setlistSheets(): List<SetlistSheet>? {
+        if (setlist == null || partApiId == null || alternates == null) return null
+        return setlist.readable.mapNotNull { entry ->
+            entry.song?.let { song ->
+                SetlistSheet(entry.id, song.viewerSheet(partApiId, alternates[song.id] ?: false))
+            }
         }
     }
 
@@ -87,6 +87,32 @@ data class ViewerState(
         } else {
             false
         }
+}
+
+/** The Sheet a Setlist entry shows: the Setlist entry [entryId]'s Song, resolved as the reader opens it. */
+data class SetlistSheet(val entryId: Long, val sheet: ViewerSheet)
+
+/**
+ * This Song's Sheet for the part [partApiId] (Part C for a vocal part with no lyric Pages, as the
+ * downloaders pick it) and its alternate if [isAltSelected]. Its Page count is the catalog's, which
+ * may be 0.
+ */
+private fun Song.viewerSheet(partApiId: String, isAltSelected: Boolean): ViewerSheet {
+    val actualPartApiId = sheetPartApiId(partApiId)
+    return ViewerSheet(
+        config = PdfConfigById(
+            documentId = id,
+            pageNumber = null,
+            isAltSelected = isAltSelected,
+            pdfSize = PdfSize.FILL,
+            cacheVersion = lastModifiedOnServer,
+        ),
+        partApiId = actualPartApiId,
+        title = name,
+        gameName = gameName,
+        composers = composers?.map { it.name }?.toImmutableList() ?: persistentListOf(),
+        pageCount = pageCount(actualPartApiId, isAltSelected),
+    )
 }
 
 /**

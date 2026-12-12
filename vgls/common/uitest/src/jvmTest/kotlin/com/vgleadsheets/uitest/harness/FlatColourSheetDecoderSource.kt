@@ -19,10 +19,12 @@ import com.vgleadsheets.repository.SongRepository
 import com.vgleadsheets.urlinfo.UrlInfoProvider
 import com.vgleadsheets.urlinfo.requirePartId
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import net.sigmabeta.sage.pdf.DocumentRegionDecoder
 import net.sigmabeta.sage.pdf.DocumentRegionDecoderSource
 import net.sigmabeta.sage.pdf.PdfConfigById
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -32,6 +34,9 @@ import java.util.concurrent.atomic.AtomicInteger
  * Once a spec calls [readFromStore], it opens Sheets the way the app does instead: through the
  * [SheetRetention] over the real store (a readable copy, else a download, which fails with no
  * network), with as many Pages as the file it opened says.
+ *
+ * It counts the Sheets open at once ([openNow], and the most since [resetOpenCount] in
+ * [mostOpenAtOnce]), so a spec can check that a reader keeps only a few open.
  */
 class FlatColourSheetDecoderSource(
     private val songRepository: SongRepository,
@@ -40,6 +45,21 @@ class FlatColourSheetDecoderSource(
     private val network: NetworkStatusProvider,
 ) : DocumentRegionDecoderSource {
     private val opensToFail = AtomicInteger(0)
+
+    /** Songs whose next opens fail, with how many are left to fail. */
+    private val songOpensToFail = mutableMapOf<Long, Int>()
+
+    private val open = AtomicInteger(0)
+    private val mostOpen = AtomicInteger(0)
+
+    /** How many Sheets are open now: opened and not yet closed. */
+    val openNow: Int get() = open.get()
+
+    /** The most Sheets open at once since the last [resetOpenCount]. */
+    val mostOpenAtOnce: Int get() = mostOpen.get()
+
+    /** Starts counting [mostOpenAtOnce] again from the Sheets open now. */
+    fun resetOpenCount() = mostOpen.set(open.get())
 
     @Volatile
     private var fromStore = false
@@ -52,9 +72,42 @@ class FlatColourSheetDecoderSource(
     /** Makes the next [count] opens throw, as a download that fails would, before opening normally again. */
     fun failNextOpens(count: Int) = opensToFail.set(count)
 
+    /** Makes the next [count] opens of [songId]'s Sheet throw, before it opens normally again. */
+    fun failNextOpensOf(songId: Long, count: Int) = synchronized(songOpensToFail) {
+        songOpensToFail[songId] = count
+    }
+
     override suspend fun open(config: PdfConfigById): DocumentRegionDecoder {
         if (opensToFail.getAndUpdate { maxOf(0, it - 1) } > 0) throw IOException("No network.")
-        val song = songRepository.getSong(config.documentId).first()
+        if (takeSongFailure(config.documentId)) throw IOException("No network.")
+        return counted(openUncounted(config))
+    }
+
+    private fun takeSongFailure(songId: Long): Boolean = synchronized(songOpensToFail) {
+        val left = songOpensToFail[songId] ?: return false
+        if (left <= 1) songOpensToFail.remove(songId) else songOpensToFail[songId] = left - 1
+        true
+    }
+
+    /** [decoder], counted in [openNow] until it is closed. */
+    private fun counted(decoder: DocumentRegionDecoder): DocumentRegionDecoder {
+        mostOpen.accumulateAndGet(open.incrementAndGet(), ::maxOf)
+        return object : DocumentRegionDecoder by decoder {
+            private val closed = AtomicBoolean(false)
+
+            override fun close() {
+                decoder.close()
+                if (closed.compareAndSet(false, true)) open.decrementAndGet()
+            }
+        }
+    }
+
+    private suspend fun openUncounted(config: PdfConfigById): DocumentRegionDecoder {
+        // Looked up without suspending: the harness runs the strip's coroutines unconfined, so a
+        // lookup that resumed on a database thread would have the strip write its state there, where
+        // the app always resumes it on the main thread. The store path can wait on a held download,
+        // so it suspends.
+        val song = runBlocking { songRepository.getSong(config.documentId).first() }
         val part = song.sheetPartApiId(urlInfoProvider.urlInfoFlow.value.requirePartId())
         if (fromStore) {
             return FlatColourDecoder(pagesFromStore(song.id, SheetFile(song.filename, part, config.isAltSelected)))
