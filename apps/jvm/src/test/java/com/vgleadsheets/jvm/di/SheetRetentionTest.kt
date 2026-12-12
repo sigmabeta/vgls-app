@@ -1,5 +1,8 @@
 package com.vgleadsheets.jvm.di
 
+import com.vgleadsheets.downloader.SheetFileResult
+import com.vgleadsheets.downloader.SheetSourceType
+import com.vgleadsheets.downloader.UnreadableSheetException
 import com.vgleadsheets.jvm.di.RetentionRig.Companion.apiSong
 import com.vgleadsheets.jvm.di.RetentionRig.Companion.partC
 import com.vgleadsheets.offline.OfflineDownloader
@@ -14,6 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.IOException
 
 /**
  * Keeping the last readable Sheet of a kept Song through catalog refreshes, over real databases and
@@ -137,6 +141,43 @@ class SheetRetentionTest {
     }
 
     @Test
+    fun theReaderOpensTheRetainedCopyOfflineAndADownloadOnlyOnceItArrivesWhole() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val old = partC(OLD_FILE)
+            val new = partC(NEW_FILE)
+            val other = partC(OTHER_FILE)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1))
+            rig.server.pages[OLD_FILE] = 2
+            rig.refresh()
+            rig.keepInSetlist(SONG_ID)
+            rig.retention.keepCurrent(SONG_ID, old)
+            rig.publish(
+                apiSong(SONG_ID, NEW_FILE, pageCount = 3, lastModified = V2),
+                apiSong(OTHER_ID, OTHER_FILE, pageCount = 1, lastModified = V1),
+            )
+            rig.refresh()
+
+            val offline = { throw IOException("No network.") }
+            val opened = rig.retention.open(SONG_ID, new, beforeDownload = offline)
+            assertEquals(SheetFileResult(rig.store.pathOf(old), SheetSourceType.DISK), opened)
+            assertThrows(IOException::class.java) {
+                runBlocking { rig.retention.open(OTHER_ID, other, beforeDownload = offline) }
+            }
+
+            rig.server.cutShort = true
+            assertThrows(UnreadableSheetException::class.java) { runBlocking { rig.retention.open(OTHER_ID, other) } }
+            assertFalse(rig.exists(other))
+
+            rig.server.cutShort = false
+            assertEquals(
+                SheetFileResult(rig.store.pathOf(other), SheetSourceType.NETWORK),
+                rig.retention.open(OTHER_ID, other),
+            )
+            assertEquals(1, rig.pagesOf(other))
+        }
+    }
+
+    @Test
     fun aRefreshStillDeletesTheChangedSheetsOfASongNobodyKeeps() = runBlocking {
         RetentionRig(temp.root).use { rig ->
             val sheet = partC(OLD_FILE)
@@ -183,6 +224,8 @@ class SheetRetentionTest {
         const val SONG_ID = 7L
         const val OLD_FILE = "Game - Tune"
         const val NEW_FILE = "Game - Tune (Revised)"
+        const val OTHER_ID = 8L
+        const val OTHER_FILE = "Game - Other Tune"
         const val V1 = "2026-01-01T00:00:00Z"
         const val V2 = "2026-02-01T00:00:00Z"
     }

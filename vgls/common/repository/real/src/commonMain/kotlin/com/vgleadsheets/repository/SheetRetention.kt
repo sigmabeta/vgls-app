@@ -2,7 +2,9 @@ package com.vgleadsheets.repository
 
 import com.vgleadsheets.database.source.RetainedSheetDataSource
 import com.vgleadsheets.downloader.SheetFile
+import com.vgleadsheets.downloader.SheetFileResult
 import com.vgleadsheets.downloader.SheetFileStore
+import com.vgleadsheets.downloader.SheetSourceType
 import com.vgleadsheets.downloader.offlineSheetFiles
 import com.vgleadsheets.model.RetainedSheet
 import com.vgleadsheets.model.Song
@@ -55,6 +57,19 @@ class SheetRetention(
     suspend fun readableCopy(songId: Long, file: SheetFile): SheetFile? {
         if (store.isReadable(file)) return file
         return recordOf(songId, file)?.let(::fileOf)?.takeIf(store::isReadable)
+    }
+
+    /**
+     * The Sheet the viewer and the Setlist reader open for [songId]'s [file]: its [readableCopy] if
+     * there is one, else a fresh [download] once [beforeDownload] (which throws when downloading is
+     * not possible, such as with no network) allows it. A retained copy may have other Pages than
+     * the catalog says, so the reader takes its Pages from the opened document.
+     */
+    suspend fun open(songId: Long, file: SheetFile, beforeDownload: () -> Unit = {}): SheetFileResult {
+        readableCopy(songId, file)?.let { return SheetFileResult(store.pathOf(it), SheetSourceType.DISK) }
+        beforeDownload()
+        download(songId, file)
+        return SheetFileResult(store.pathOf(file), SheetSourceType.NETWORK)
     }
 
     /** How the store holds [file], given its Song's [record] (null when it has none). */

@@ -185,7 +185,7 @@ class RetentionRig(root: File) : Closeable {
 
     /**
      * Serves each Sheet as a small, real PDF with as many Pages as [pages] says for its file name (1
-     * when it says nothing), or fails every download while [failing].
+     * when it says nothing), fails every download while [failing], and cuts each short while [cutShort].
      */
     class PdfServer : SheetFetcher {
         val pages: MutableMap<String, Int> = ConcurrentHashMap()
@@ -193,9 +193,14 @@ class RetentionRig(root: File) : Closeable {
         @Volatile
         var failing = false
 
+        /** While true, each Sheet arrives cut short: its start without its end. */
+        @Volatile
+        var cutShort = false
+
         override suspend fun fetch(file: SheetFile, sink: BufferedSink) {
             if (failing) throw IOException("The PDF server failed $file.")
-            sink.writeUtf8(pdfWithPages(pages[file.fileName] ?: 1))
+            val pdf = pdfWithPages(pages[file.fileName] ?: 1)
+            sink.writeUtf8(if (cutShort) pdf.take(pdf.length / 2) else pdf)
         }
     }
 

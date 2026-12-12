@@ -5,8 +5,9 @@ import net.sigmabeta.sage.pdf.PdfFile
 import net.sigmabeta.sage.pdf.PdfFileSource
 
 /**
- * Downloads and caches sheet PDFs. As a [PdfFileSource] it is what SAGE's image fetcher reads pages
- * from; [getSheet] picks the part (and its Part C fallback) and fetches the file.
+ * Finds sheet PDFs for the viewer. As a [PdfFileSource] it is what SAGE's image fetcher reads pages
+ * from; [getSheet] picks the part (and its Part C fallback) and finds a readable copy, downloading
+ * one when there is none.
  */
 interface SheetDownloader : PdfFileSource {
     suspend fun getSheet(config: PdfConfigById): SheetFileResult
@@ -16,17 +17,4 @@ interface SheetDownloader : PdfFileSource {
         return PdfFile(sheet.path, fromNetwork = sheet.sourceType == SheetSourceType.NETWORK)
     }
 
-    suspend fun downloadFile(
-        fileName: String,
-        partApiId: String,
-        isAlternate: Boolean,
-    )
-
-    suspend fun doesFileExist(
-        fileName: String,
-        partApiId: String,
-        isAlternate: Boolean,
-    ): Boolean
-
-    suspend fun clearFilesForSong(fileName: String)
 }
