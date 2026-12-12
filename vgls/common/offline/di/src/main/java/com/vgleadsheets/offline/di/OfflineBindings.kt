@@ -1,18 +1,16 @@
-package com.vgleadsheets.di
+package com.vgleadsheets.offline.di
 
-import com.vgleadsheets.AppForeground
-import com.vgleadsheets.downloader.NetworkSheetFetcher
 import com.vgleadsheets.downloader.SheetFetcher
 import com.vgleadsheets.downloader.SheetFileStore
+import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.downloader.StorageDirectoryProvider
 import com.vgleadsheets.downloader.VerifiedSheetFileStore
-import com.vgleadsheets.network.SheetDownloadApi
+import com.vgleadsheets.offline.AppForegroundSignal
 import com.vgleadsheets.offline.OfflineDownloader
 import com.vgleadsheets.offline.SetlistOfflineKeeper
 import com.vgleadsheets.offline.SetlistUpkeep
 import com.vgleadsheets.repository.OfflineRepository
 import com.vgleadsheets.repository.SetlistOfflineRepository
-import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.repository.UpdateManager
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
@@ -26,9 +24,15 @@ import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.time.TimeProvider
 import okio.FileSystem
 
+/**
+ * The offline wiring every app graph shares, and the UI specs' graph with it: the Offline marks'
+ * downloader, the verified Sheet store, and the kept Setlists' upkeep. A graph supplies only its
+ * platform's [AppForegroundSignal], a [StorageDirectoryProvider], and the [SheetFetcher] (see
+ * [SheetFetcherBindings]).
+ */
 @BindingContainer
 @ContributesTo(AppScope::class)
-object OfflineModule {
+object OfflineBindings {
     @Provides
     @SingleIn(AppScope::class)
     fun provideOfflineDownloader(
@@ -44,10 +48,6 @@ object OfflineModule {
         hatchet = hatchet,
         refreshCatalog = updateManager::refreshAndAwait,
     )
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideSheetFetcher(sheetDownloadApi: SheetDownloadApi): SheetFetcher = NetworkSheetFetcher(sheetDownloadApi)
 
     @Provides
     @SingleIn(AppScope::class)
@@ -67,13 +67,13 @@ object OfflineModule {
         coroutineScope: CoroutineScope,
         dispatchers: SageDispatchers,
         hatchet: Hatchet,
-        appForeground: AppForeground,
+        foreground: AppForegroundSignal,
     ): SetlistUpkeep = SetlistUpkeep(
         repository = repository,
         store = store,
         retention = retention,
         networkStatusProvider = networkStatusProvider,
-        foreground = appForeground.isForeground,
+        foreground = foreground.isForeground,
         scope = coroutineScope,
         dispatchers = dispatchers,
         hatchet = hatchet,

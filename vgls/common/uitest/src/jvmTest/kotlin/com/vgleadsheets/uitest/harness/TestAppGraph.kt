@@ -6,10 +6,8 @@ import com.vgleadsheets.appcomm.ActionDeserializer
 import com.vgleadsheets.database.dao.SongDataSource
 import com.vgleadsheets.downloader.FakeSheetDownloader
 import com.vgleadsheets.downloader.SheetDownloader
-import com.vgleadsheets.downloader.SheetFetcher
 import com.vgleadsheets.downloader.SheetFileStore
 import com.vgleadsheets.downloader.StorageDirectoryProvider
-import com.vgleadsheets.downloader.VerifiedSheetFileStore
 import com.vgleadsheets.environment.Environment
 import com.vgleadsheets.network.DisabledVgmMetadataApi
 import com.vgleadsheets.network.FakeModelGenerator
@@ -20,21 +18,19 @@ import com.vgleadsheets.network.VglsApi
 import com.vgleadsheets.network.VgmMetadataApi
 import com.vgleadsheets.notif.NotifManager
 import com.vgleadsheets.notif.createNotifManager
-import com.vgleadsheets.offline.OfflineDownloader
+import com.vgleadsheets.offline.AlwaysInForeground
+import com.vgleadsheets.offline.AppForegroundSignal
 import com.vgleadsheets.offline.OfflineWorkScheduler
-import com.vgleadsheets.offline.SetlistOfflineKeeper
 import com.vgleadsheets.offline.SetlistUpkeep
 import com.vgleadsheets.remaster.home.ArrivalHomeSectionOrder
 import com.vgleadsheets.remaster.home.HomeSectionOrder
 import com.vgleadsheets.remaster.home.RandomProvider
 import com.vgleadsheets.remaster.home.SystemRandomProvider
-import com.vgleadsheets.repository.OfflineRepository
-import com.vgleadsheets.repository.SetlistOfflineRepository
 import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.repository.SetlistRepository
 import com.vgleadsheets.repository.SongRepository
-import com.vgleadsheets.repository.DbUpdater
 import com.vgleadsheets.repository.UpdateManager
+import com.vgleadsheets.repository.DbUpdater
 import com.vgleadsheets.settings.display.SheetColorManager
 import com.vgleadsheets.settings.display.SheetScrollManager
 import com.vgleadsheets.settings.display.ThemeManager
@@ -49,7 +45,6 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.createGraphFactory
 import dev.zacsweers.metrox.viewmodel.ViewModelGraph
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.appcomm.EventDispatcher
@@ -79,7 +74,6 @@ import net.sigmabeta.sage.time.TimeProvider
 import net.sigmabeta.sage.ui.MapStringProvider
 import net.sigmabeta.sage.ui.StringProvider
 import net.sigmabeta.sage.viewmodel.factory.ViewModelFactoryBindings
-import okio.FileSystem
 import okio.Path.Companion.toOkioPath
 import java.io.File
 import java.nio.file.Files
@@ -228,47 +222,16 @@ interface TestAppGraph : ViewModelGraph {
     @SingleIn(AppScope::class)
     fun provideNetworkStatusProvider(network: ControllableNetworkStatusProvider): NetworkStatusProvider = network
 
-    // --- Download Setlist: the real store over a fake PDF server, and the app's upkeep ---
+    // --- Download Setlist: the apps' shared offline wiring (`:vgls:common:offline:di`), over a fake
+    // PDF server (`TestSheetFetcherBindings`) ---
 
     @Provides
     @SingleIn(AppScope::class)
     fun provideSheetServer(): ControllableSheetFetcher = ControllableSheetFetcher()
 
+    /** The test app always counts as on screen, so the Setlist upkeep may always download. */
     @Provides
-    @SingleIn(AppScope::class)
-    fun provideSheetFetcher(server: ControllableSheetFetcher): SheetFetcher = server
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideSheetFileStore(
-        storageDirectoryProvider: StorageDirectoryProvider,
-        fetcher: SheetFetcher,
-    ): SheetFileStore = VerifiedSheetFileStore(FileSystem.SYSTEM, storageDirectoryProvider, fetcher)
-
-    @Provides
-    @SingleIn(AppScope::class)
-    @Suppress("LongParameterList")
-    fun provideSetlistUpkeep(
-        repository: SetlistOfflineRepository,
-        store: SheetFileStore,
-        retention: SheetRetention,
-        networkStatusProvider: NetworkStatusProvider,
-        coroutineScope: CoroutineScope,
-        dispatchers: SageDispatchers,
-        hatchet: Hatchet,
-    ): SetlistUpkeep = SetlistUpkeep(
-        repository = repository,
-        store = store,
-        retention = retention,
-        networkStatusProvider = networkStatusProvider,
-        foreground = flowOf(true),
-        scope = coroutineScope,
-        dispatchers = dispatchers,
-        hatchet = hatchet,
-    )
-
-    @Provides
-    fun provideSetlistOfflineKeeper(upkeep: SetlistUpkeep): SetlistOfflineKeeper = upkeep
+    fun provideAppForegroundSignal(): AppForegroundSignal = AlwaysInForeground
 
     // --- Images: a flat colour for every request, from neither the network nor a PDF ---
 
@@ -385,23 +348,7 @@ interface TestAppGraph : ViewModelGraph {
     @SingleIn(AppScope::class)
     fun provideEventDispatcher(analytics: Analytics): EventDispatcher = EventDispatcherReal(analytics = analytics)
 
-    // --- What the apps' offline and perf modules bind (Home's sections come from its own container) ---
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideOfflineDownloader(
-        offlineRepository: OfflineRepository,
-        sheetRetention: SheetRetention,
-        threeTenTime: TimeProvider,
-        hatchet: Hatchet,
-        updateManager: UpdateManager,
-    ): OfflineDownloader = OfflineDownloader(
-        offlineRepo = offlineRepository,
-        sheetRetention = sheetRetention,
-        threeTenTime = threeTenTime,
-        hatchet = hatchet,
-        refreshCatalog = updateManager::refreshAndAwait,
-    )
+    // --- What the apps' perf modules bind, and no background work (Home's sections come from its own container) ---
 
     @Provides
     @SingleIn(AppScope::class)

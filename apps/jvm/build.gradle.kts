@@ -117,6 +117,7 @@ dependencies {
     implementation(projects.vgls.common.downloader.real)
     implementation(projects.vgls.common.downloader.fake)
     implementation(projects.vgls.common.offline.real)
+    implementation(projects.vgls.common.offline.di)
     implementation(projects.vgls.common.environment.api)
     implementation(projects.vgls.common.urlinfo.real)
     implementation(projects.vgls.common.versions.real)

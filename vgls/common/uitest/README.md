@@ -23,8 +23,10 @@ in both places.
   those would leave the test: `FakeVglsApi` over the seeded `FakeModelGenerator` (the apps' seed, so
   the catalogue has the names the specs use), fake sheet downloads, SAGE's `FakeStorage`, a network
   that is online until a spec switches it off (`harness/ControllableNetworkStatusProvider.kt`), the
-  real Sheet store over a PDF server a spec can hold, release and fail
-  (`harness/ControllableSheetFetcher.kt`), and an image loader that draws a flat colour
+  apps' own offline wiring (`:vgls:common:offline:di`: the real Sheet store, the Offline downloader
+  and the Setlist upkeep) over a PDF server a spec can hold, release and fail
+  (`harness/ControllableSheetFetcher.kt`, bound by `harness/TestSheetFetcherBindings.kt` in place of
+  the Sheet download API), and an image loader that draws a flat colour
   (`harness/FakeImageLoader.kt`). Sheets open as flat-colour Pages with the catalogue's Page count
   (`harness/FlatColourSheetDecoderSource.kt`), unless a spec calls `readFromStore()` on it: then
   they open as the app opens them, from the store's readable copy (or a download, which fails

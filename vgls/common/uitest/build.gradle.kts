@@ -69,6 +69,7 @@ val harnessDependencies: KotlinDependencyHandler.() -> Unit = {
     implementation(projects.vgls.common.nav.api)
     implementation(projects.vgls.common.model.api)
     implementation(projects.vgls.common.offline.real)
+    implementation(projects.vgls.common.offline.di)
     implementation(projects.vgls.common.environment.api)
     implementation(projects.vgls.common.urlinfo.real)
     implementation(projects.vgls.common.versions.real)
