@@ -160,6 +160,7 @@ class SetlistEditScreenTest {
     fun draggingAnUnknownEntryReordersItAndItSticks() = runVglsUiTest {
         val songs = threeDistinctSongs()
         openSetlistWith(*songs.toTypedArray())
+        songs.forEach { waitForContent(it.name) }
         forgetSong(songs[1])
         waitForContent(UNKNOWN_SONG)
 
@@ -180,6 +181,7 @@ class SetlistEditScreenTest {
     fun swipingAnUnknownEntryRemovesOnlyItAndItSticks() = runVglsUiTest {
         val songs = threeDistinctSongs()
         openSetlistWith(*songs.toTypedArray())
+        songs.forEach { waitForContent(it.name) }
         forgetSong(songs[1])
         waitForContent(UNKNOWN_SONG)
 
