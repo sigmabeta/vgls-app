@@ -160,6 +160,7 @@ class SheetStoreRobustnessTest {
     /** A file system that lets a test act right after the store looks at a path. */
     class HookedFileSystem(delegate: FileSystem) : ForwardingFileSystem(delegate) {
         var afterMetadata: (Path) -> Unit = {}
+
         /** Called with each entry a directory listing yields, before the caller sees it. */
         var afterListed: (Path) -> Unit = {}
         var afterSink: (Path) -> Unit = {}

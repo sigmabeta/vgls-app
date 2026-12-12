@@ -2,8 +2,6 @@ package com.vgleadsheets.uitest
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
-import androidx.room.execSQL
-import androidx.room.useWriterConnection
 import com.vgleadsheets.model.Song
 import com.vgleadsheets.nav.Destination
 import kotlinx.coroutines.flow.first
@@ -53,11 +51,40 @@ internal fun VglsUiTest.appendToSetlist(setlistId: Long, song: Song) = runBlocki
     graph.setlistRepository.addEntry(setlistId, song.id)
 }
 
-/** Reverses the Setlist's running order, as dragging its entries around would. */
+/** Reverses the Setlist's running order, as dragging its entries around in edit mode does. */
 internal fun VglsUiTest.reverseSetlist(setlistId: Long) = runBlocking {
-    graph.userContentDatabase.useWriterConnection {
-        it.execSQL("UPDATE setlist_entry SET position = -position - 1 WHERE setlistId = $setlistId")
+    val entries = graph.setlistRepository.getEntries(setlistId).first()
+    graph.setlistRepository.reorderEntries(setlistId, entries.map { it.id }.reversed())
+}
+
+/** Removes the Setlist's entries, as edit mode's remove does. */
+internal fun VglsUiTest.emptySetlist(setlistId: Long) = runBlocking {
+    graph.setlistRepository.getEntries(setlistId).first().forEach {
+        graph.setlistRepository.removeEntry(setlistId, it.id)
     }
+}
+
+/** Deletes the Setlist, as edit mode's Delete does. */
+internal fun VglsUiTest.deleteSetlist(setlistId: Long) = runBlocking { graph.setlistRepository.delete(setlistId) }
+
+/**
+ * A catalogue Song as the fake API serves it, so a catalog refresh leaves it alone, unless the spec
+ * changes its row ([driftFromCatalog]).
+ */
+internal fun VglsUiTest.catalogSong(): Song {
+    songWith { it.id > 0 }
+    return runBlocking { graph.songRepository.getAllSongs().first() }.first { it.id > 0 }
+}
+
+/** Rewrites the Song's row so it differs from the catalog; the next refresh puts it back and deletes its Sheets. */
+internal fun VglsUiTest.driftFromCatalog(song: Song) = runBlocking {
+    graph.songDataSource.remove(listOf(song.id))
+    graph.songDataSource.insert(listOf(song.copy(pageCount = song.pageCount + 1)))
+}
+
+/** Runs a catalog refresh to the end, as the app's update does. */
+internal fun VglsUiTest.refreshCatalog() = runBlocking {
+    check(graph.dbUpdater.refresh().first()) { "The catalog refresh did not complete." }
 }
 
 /** Opens the Setlist's screen by its route and waits for its offline section. */
@@ -115,14 +142,36 @@ internal fun VglsUiTest.assertSheetsServed(count: Int) {
     assertServedExactly(count)
 }
 
-/** Gives the app time to download anything it wrongly would, then asserts [count] Sheets were served. */
+/** Waits until the server has served [count] Sheets in all, a Sheet fetched again counting again. */
 @OptIn(ExperimentalTestApi::class)
-internal fun VglsUiTest.assertSheetsStillServed(count: Int) {
-    ui.waitForIdle()
-    Thread.sleep(SETTLE_MS)
-    ui.waitForIdle()
-    assertServedExactly(count)
+internal fun VglsUiTest.assertSheetsServedInAll(count: Int) {
+    ui.waitUntil(timeoutMillis = WAIT_MS) { graph.sheetServer.served.size >= count }
+    val served = graph.sheetServer.served.size
+    check(served == count) { "Expected $count Sheets served in all, but $served were." }
 }
+
+/** Asserts [count] Sheets were served, each once, as of now; pair it with [awaitUpkeepSettled]. */
+internal fun VglsUiTest.assertSheetsServedNow(count: Int) = assertServedExactly(count)
+
+/** Asserts the server was asked for exactly [count] Sheets, including any held, failed or cut off. */
+internal fun VglsUiTest.assertSheetsRequested(count: Int) {
+    val requested = graph.sheetServer.requested
+    check(requested == count) { "Expected $count Sheet requests, but there were $requested." }
+}
+
+/** The number of the upkeep's last finished pass, to wait for the next one with [awaitUpkeepSettled]. */
+internal fun VglsUiTest.upkeepPasses(): Int = graph.setlistUpkeep.lastRun.value?.number ?: 0
+
+/**
+ * Waits until the upkeep has finished a pass after pass [after] in which downloads were [allowed] and
+ * the un-paused kept Setlists wanted [wanted] Sheets: by then it has downloaded all it is going to.
+ */
+@OptIn(ExperimentalTestApi::class)
+internal fun VglsUiTest.awaitUpkeepSettled(after: Int, allowed: Boolean, wanted: Int) =
+    ui.waitUntil(timeoutMillis = WAIT_MS) {
+        val run = graph.setlistUpkeep.lastRun.value
+        run != null && run.number > after && run.canDownload == allowed && run.wanted == wanted
+    }
 
 private fun VglsUiTest.assertServedExactly(count: Int) {
     val served = graph.sheetServer.served.toList()
@@ -131,4 +180,3 @@ private fun VglsUiTest.assertServedExactly(count: Int) {
 }
 
 private const val WAIT_MS = 10_000L
-private const val SETTLE_MS = 1_000L

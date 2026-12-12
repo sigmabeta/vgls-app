@@ -62,7 +62,7 @@ class SetlistUpkeepTest {
         networkStatusProvider = AlwaysOnline,
         foreground = foreground,
         scope = scope,
-        dispatchers = SageDispatchers(Dispatchers.Default, Dispatchers.Default, Dispatchers.Default, Dispatchers.Default),
+        dispatchers = Dispatchers.Default.let { SageDispatchers(it, it, it, it) },
         hatchet = BasicHatchet(),
         retryDelay = 10.milliseconds,
     )

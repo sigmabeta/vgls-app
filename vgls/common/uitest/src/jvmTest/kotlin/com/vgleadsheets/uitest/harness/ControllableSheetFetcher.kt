@@ -6,6 +6,7 @@ import kotlinx.coroutines.CompletableDeferred
 import okio.BufferedSink
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The PDF server the UI specs download Sheets from. Every Sheet is a small, real one-page PDF. A spec
@@ -18,13 +19,19 @@ class ControllableSheetFetcher : SheetFetcher {
     private var failing = false
     private val waiting = ArrayDeque<CompletableDeferred<Unit>>()
 
+    private val requests = AtomicInteger()
+
     /** Every Sheet served whole, in the order served. */
     val served: MutableList<SheetFile> = CopyOnWriteArrayList()
+
+    /** How many downloads were asked for, including those held, failed or cut off. */
+    val requested: Int get() = requests.get()
 
     /** How many downloads are waiting for the spec to let them through. */
     val heldCount: Int get() = synchronized(lock) { waiting.size }
 
     override suspend fun fetch(file: SheetFile, sink: BufferedSink) {
+        requests.incrementAndGet()
         val gate = synchronized(lock) {
             if (holding) CompletableDeferred<Unit>().also(waiting::addLast) else null
         }
@@ -59,7 +66,7 @@ class ControllableSheetFetcher : SheetFetcher {
     fun fail(failing: Boolean) = synchronized(lock) { this.failing = failing }
 
     private companion object {
-        /** A minimal one-page PDF: what the store checks for is a non-empty file starting `%PDF-`. */
+        /** A minimal one-page PDF: what the store checks for is `%PDF-` at its start and `%%EOF` at its end. */
         val ONE_PAGE_PDF = listOf(
             "%PDF-1.4",
             "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj",

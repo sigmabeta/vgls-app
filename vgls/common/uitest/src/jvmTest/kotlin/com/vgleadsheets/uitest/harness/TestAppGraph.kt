@@ -33,6 +33,7 @@ import com.vgleadsheets.repository.OfflineRepository
 import com.vgleadsheets.repository.SetlistOfflineRepository
 import com.vgleadsheets.repository.SetlistRepository
 import com.vgleadsheets.repository.SongRepository
+import com.vgleadsheets.repository.DbUpdater
 import com.vgleadsheets.repository.UpdateManager
 import com.vgleadsheets.settings.display.SheetColorManager
 import com.vgleadsheets.settings.display.SheetScrollManager
@@ -121,8 +122,11 @@ interface TestAppGraph : ViewModelGraph {
     val network: ControllableNetworkStatusProvider
     val sheetServer: ControllableSheetFetcher
 
-    /** Keeps the kept Setlists offline; `runVglsUiTest` starts it, as both apps do at launch. */
+    /** Keeps the kept Setlists offline; `runVglsUiTest` starts it, as each app does once its UI is up. */
     val setlistUpkeep: SetlistUpkeep
+
+    /** The catalog refresh, which deletes the stored Sheets of the Songs it changes. */
+    val dbUpdater: DbUpdater
 
     /** The app-lifetime scope; cancelled when the test ends, so no work outlives its test. */
     val coroutineScope: CoroutineScope

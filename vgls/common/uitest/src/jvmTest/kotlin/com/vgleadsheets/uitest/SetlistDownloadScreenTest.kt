@@ -1,8 +1,10 @@
 package com.vgleadsheets.uitest
 
+import com.vgleadsheets.downloader.offlineSheetFiles
 import com.vgleadsheets.uitest.SetlistDownloadText.CANCEL
 import com.vgleadsheets.uitest.SetlistDownloadText.DOWNLOAD
 import com.vgleadsheets.uitest.SetlistDownloadText.DOWNLOADED
+import com.vgleadsheets.uitest.SetlistDownloadText.NOTHING
 import com.vgleadsheets.uitest.SetlistDownloadText.RESUME
 import com.vgleadsheets.uitest.SetlistDownloadText.STOP
 import com.vgleadsheets.uitest.SetlistDownloadText.WAITING
@@ -14,8 +16,9 @@ import kotlin.test.Test
 
 /**
  * Download Setlist, on the Setlist screen: it downloads every part of every Song into the shared
- * store and keeps that set complete while the app is open, waiting for a connection when there is
- * none; Cancel pauses it until Resume, and Stop keeping offline releases it without deleting files.
+ * store and keeps that set complete while the app is open (through edits and catalog refreshes),
+ * waiting for a connection when there is none; Cancel pauses it until Resume, and Stop keeping
+ * offline or deleting the Setlist releases it without deleting files.
  */
 class SetlistDownloadScreenTest {
     @Test
@@ -42,12 +45,14 @@ class SetlistDownloadScreenTest {
         val setlist = seedSetlist(song)
         setOnline(false)
         openSetlist(setlist)
+        val passes = upkeepPasses()
 
         clickCta(DOWNLOAD)
 
         assertExistsWhenShown(WAITING)
         assertCtaDisplayed(CANCEL)
-        assertSheetsStillServed(0)
+        awaitUpkeepSettled(after = passes, allowed = false, wanted = SHEETS_PER_SONG)
+        assertSheetsServedNow(0)
 
         setOnline(true)
 
@@ -71,9 +76,14 @@ class SetlistDownloadScreenTest {
         assertExistsWhenShown(paused(2, SHEETS_PER_SONG))
         assertCtaDisplayed(RESUME)
         releaseAllDownloads()
+        val offline = upkeepPasses()
         setOnline(false)
+        awaitUpkeepSettled(after = offline, allowed = false, wanted = 0)
+        val online = upkeepPasses()
         setOnline(true)
-        assertSheetsStillServed(2)
+        awaitUpkeepSettled(after = online, allowed = true, wanted = 0)
+        assertSheetsServedNow(2)
+        assertSheetsRequested(3)
         assertExistsWhenShown(paused(2, SHEETS_PER_SONG))
     }
 
@@ -112,21 +122,23 @@ class SetlistDownloadScreenTest {
     }
 
     @Test
-    fun aRepeatOrAReorderDownloadsNothing() = runVglsUiTest {
+    fun aReorderOrARepeatDuringADownloadRestartsNothing() = runVglsUiTest {
         val (first, second) = songsWithSevenSheets(2)
         val setlist = seedSetlist(first, second)
+        holdDownloads()
         openSetlist(setlist)
         clickCta(DOWNLOAD)
-        assertExistsWhenShown(DOWNLOADED)
-        assertSheetsServed(2 * SHEETS_PER_SONG)
+        awaitHeldDownload()
 
         reverseSetlist(setlist)
         assertDisplayedFromTopToBottom(second.name, first.name)
         appendToSetlist(setlist, first)
         awaitDisplayedTimes(first.name, 2)
+        releaseAllDownloads()
 
-        assertSheetsStillServed(2 * SHEETS_PER_SONG)
         assertExistsWhenShown(DOWNLOADED)
+        assertSheetsServed(2 * SHEETS_PER_SONG)
+        assertSheetsRequested(2 * SHEETS_PER_SONG)
     }
 
     @Test
@@ -147,9 +159,11 @@ class SetlistDownloadScreenTest {
         openSetlist(overlapping)
         assertExistsWhenShown(DOWNLOADED)
         openSetlist(released)
+        val passes = upkeepPasses()
         clickCta(DOWNLOAD)
         assertExistsWhenShown(DOWNLOADED)
-        assertSheetsStillServed(2 * SHEETS_PER_SONG)
+        awaitUpkeepSettled(after = passes, allowed = true, wanted = 2 * SHEETS_PER_SONG)
+        assertSheetsServedNow(2 * SHEETS_PER_SONG)
     }
 
     @Test
@@ -182,5 +196,84 @@ class SetlistDownloadScreenTest {
         setOnline(true)
         assertExistsWhenShown(DOWNLOADED)
         assertSheetsServed(SHEETS_PER_SONG)
+    }
+
+    @Test
+    fun aRefreshThatDeletesAKeptSetlistsSheetsFetchesThemAgain() = runVglsUiTest {
+        val song = catalogSong()
+        val sheets = song.offlineSheetFiles().size
+        val setlist = seedSetlist(song)
+        openSetlist(setlist)
+        clickCta(DOWNLOAD)
+        assertExistsWhenShown(DOWNLOADED)
+        assertSheetsServed(sheets)
+        driftFromCatalog(song)
+        holdDownloads()
+
+        refreshCatalog()
+
+        assertExistsWhenShown(downloading(0, sheets))
+        releaseAllDownloads()
+        assertExistsWhenShown(DOWNLOADED)
+        assertSheetsServedInAll(2 * sheets)
+    }
+
+    @Test
+    fun aCancelledSetlistWithEverySheetInReadsDownloadedAndCanBeResumed() = runVglsUiTest {
+        val (song) = songsWithSevenSheets(1)
+        val cancelled = seedSetlist(song)
+        val other = seedSetlist(song)
+        holdDownloads()
+        openSetlist(cancelled)
+        clickCta(DOWNLOAD)
+        awaitHeldDownload()
+        clickCta(CANCEL)
+        assertExistsWhenShown(paused(0, SHEETS_PER_SONG))
+        releaseAllDownloads()
+
+        openSetlist(other)
+        clickCta(DOWNLOAD)
+        assertExistsWhenShown(DOWNLOADED)
+        openSetlist(cancelled)
+
+        assertExistsWhenShown(DOWNLOADED)
+        assertCtaDisplayed(RESUME)
+    }
+
+    @Test
+    fun aSetlistOfUnknownSongsOrNoEntriesHasNothingToDownload() = runVglsUiTest {
+        val (known, vanished) = songsWithSevenSheets(2)
+        val unknownOnly = seedSetlist(vanished)
+        forgetSong(vanished)
+        openSetlist(unknownOnly)
+        clickCta(DOWNLOAD)
+        assertExistsWhenShown(NOTHING)
+        assertExistsWhenShown(unknownSkipped(1))
+
+        val emptied = seedSetlist(known)
+        openSetlist(emptied)
+        clickCta(DOWNLOAD)
+        assertExistsWhenShown(DOWNLOADED)
+        emptySetlist(emptied)
+
+        assertExistsWhenShown(NOTHING)
+    }
+
+    @Test
+    fun deletingAKeptSetlistStopsItsDownload() = runVglsUiTest {
+        val (song) = songsWithSevenSheets(1)
+        val setlist = seedSetlist(song)
+        holdDownloads()
+        openSetlist(setlist)
+        clickCta(DOWNLOAD)
+        awaitHeldDownload()
+        val passes = upkeepPasses()
+
+        deleteSetlist(setlist)
+
+        awaitUpkeepSettled(after = passes, allowed = true, wanted = 0)
+        releaseAllDownloads()
+        assertSheetsServedNow(0)
+        assertSheetsRequested(1)
     }
 }

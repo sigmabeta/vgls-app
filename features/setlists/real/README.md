@@ -23,8 +23,11 @@
   and `SetlistEditItems.kt`, away from the reading path.
   Above the entries, the **offline section** (`SetlistOfflineSection.kt`, `SetlistOfflineAction`):
   **Download Setlist** until the Setlist is kept offline, then its status (Waiting for connection,
-  Downloading x of y, Paused, Downloaded, or failed Sheets; unknown Songs skipped) with Cancel or
-  Resume and Stop keeping offline. It reads and drives `SetlistOfflineKeeper`, whose upkeep runs app-wide.
+  Downloading x of y, Paused, Downloaded, Nothing to download, or failed Sheets; unknown Songs
+  skipped) with Cancel or Resume and Stop keeping offline. It reads and drives `SetlistOfflineKeeper`,
+  whose upkeep (`SetlistUpkeep`) runs app-wide but only while the app is open: Android starts it when
+  the first Activity is created and downloads only while an Activity is started, so a process
+  started for WorkManager or a broadcast never touches Setlists; desktop starts it from `main()`.
 
 Both are Metro-contributed assisted ViewModels with a `Factory`; the shell maps `setlists`,
 `setlists/<id>` and `setlists/pick/<songId>` to them in `VglsScreens.kt`. Rows use each **entry's**

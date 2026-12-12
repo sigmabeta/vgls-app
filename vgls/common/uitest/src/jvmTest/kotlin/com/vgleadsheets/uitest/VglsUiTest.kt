@@ -75,7 +75,7 @@ import net.sigmabeta.sage.testing.uitest.runSageUiTest
 @OptIn(ExperimentalTestApi::class)
 fun runVglsUiTest(block: VglsUiTest.() -> Unit) {
     val graph = createTestAppGraph()
-    // What both apps start with the process.
+    // What each app starts once its UI is up.
     graph.setlistUpkeep.start()
     try {
         runSageUiTest(create = { compose -> VglsUiTest(compose, graph) }, block = block)

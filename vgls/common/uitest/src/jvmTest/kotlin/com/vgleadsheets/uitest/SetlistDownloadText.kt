@@ -8,6 +8,7 @@ internal object SetlistDownloadText {
     const val STOP = "Stop keeping offline"
     const val WAITING = "Waiting for connection"
     const val DOWNLOADED = "Downloaded"
+    const val NOTHING = "Nothing to download"
 
     fun downloading(done: Int, of: Int) = "Downloading $done of $of"
     fun paused(done: Int, of: Int) = "Paused · $done of $of downloaded"

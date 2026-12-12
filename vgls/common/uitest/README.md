@@ -20,9 +20,10 @@ in both places.
   real Sheet store over a PDF server a spec can hold, release and fail
   (`harness/ControllableSheetFetcher.kt`), and an image loader that draws a flat colour
   (`harness/FakeImageLoader.kt`). One graph per test. `runVglsUiTest` starts the Setlist upkeep, as
-  both apps do at launch.
-- `SetlistDownloadVerbs.kt`: the Download Setlist specs' verbs (seeding Setlists, the network
-  switch, holding and counting downloads).
+  each app does once its UI is up, and the test app always counts as in the foreground.
+- `SetlistDownloadVerbs.kt`: the Download Setlist specs' verbs (seeding and editing Setlists, the
+  network switch, catalog refreshes, holding and counting downloads). A spec that checks nothing more
+  downloads waits for the upkeep's next finished pass (`awaitUpkeepSettled`), never for a fixed time.
 - `src/jvmTest/desktop` (desktop only, not mirrored): in-memory databases on the bundled SQLite driver,
   and Coil's desktop platform context.
 - `src/androidDeviceTest` (device only): the instrumentation's target `Context`, and in-memory
