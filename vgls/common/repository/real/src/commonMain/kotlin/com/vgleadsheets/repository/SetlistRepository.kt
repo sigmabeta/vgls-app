@@ -58,8 +58,30 @@ class SetlistRepository(
 
     /** Appends [songId] to the end of the Setlist's running order and marks it updated. */
     suspend fun addEntry(setlistId: Long, songId: Long) {
-        setlistDataSource.addEntry(setlistId, songId, timeProvider.now().toEpochMilliseconds())
+        setlistDataSource.addEntry(setlistId, songId, now())
     }
+
+    /** Renames the Setlist with [id] to [name] and marks it updated. */
+    suspend fun rename(id: Long, name: String) {
+        setlistDataSource.renameSetlist(id, name, now())
+    }
+
+    /** Rewrites the running order of the Setlist with [setlistId] to [entryIdsInOrder]. */
+    suspend fun reorderEntries(setlistId: Long, entryIdsInOrder: List<Long>) {
+        setlistDataSource.reorderEntries(setlistId, entryIdsInOrder, now())
+    }
+
+    /** Removes the single entry [entryId] from the Setlist with [setlistId] and marks it updated. */
+    suspend fun removeEntry(setlistId: Long, entryId: Long) {
+        setlistDataSource.removeEntry(setlistId, entryId, now())
+    }
+
+    /** Deletes the Setlist with [id], entries and all. */
+    suspend fun delete(id: Long) {
+        setlistDataSource.deleteSetlist(id)
+    }
+
+    private fun now() = timeProvider.now().toEpochMilliseconds()
 
     private suspend fun insertSetlist(
         defaultName: (Int) -> String,

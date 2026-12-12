@@ -13,6 +13,7 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appcomm.LCE
@@ -50,6 +51,38 @@ class SetlistViewModel(
         when (action) {
             is SageAction.InitWithId -> start(idArg)
             is SetlistAction.EntryClicked -> openEntry(action.entryId)
+            else -> handleEditAction(action)
+        }
+    }
+
+    /**
+     * Edit mode lives in its own state and reducer (`SetlistEditReducer.kt`); this is only the hook
+     * that re-emits the state and persists what the reducer asked for.
+     */
+    private fun handleEditAction(action: SageAction) {
+        val current = internalUiState.value
+        val entryIds = (current.entries as? LCE.Content)?.data?.map { it.id }.orEmpty()
+        val outcome = reduceSetlistEdit(action, current.edit, entryIds)
+        updateState { it.copy(edit = outcome.edit) }
+        outcome.command?.let(::persist)
+    }
+
+    private fun persist(command: SetlistEditCommand) {
+        scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
+            when (command) {
+                is SetlistEditCommand.Rename -> setlistRepository.rename(idArg, command.name)
+
+                is SetlistEditCommand.Reorder ->
+                    setlistRepository.reorderEntries(idArg, command.entryIdsInOrder)
+
+                is SetlistEditCommand.RemoveEntry ->
+                    setlistRepository.removeEntry(idArg, command.entryId)
+
+                SetlistEditCommand.Delete -> {
+                    setlistRepository.delete(idArg)
+                    emitEvent(SageEvent.NavigateBack(javaClass.simpleName))
+                }
+            }
         }
     }
 

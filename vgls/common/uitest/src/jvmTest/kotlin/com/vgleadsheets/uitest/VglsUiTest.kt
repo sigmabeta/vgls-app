@@ -101,6 +101,9 @@ class VglsUiTest internal constructor(
     /** The window the shell is hosted in; [setWindowSize] resizes it. */
     internal val window = TestWindow()
 
+    /** The Compose scene, for the verbs that live in files of their own (see `SetlistEditVerbs.kt`). */
+    internal val scene: ComposeUiTest get() = compose
+
     /** The viewer's ViewModel, once the viewer has opened, so a spec can read its state. */
     private var viewerViewModel: ViewerViewModel? = null
 
