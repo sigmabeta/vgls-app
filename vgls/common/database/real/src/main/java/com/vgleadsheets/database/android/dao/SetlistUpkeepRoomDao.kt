@@ -1,18 +1,20 @@
 package com.vgleadsheets.database.android.dao
 
 import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import com.vgleadsheets.database.android.enitity.SetlistEntity
 import com.vgleadsheets.database.android.enitity.SetlistEntryEntity
 import com.vgleadsheets.database.android.enitity.SetlistUpkeepEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface SetlistUpkeepRoomDao {
-    /** Keeps a Setlist offline; a Setlist already kept keeps its row, and so its paused state. */
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insert(entity: SetlistUpkeepEntity)
+    /**
+     * Keeps a Setlist offline, from [timeMs]. A Setlist already kept keeps its row, and so its paused
+     * state; a Setlist that no longer exists (deleted a moment ago) gets none.
+     */
+    @Query(QUERY_KEEP)
+    suspend fun keep(setlistId: Long, timeMs: Long)
 
     @Query(QUERY_SET_PAUSED)
     suspend fun setPaused(setlistId: Long, paused: Boolean)
@@ -30,6 +32,10 @@ interface SetlistUpkeepRoomDao {
     companion object {
         private const val TABLE = SetlistUpkeepEntity.TABLE
         private const val TABLE_ENTRY = SetlistEntryEntity.TABLE
+        private const val TABLE_SETLIST = SetlistEntity.TABLE
+
+        const val QUERY_KEEP = "INSERT OR IGNORE INTO $TABLE (setlistId, paused, requestedAt) " +
+            "SELECT id, 0, :timeMs FROM $TABLE_SETLIST WHERE id = :setlistId"
 
         const val QUERY_SET_PAUSED = "UPDATE $TABLE SET paused = :paused WHERE setlistId = :setlistId"
         const val QUERY_DELETE = "DELETE FROM $TABLE WHERE setlistId = :setlistId"

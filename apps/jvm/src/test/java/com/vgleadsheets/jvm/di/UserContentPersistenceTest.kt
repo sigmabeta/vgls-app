@@ -278,6 +278,18 @@ class UserContentPersistenceTest {
         }
     }
 
+    @Test
+    fun keepingASetlistThatWasJustDeletedKeepsNothing() = runBlocking {
+        UserContentStore.open(file).use { store ->
+            val id = store.setlists.createSetlist(::defaultName)
+            store.setlists.delete(id)
+
+            store.setlistOffline.keep(id)
+
+            assertEquals(emptyList<Long>(), store.setlistOffline.getKept().first().map { it.setlistId })
+        }
+    }
+
     private fun defaultName(number: Int) = "Setlist $number"
 
     private fun writeOfflineGamesDatabase(file: File) = withConnection(file) { connection ->

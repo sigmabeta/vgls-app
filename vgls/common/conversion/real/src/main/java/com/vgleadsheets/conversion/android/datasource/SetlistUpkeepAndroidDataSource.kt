@@ -1,7 +1,6 @@
 package com.vgleadsheets.conversion.android.datasource
 
 import com.vgleadsheets.database.android.dao.SetlistUpkeepRoomDao
-import com.vgleadsheets.database.android.enitity.SetlistUpkeepEntity
 import com.vgleadsheets.database.source.SetlistUpkeepDataSource
 import com.vgleadsheets.model.setlist.SetlistUpkeep
 import kotlinx.coroutines.flow.map
@@ -21,9 +20,7 @@ class SetlistUpkeepAndroidDataSource(
             }
         }
 
-    override suspend fun keep(setlistId: Long, timeMs: Long) = roomImpl.insert(
-        SetlistUpkeepEntity(setlistId = setlistId, paused = false, requestedAt = timeMs)
-    )
+    override suspend fun keep(setlistId: Long, timeMs: Long) = roomImpl.keep(setlistId, timeMs)
 
     override suspend fun setPaused(setlistId: Long, paused: Boolean) = roomImpl.setPaused(setlistId, paused)
 
