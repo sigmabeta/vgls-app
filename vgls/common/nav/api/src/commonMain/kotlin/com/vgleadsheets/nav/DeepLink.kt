@@ -14,7 +14,8 @@ import net.sigmabeta.sage.nav.ArgType
  * - Query strings, fragments, empty segments (including a trailing slash), whitespace and extra
  *   segments are rejected rather than ignored.
  * - A first id must be a positive decimal number that fits in a Long; a viewer page is a decimal
- *   number from 0 that fits in an Int (it is a page index). No signs, no overflow.
+ *   number from 0 that fits in an Int (it is a page index), and the Setlist reader's entry is an id.
+ *   No signs, no overflow.
  * - Ids are re-rendered from their parsed value, so `games/007` yields `games/7`.
  */
 object DeepLink {
@@ -62,8 +63,8 @@ object DeepLink {
 
             else -> {
                 val id = parseId(args[0])
-                val page = parsePage(args[1])
-                if (id != null && page != null) destination.forTwoArgs(id, page) else null
+                val second = if (destination == Destination.SETLIST_READER) parseId(args[1]) else parsePage(args[1])
+                if (id != null && second != null) destination.forTwoArgs(id, second) else null
             }
         }
     }

@@ -20,6 +20,12 @@ enum class Destination(
     COMPOSER_DETAIL("composers", ArgType.LONG),
     COMPOSERS_LIST("composers", ArgType.NONE),
     SONG_VIEWER("songs/viewer", ArgType.TWO),
+
+    /**
+     * The reader on one Setlist entry: Setlist id, then entry id. Under `songs/viewer` so the viewer's
+     * chrome hiding applies to it too.
+     */
+    SETLIST_READER("songs/viewer/setlist", ArgType.TWO),
     SONG_DETAIL("songs", ArgType.LONG),
     SONGS_LIST("songs", ArgType.NONE),
     DIFFICULTY_LIST("difficulties", ArgType.NONE),

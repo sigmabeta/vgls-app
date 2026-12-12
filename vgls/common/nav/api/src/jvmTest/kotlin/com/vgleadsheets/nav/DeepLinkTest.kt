@@ -21,6 +21,7 @@ class DeepLinkTest {
         Destination.COMPOSER_DETAIL to "composers/7",
         Destination.COMPOSERS_LIST to "composers",
         Destination.SONG_VIEWER to "songs/viewer/7/9",
+        Destination.SETLIST_READER to "songs/viewer/setlist/7/9",
         Destination.SONG_DETAIL to "songs/7",
         Destination.SONGS_LIST to "songs",
         Destination.DIFFICULTY_LIST to "difficulties",
@@ -61,7 +62,8 @@ class DeepLinkTest {
             val route = when (dest.argType) {
                 ArgType.NONE -> dest.noArgs()
                 ArgType.LONG -> dest.forId(42)
-                else -> dest.forTwoArgs(42, 0)
+                // The Setlist reader's second argument is an entry id, which starts at 1.
+                else -> dest.forTwoArgs(42, if (dest == Destination.SETLIST_READER) 43 else 0)
             }
             assertEquals("round trip for $dest", route, DeepLink.parse("vgleadsheets://$route"))
         }
@@ -103,6 +105,9 @@ class DeepLinkTest {
             "vgleadsheets://songs/viewer",
             "vgleadsheets://songs/viewer/7",
             "vgleadsheets://songs/viewer/7/9/1",
+            "vgleadsheets://songs/viewer/setlist",
+            "vgleadsheets://songs/viewer/setlist/7",
+            "vgleadsheets://songs/viewer/setlist/7/9/1",
             "vgleadsheets://tags/value",
             "vgleadsheets://tags/value/7/1",
             "vgleadsheets://offline/updates/1",
@@ -127,6 +132,9 @@ class DeepLinkTest {
             "vgleadsheets://songs/viewer/7/-1",
             "vgleadsheets://songs/viewer/7/2147483648",
             "vgleadsheets://songs/viewer/0/1",
+            "vgleadsheets://songs/viewer/setlist/0/1",
+            "vgleadsheets://songs/viewer/setlist/7/0",
+            "vgleadsheets://songs/viewer/setlist/7/-1",
         ).forEach { assertNull(it, DeepLink.parse(it)) }
     }
 
@@ -143,6 +151,19 @@ class DeepLinkTest {
     @Test
     fun viewerPageMayBeZero() {
         assertEquals("songs/viewer/7/0", DeepLink.parse("vgleadsheets://songs/viewer/7/0"))
+    }
+
+    @Test
+    fun aSetlistEntryIdIsAnIdNotAPage() {
+        assertEquals(
+            "songs/viewer/setlist/7/9223372036854775807",
+            DeepLink.parse("vgleadsheets://songs/viewer/setlist/7/9223372036854775807"),
+        )
+    }
+
+    @Test
+    fun theSetlistReaderIsNotMistakenForTheViewer() {
+        assertNull(DeepLink.parse("vgleadsheets://songs/viewer/setlist/7"))
     }
 
     @Test
