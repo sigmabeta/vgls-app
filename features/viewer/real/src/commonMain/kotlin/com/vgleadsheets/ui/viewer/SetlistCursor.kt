@@ -15,8 +15,8 @@ fun TurnDirection.opposite(): TurnDirection = when (this) {
 /**
  * Where the reader is in a Setlist: [entryId], the entry it shows, among the entries it can open, in
  * running order. An entry whose Song left the catalog, and one [skipped] for this reading pass, are
- * left out: a Turn past either end of the shown entry's Sheet goes to its [neighbour]; there is none
- * past the Setlist's first or last readable entry.
+ * left out: the reader's strip holds the [readable] entries' Sheets, and the shown entry's [neighbour]
+ * either way is the readable entry next to it; there is none past the Setlist's first or last.
  */
 data class SetlistCursor(
     private val entries: List<SetlistEntry>,
