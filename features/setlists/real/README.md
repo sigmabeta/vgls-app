@@ -51,6 +51,8 @@ own id as `dataId`, so a repeated Song stays two distinct rows.
 ## Tests
 
 The screens are covered by the UI specs in `:vgls:common:uitest` (`SetlistsScreenTest`,
-`SetlistEntriesScreenTest`, `SetlistEditScreenTest`, `SetlistDownloadScreenTest`); the edit
-reducer by `SetlistEditReducerTest` in this module; entry and offline-request storage, including
-rename, reorder, removal and delete, by `UserContentPersistenceTest` in `:apps:jvm`.
+`SetlistEntriesScreenTest`, `SetlistEditScreenTest`, `SetlistDownloadScreenTest`,
+`SetlistRetentionScreenTest`); the edit reducer by `SetlistEditReducerTest` in this module; entry
+and offline-request storage, including rename, reorder, removal and delete, by
+`UserContentPersistenceTest` in `:apps:jvm`; keeping the last readable Sheets through refreshes
+and failed downloads (ADR 0004) by `SheetRetentionTest` in `:apps:jvm`.

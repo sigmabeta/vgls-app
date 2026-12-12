@@ -24,7 +24,10 @@ in both places.
   that is online until a spec switches it off (`harness/ControllableNetworkStatusProvider.kt`), the
   real Sheet store over a PDF server a spec can hold, release and fail
   (`harness/ControllableSheetFetcher.kt`), and an image loader that draws a flat colour
-  (`harness/FakeImageLoader.kt`). One graph per test. `runVglsUiTest` starts the Setlist upkeep, as
+  (`harness/FakeImageLoader.kt`). Sheets open as flat-colour Pages with the catalogue's Page count
+  (`harness/FlatColourSheetDecoderSource.kt`), unless a spec calls `readFromStore()` on it: then
+  they open as the app opens them, from the store's readable copy (or a download, which fails
+  offline), with the Pages of the file opened. One graph per test. `runVglsUiTest` starts the Setlist upkeep, as
   each app does once its UI is up, and the test app always counts as in the foreground.
 - `SetlistDownloadVerbs.kt`: the Download Setlist specs' verbs (seeding and editing Setlists, the
   network switch, catalog refreshes, holding and counting downloads). A spec that checks nothing more
