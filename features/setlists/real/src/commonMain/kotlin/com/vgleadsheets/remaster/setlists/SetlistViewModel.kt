@@ -2,6 +2,8 @@ package com.vgleadsheets.remaster.setlists
 
 import com.vgleadsheets.analytics.VglsAnalyticsScreen
 import com.vgleadsheets.model.setlist.Setlist
+import com.vgleadsheets.model.setlist.SetlistEntry
+import com.vgleadsheets.nav.Destination
 import com.vgleadsheets.repository.SetlistRepository
 import com.vgleadsheets.viewmodel.list.VglsListViewModel
 import dev.zacsweers.metro.Assisted
@@ -15,6 +17,7 @@ import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.appcomm.SageAction
+import net.sigmabeta.sage.appcomm.SageEvent
 import net.sigmabeta.sage.appcomm.asLce
 import net.sigmabeta.sage.coroutines.SageDispatchers
 import net.sigmabeta.sage.debug.ShowDebugProvider
@@ -45,8 +48,14 @@ class SetlistViewModel(
 
     override fun handleAction(action: SageAction) {
         when (action) {
-            is SageAction.InitWithId -> collectSetlist(action.id)
+            is SageAction.InitWithId -> start(idArg)
+            is SetlistAction.EntryClicked -> openEntry(action.songId)
         }
+    }
+
+    private fun start(id: Long) {
+        collectSetlist(id)
+        collectEntries(id)
     }
 
     private fun collectSetlist(id: Long) {
@@ -57,9 +66,33 @@ class SetlistViewModel(
             .runInBackground()
     }
 
+    private fun collectEntries(id: Long) {
+        updateEntries(LCE.Loading(LOAD_OPERATION_ENTRIES))
+        setlistRepository.getEntries(id)
+            .asLce(LOAD_OPERATION_ENTRIES)
+            .onEach(::updateEntries)
+            .runInBackground()
+    }
+
+    /** Opens the entry's Song. The reader stub takes a Song and a Page; Setlist context comes later. */
+    private fun openEntry(songId: Long) {
+        emitEvent(
+            SageEvent.NavigateTo(
+                Destination.SONG_VIEWER.forTwoArgs(songId, FIRST_PAGE),
+                Destination.SETLIST_DETAIL.name,
+            )
+        )
+    }
+
     private fun updateSetlist(setlist: LCE<Setlist?>) {
         updateState {
             it.copy(setlist = setlist)
+        }
+    }
+
+    private fun updateEntries(entries: LCE<List<SetlistEntry>>) {
+        updateState {
+            it.copy(entries = entries)
         }
     }
 
@@ -72,5 +105,7 @@ class SetlistViewModel(
 
     companion object {
         private const val LOAD_OPERATION_SETLIST = "setlists.detail"
+        private const val LOAD_OPERATION_ENTRIES = "setlists.detail.entries"
+        private const val FIRST_PAGE = 0L
     }
 }

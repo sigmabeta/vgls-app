@@ -14,14 +14,26 @@ import net.sigmabeta.sage.list.ListState
 import net.sigmabeta.sage.ui.Icon
 import net.sigmabeta.sage.ui.StringProvider
 
-/** The Setlists index: New Setlist, then every Setlist, most recently updated first. */
+/**
+ * The Setlists index: New Setlist, then every Setlist, most recently updated first.
+ *
+ * With [pendingSongId] set, the same screen is the Add-to-Setlist picker: the title changes, and
+ * tapping a Setlist (or New Setlist) appends that Song instead of opening the Setlist.
+ */
 data class SetlistsState(
     val setlists: LCE<List<Setlist>> = LCE.Uninitialized,
+    val pendingSongId: Long? = null,
 ) : ListState() {
     override val columnType = ColumnType.One
 
     override fun title(stringProvider: StringProvider) = TitleBarModel(
-        title = stringProvider.getString(VglsStringId.SCREEN_TITLE_SETLISTS)
+        title = stringProvider.getString(
+            if (pendingSongId == null) {
+                VglsStringId.SCREEN_TITLE_SETLISTS
+            } else {
+                VglsStringId.SCREEN_TITLE_SETLIST_PICKER
+            }
+        )
     )
 
     override fun toListItems(stringProvider: StringProvider): List<ListModel> = listOf(

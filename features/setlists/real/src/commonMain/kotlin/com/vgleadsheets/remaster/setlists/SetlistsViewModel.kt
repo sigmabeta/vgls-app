@@ -1,16 +1,17 @@
 package com.vgleadsheets.remaster.setlists
 
-import androidx.lifecycle.ViewModel
 import com.vgleadsheets.analytics.VglsAnalyticsScreen
 import com.vgleadsheets.model.setlist.Setlist
 import com.vgleadsheets.nav.Destination
 import com.vgleadsheets.repository.SetlistRepository
 import com.vgleadsheets.strings.VglsStringId
 import com.vgleadsheets.viewmodel.list.VglsListViewModel
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesIntoMap
-import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.binding
-import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
+import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import net.sigmabeta.sage.analytics.Analytics
@@ -26,10 +27,13 @@ import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.ui.StringProvider
 
-@ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
-@ViewModelKey
-@Inject
+/**
+ * The Setlists index, and the Add-to-Setlist picker: [pendingSongId] is the Song being added to a
+ * Setlist, or null for the plain index.
+ */
+@AssistedInject
 class SetlistsViewModel(
+    @Assisted private val pendingSongId: Long?,
     override val stringProvider: StringProvider,
     override val analytics: Analytics,
     override val hatchet: Hatchet,
@@ -41,7 +45,7 @@ class SetlistsViewModel(
 ) : VglsListViewModel<SetlistsState>() {
     override val screenIdentifier = VglsAnalyticsScreen.LIST_SETLIST
 
-    override fun initialState() = SetlistsState()
+    override fun initialState() = SetlistsState(pendingSongId = pendingSongId)
 
     init {
         sendAction(SageAction.InitNoArgs)
@@ -51,7 +55,7 @@ class SetlistsViewModel(
         when (action) {
             is SageAction.InitNoArgs -> collectSetlists()
             is SetlistsAction.NewSetlistClicked -> onNewSetlistClicked()
-            is SetlistsAction.SetlistClicked -> openSetlist(action.id)
+            is SetlistsAction.SetlistClicked -> onSetlistClicked(action.id)
         }
     }
 
@@ -64,12 +68,42 @@ class SetlistsViewModel(
     }
 
     private fun onNewSetlistClicked() {
+        val songId = pendingSongId
         scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
-            val id = setlistRepository.createSetlist { number ->
-                stringProvider.getStringOneInt(VglsStringId.SETLIST_DEFAULT_NAME, number)
+            if (songId == null) {
+                openSetlist(setlistRepository.createSetlist(::defaultName))
+            } else {
+                val setlist = setlistRepository.createSetlistWithSong(songId, ::defaultName)
+                confirmAddedTo(setlist.name)
             }
-            openSetlist(id)
         }
+    }
+
+    private fun onSetlistClicked(id: Long) {
+        val songId = pendingSongId ?: return openSetlist(id)
+        val name = setlistName(id) ?: return
+        scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
+            setlistRepository.addEntry(id, songId)
+            confirmAddedTo(name)
+        }
+    }
+
+    private fun setlistName(id: Long): String? {
+        val setlists = internalUiState.value.setlists
+        return (setlists as? LCE.Content)?.data?.firstOrNull { it.id == id }?.name
+    }
+
+    /** Confirms the append, then returns to the Screen that asked for the picker. */
+    private fun confirmAddedTo(name: String) {
+        emitEvent(
+            SageEvent.ShowSnackbar(
+                message = stringProvider.getStringOneArg(VglsStringId.SETLIST_ADDED, name),
+                withDismissAction = false,
+                actionDetails = null,
+                source = Destination.SETLISTS.name,
+            )
+        )
+        emitEvent(SageEvent.NavigateBack(javaClass.simpleName))
     }
 
     private fun openSetlist(id: Long) {
@@ -81,10 +115,20 @@ class SetlistsViewModel(
         )
     }
 
+    private fun defaultName(number: Int) =
+        stringProvider.getStringOneInt(VglsStringId.SETLIST_DEFAULT_NAME, number)
+
     private fun updateSetlists(setlists: LCE<List<Setlist>>) {
         updateState {
             it.copy(setlists = setlists)
         }
+    }
+
+    @AssistedFactory
+    @ManualViewModelAssistedFactoryKey
+    @ContributesIntoMap(AppScope::class)
+    fun interface Factory : ManualViewModelAssistedFactory {
+        fun create(@Assisted pendingSongId: Long?): SetlistsViewModel
     }
 
     companion object {

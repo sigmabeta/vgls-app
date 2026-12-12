@@ -12,12 +12,15 @@ import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -51,6 +54,7 @@ import com.vgleadsheets.uitest.harness.createTestAppGraph
 import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
 import kotlinx.coroutines.cancel
 import net.sigmabeta.sage.components.IconNameListModel
+import net.sigmabeta.sage.components.ImageNameCaptionListModel
 import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.testing.uitest.SageUiTest
 import net.sigmabeta.sage.testing.uitest.runSageUiTest
@@ -248,6 +252,47 @@ class VglsUiTest internal constructor(
         }
     }
 
+    /**
+     * Opens [song]'s detail screen by its route, as a deep link does, and waits for it. The
+     * Add-to-Setlist action is unique to Song detail, so it stands for "the screen is up".
+     */
+    fun openSongDetail(song: Song) {
+        waitForContent(NAV_HOME_LABEL)
+        compose.runOnUiThread {
+            graph.eventDispatcher.sendEvent(
+                SageEvent.NavigateTo(Destination.SONG_DETAIL.forId(song.id), source = "uitest"),
+            )
+        }
+        waitForContent(ADD_TO_SETLIST)
+    }
+
+    /** Asserts that [labels] are all shown, top to bottom in the order given. */
+    fun assertDisplayedFromTopToBottom(vararg labels: String) {
+        labels.forEach(::waitForContent)
+        compose.waitForIdle()
+        val tops = labels.map { label ->
+            compose.onAllNodesWithText(label).onFirst().fetchSemanticsNode().boundsInRoot.top
+        }
+        tops.zipWithNext().forEachIndexed { index, (above, below) ->
+            if (above >= below) {
+                throw AssertionError(
+                    "${labels[index]} should be above ${labels[index + 1]} " +
+                        "(${labels.joinToString()} at $tops)"
+                )
+            }
+        }
+    }
+
+    /** Asserts that exactly [count] nodes show [text], at least one of them on screen. */
+    fun assertDisplayedTimes(text: String, count: Int) {
+        waitForContent(text)
+        compose.onAllNodesWithText(text).assertCountEquals(count)
+    }
+
+    /** Asserts that a Song row (thumbnail + name + caption) is on screen. */
+    fun assertImageNameCaptionItemDisplayed(name: String, caption: String? = null) =
+        assertItemDisplayed(ImageNameCaptionListModel::class, listOfNotNull(name, caption))
+
     /** Presses [key] on the viewer's page strip. */
     fun pressViewerKey(key: ViewerKey) {
         strip().performKeyInput { pressKey(key.key) }
@@ -390,6 +435,12 @@ class VglsUiTest internal constructor(
 
         /** The title Home shows once the shell is up. */
         const val APP_NAME = "VGLeadSheets"
+
+        /** The navigation rail's Home tab, present on every screen once the shell is up. */
+        const val NAV_HOME_LABEL = "Home"
+
+        /** The Song detail action that opens the Setlist picker; only Song detail has it. */
+        const val ADD_TO_SETLIST = "Add to Setlist"
 
         /** What every Page's description holds before its number. */
         const val PAGE_DESCRIPTION_MARK = ", page "

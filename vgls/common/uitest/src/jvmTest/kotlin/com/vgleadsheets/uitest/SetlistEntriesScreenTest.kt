@@ -1,0 +1,112 @@
+package com.vgleadsheets.uitest
+
+import net.sigmabeta.sage.components.IconNameListModel
+import net.sigmabeta.sage.components.ImageNameCaptionListModel
+import kotlin.test.Test
+
+/**
+ * Setlist entries, from Song detail's Add to Setlist picker to the Setlist screen that lists them:
+ * appending to an existing Setlist, creating one from the picker, repeats, ordering and entry taps.
+ */
+class SetlistEntriesScreenTest {
+    @Test
+    fun addToSetlistAppendsToAnExistingSetlistAndReturnsToTheSong() = runVglsUiTest {
+        val song = songWith { it.id > 0 }
+        clickWhenShown("Setlists")
+        newSetlist("Setlist 1")
+        openSongDetail(song)
+
+        addToExistingSetlist("Setlist 1")
+
+        clickWhenShown("Setlists")
+        clickItem<IconNameListModel>("Setlist 1")
+        assertImageNameCaptionItemDisplayed(song.name, song.gameName)
+    }
+
+    @Test
+    fun addToSetlistCanCreateASetlistWhoseFirstEntryIsTheSong() = runVglsUiTest {
+        val song = songWith { it.id > 0 }
+        openSongDetail(song)
+
+        clickCta(ADD_TO_SETLIST)
+        clickCta("New Setlist")
+        waitForContentGone("New Setlist")
+        waitForContent(ADD_TO_SETLIST)
+        assertCtaDisplayed(ADD_TO_SETLIST)
+
+        clickWhenShown("Setlists")
+        assertIconNameItemDisplayed("Setlist 1")
+        clickItem<IconNameListModel>("Setlist 1")
+        assertImageNameCaptionItemDisplayed(song.name, song.gameName)
+    }
+
+    @Test
+    fun theSameSongCanBeAddedTwiceWithIndependentEntries() = runVglsUiTest {
+        val song = songWith { it.id > 0 }
+        clickWhenShown("Setlists")
+        newSetlist("Setlist 1")
+        openSongDetail(song)
+
+        addToExistingSetlist("Setlist 1")
+        addToExistingSetlist("Setlist 1")
+
+        clickWhenShown("Setlists")
+        clickItem<IconNameListModel>("Setlist 1")
+        assertDisplayedTimes(song.name, 2)
+    }
+
+    @Test
+    fun thePickerListsTheMostRecentlyUpdatedSetlistFirst() = runVglsUiTest {
+        val song = songWith { it.id > 0 }
+        clickWhenShown("Setlists")
+        newSetlist("Setlist 1")
+        newSetlist("Setlist 2")
+        openSongDetail(song)
+
+        clickCta(ADD_TO_SETLIST)
+        assertDisplayedFromTopToBottom("Setlist 2", "Setlist 1")
+        clickItem<IconNameListModel>("Setlist 1")
+        waitForContentGone("Setlist 2")
+        waitForContent(ADD_TO_SETLIST)
+
+        clickCta(ADD_TO_SETLIST)
+        assertDisplayedFromTopToBottom("Setlist 1", "Setlist 2")
+    }
+
+    @Test
+    fun tappingAnEntryOpensTheReader() = runVglsUiTest {
+        val song = songWith { it.id > 0 }
+        clickWhenShown("Setlists")
+        newSetlist("Setlist 1")
+        openSongDetail(song)
+        addToExistingSetlist("Setlist 1")
+
+        clickWhenShown("Setlists")
+        clickItem<IconNameListModel>("Setlist 1")
+        clickItem<ImageNameCaptionListModel>(song.name)
+
+        assertViewerFocusedPage(0)
+    }
+
+    /** On the Setlists index: creates the next Setlist (its expected [name]) and comes back. */
+    private fun VglsUiTest.newSetlist(name: String) {
+        clickCta("New Setlist")
+        waitForContent(name)
+        clickContentDescription("Go back")
+        waitForContent("New Setlist")
+    }
+
+    /** From Song detail: adds the Song to the named Setlist through the picker, and returns. */
+    private fun VglsUiTest.addToExistingSetlist(name: String) {
+        clickCta(ADD_TO_SETLIST)
+        waitForContent(name)
+        clickItem<IconNameListModel>(name)
+        waitForContentGone(name)
+        waitForContent(ADD_TO_SETLIST)
+        assertCtaDisplayed(ADD_TO_SETLIST)
+    }
+
+    private companion object {
+        const val ADD_TO_SETLIST = "Add to Setlist"
+    }
+}

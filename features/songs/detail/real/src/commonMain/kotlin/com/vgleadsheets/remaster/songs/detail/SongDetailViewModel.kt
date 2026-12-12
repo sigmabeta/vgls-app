@@ -81,6 +81,7 @@ class SongDetailViewModel(
             is Action.TagValueClicked -> onTagValueClicked(action.id)
             is Action.AddFavoriteClicked -> onAddFavoriteClicked()
             is Action.RemoveFavoriteClicked -> onRemoveFavoriteClicked()
+            is Action.AddToSetlistClicked -> onAddToSetlistClicked()
             is Action.EnableOfflineClicked -> onEnableOfflineClicked()
             is Action.DisableOfflineClicked -> onDisableOfflineClicked()
             is Action.ToggleAltSelectedClicked -> onToggleAltSelectedClicked()
@@ -277,6 +278,12 @@ class SongDetailViewModel(
 
     private fun onSongThumbnailClicked(id: Long, pageNumber: Int) {
         navigateTo(Destination.SONG_VIEWER.forTwoArgs(id, pageNumber.toLong()))
+    }
+
+    private fun onAddToSetlistClicked() {
+        val song = internalUiState.value.song
+        if (song !is LCE.Content) return
+        navigateTo(Destination.SETLIST_PICKER.forId(song.data.id))
     }
 
     private fun onGameClicked(id: Long) {
