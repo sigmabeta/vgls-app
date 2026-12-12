@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -148,10 +149,19 @@ private fun BoxScope.SheetStrip(
     actionSink: ActionSink,
     showDebug: Boolean,
 ) {
-    // The config doesn't name the part, so a change of part opens the Sheet again.
-    val decoder = key(sheet.partApiId) { rememberDocumentRegionDecoder(LocalSheetDecoderSource.current, sheet.config) }
-    if (decoder is DecoderState.Failed) {
-        SheetError(decoder, state, actionSink, showDebug)
+    // The config doesn't name the part, so a change of part opens the Sheet again; so does a Retry
+    // after it opened with no Pages.
+    var opening by remember { mutableIntStateOf(0) }
+    val decoder = key(sheet.partApiId, opening) {
+        rememberDocumentRegionDecoder(LocalSheetDecoderSource.current, sheet.config)
+    }
+    // A document with no Pages has nothing to show: it failed to open like a broken file.
+    val failed = decoder as? DecoderState.Failed
+        ?: decoder.decoderOrNull?.takeIf { it.pageCount < 1 }?.let {
+            DecoderState.Failed(IllegalStateException("The Sheet has no Pages."), retry = { opening++ })
+        }
+    if (failed != null) {
+        SheetError(failed, state, actionSink, showDebug)
         return
     }
 

@@ -141,7 +141,20 @@ class ViewerScreenTest {
         assertPageFullyVisible(song, page = 0)
     }
 
+    @Test
+    fun aSheetWhoseDocumentHasNoPagesShowsTheOpenErrorWithRetry() = runVglsUiTest {
+        graph.sheetDecoderSource.readFromStore()
+        val song = twoPageSong()
+        graph.sheetServer.pages[song.filename] = 0
+
+        navigateToViewer(song, page = 0)
+
+        assertExistsWhenShown(SHEET_NOT_LOADED)
+        assertExistsWhenShown(RETRY)
+    }
+
     private companion object {
+        const val RETRY = "Retry"
         const val SHEET_NOT_LOADED = "Could not load this sheet. Click here to try again."
         const val NO_LYRICS = "No lyrics available for this sheet."
     }
