@@ -4,6 +4,9 @@ import com.vgleadsheets.database.source.SetlistDataSource
 import com.vgleadsheets.model.Song
 import com.vgleadsheets.model.setlist.Setlist
 import com.vgleadsheets.model.setlist.SetlistEntry
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -17,10 +20,16 @@ fun interface SongLookup {
     suspend fun songWithId(id: Long): Song?
 }
 
+/**
+ * @param catalogChanges a flow that emits whenever the catalog's Songs change (the highest Song id
+ *   does, on any insert or delete). Entries are re-resolved on each emission, so a refresh that drops
+ *   or restores a Song turns its entries Unknown or known without reopening the Setlist.
+ */
 class SetlistRepository(
     private val setlistDataSource: SetlistDataSource,
     private val songLookup: SongLookup,
     private val timeProvider: TimeProvider,
+    private val catalogChanges: Flow<Long>,
 ) {
     private val creating = Mutex()
 
@@ -30,12 +39,18 @@ class SetlistRepository(
     /** The Setlist with [id], or null once there is none. */
     fun getSetlist(id: Long) = setlistDataSource.getSetlist(id)
 
-    /** The entries of the Setlist with [setlistId], in running order, with each Song resolved. */
-    fun getEntries(setlistId: Long) = setlistDataSource
-        .getEntries(setlistId)
+    /**
+     * The entries of the Setlist with [setlistId], in running order, with each Song resolved. They are
+     * resolved again whenever either the entry rows or the catalog change.
+     */
+    fun getEntries(setlistId: Long): Flow<List<SetlistEntry>> = combine(
+        setlistDataSource.getEntries(setlistId),
+        catalogChanges,
+    ) { entries, _ -> entries }
         .map { entries ->
             entries.map { entry -> entry.copy(song = songLookup.songWithId(entry.songId)) }
         }
+        .distinctUntilChanged()
 
     /**
      * Saves a new, empty Setlist named by [defaultName] with the smallest positive number no
