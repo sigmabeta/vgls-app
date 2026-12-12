@@ -197,6 +197,7 @@ class SetlistUpkeepTest {
         pending as SetlistOfflineStatus.Kept
         assertEquals(Phase.DOWNLOADED, pending.phase)
         assertEquals(sheets, pending.downloaded)
+        assertEquals(emptySet(), pending.missingSongIds)
         store.awaitRequests(sheets + 1)
 
         store.releaseAll()
@@ -267,6 +268,23 @@ class SetlistUpkeepTest {
     }
 
     @Test
+    fun aFailedSongsDownloadIsNamedUntilItSucceeds() = runBlocking<Unit> {
+        val song = song(1)
+        store.failOnce += song.offlineSheetFiles()
+        keep(1, song)
+        upkeep.start()
+
+        val failed = awaitPhase(1, Phase.INCOMPLETE)
+        assertEquals(setOf(song.id), failed.missingSongIds)
+        assertEquals(0, failed.downloaded)
+
+        refreshes.value++
+
+        val ready = awaitPhase(1, Phase.DOWNLOADED)
+        assertEquals(emptySet(), ready.missingSongIds)
+    }
+
+    @Test
     fun anEmptySetlistOrOneOfUnknownSongsHasNothingToDownload() = runBlocking<Unit> {
         keep(1)
         kept.update { it + StoredUpkeep(setlistId = 2, paused = false, songIds = listOf(UNKNOWN_SONG)) }
@@ -275,6 +293,7 @@ class SetlistUpkeepTest {
         awaitPhase(1, Phase.NOTHING_TO_DOWNLOAD)
         val unknown = awaitPhase(2, Phase.NOTHING_TO_DOWNLOAD)
         assertEquals(1, unknown.unknownSongs)
+        assertEquals(emptySet(), unknown.missingSongIds)
     }
 
     @Test
