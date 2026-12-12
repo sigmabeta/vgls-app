@@ -1,7 +1,7 @@
 package com.vgleadsheets.uitest
 
 import com.vgleadsheets.model.Song
-import net.sigmabeta.sage.components.IconNameListModel
+import net.sigmabeta.sage.components.IconNameCaptionListModel
 import kotlin.test.Test
 
 /** Edit mode on a Setlist: renaming, and deleting the whole list, in place. */
@@ -34,7 +34,7 @@ class SetlistEditScreenTest {
         clickCta(DONE)
         clickContentDescription(GO_BACK)
         waitForContent(NEW_SETLIST)
-        assertIconNameItemDisplayed(RENAMED)
+        assertIconNameCaptionItemDisplayed(RENAMED)
     }
 
     @Test
@@ -93,7 +93,7 @@ class SetlistEditScreenTest {
         assertTitle(DEFAULT_NAME)
         clickContentDescription(GO_BACK)
         waitForContent(NEW_SETLIST)
-        assertIconNameItemDisplayed(DEFAULT_NAME)
+        assertIconNameCaptionItemDisplayed(DEFAULT_NAME)
     }
 
     @Test
@@ -106,7 +106,7 @@ class SetlistEditScreenTest {
         clickContentDescription(GO_BACK)
         waitForContent(NEW_SETLIST)
 
-        clickItem<IconNameListModel>(DEFAULT_NAME)
+        clickItem<IconNameCaptionListModel>(DEFAULT_NAME)
         waitForContent(EDIT)
         clickCta(EDIT)
         clickCta(DELETE)
@@ -114,7 +114,7 @@ class SetlistEditScreenTest {
 
         waitForContent(NEW_SETLIST)
         waitForContentGone(DEFAULT_NAME)
-        assertIconNameItemDisplayed(SIBLING_NAME)
+        assertIconNameCaptionItemDisplayed(SIBLING_NAME)
     }
 
     @Test
@@ -130,7 +130,7 @@ class SetlistEditScreenTest {
         clickCta(DONE)
         clickContentDescription(GO_BACK)
         waitForContent(NEW_SETLIST)
-        clickItem<IconNameListModel>(DEFAULT_NAME)
+        clickItem<IconNameCaptionListModel>(DEFAULT_NAME)
         waitForContent(EDIT)
         assertDisplayedFromTopToBottom(songs[1].name, songs[2].name, songs[0].name)
     }
@@ -150,7 +150,7 @@ class SetlistEditScreenTest {
         clickCta(DONE)
         clickContentDescription(GO_BACK)
         waitForContent(NEW_SETLIST)
-        clickItem<IconNameListModel>(DEFAULT_NAME)
+        clickItem<IconNameCaptionListModel>(DEFAULT_NAME)
         waitForContent(EDIT)
         waitForDisplayedTimes(song.name, 1)
         assertImageNameCaptionItemDisplayed(other.name)
@@ -172,7 +172,7 @@ class SetlistEditScreenTest {
         clickCta(DONE)
         clickContentDescription(GO_BACK)
         waitForContent(NEW_SETLIST)
-        clickItem<IconNameListModel>(DEFAULT_NAME)
+        clickItem<IconNameCaptionListModel>(DEFAULT_NAME)
         waitForContent(EDIT)
         assertDisplayedFromTopToBottom(UNKNOWN_SONG, songs[0].name, songs[2].name)
     }
@@ -195,7 +195,7 @@ class SetlistEditScreenTest {
         clickCta(DONE)
         clickContentDescription(GO_BACK)
         waitForContent(NEW_SETLIST)
-        clickItem<IconNameListModel>(DEFAULT_NAME)
+        clickItem<IconNameCaptionListModel>(DEFAULT_NAME)
         waitForContent(EDIT)
         waitForContentGone(UNKNOWN_SONG)
         assertDisplayedFromTopToBottom(songs[0].name, songs[2].name)
@@ -222,7 +222,7 @@ class SetlistEditScreenTest {
             addToSetlist(DEFAULT_NAME)
         }
         clickWhenShown(NAV_SETLISTS)
-        clickItem<IconNameListModel>(DEFAULT_NAME)
+        clickItem<IconNameCaptionListModel>(DEFAULT_NAME)
         waitForContent(EDIT)
     }
 
@@ -230,7 +230,7 @@ class SetlistEditScreenTest {
     private fun VglsUiTest.addToSetlist(name: String) {
         clickCta(ADD_TO_SETLIST)
         waitForContent(name)
-        clickItem<IconNameListModel>(name)
+        clickItem<IconNameCaptionListModel>(name)
         waitForContentGone(name)
         waitForContent(ADD_TO_SETLIST)
     }
@@ -243,7 +243,7 @@ class SetlistEditScreenTest {
         waitForContent(name)
         clickContentDescription(GO_BACK)
         waitForContent(NEW_SETLIST)
-        clickItem<IconNameListModel>(name)
+        clickItem<IconNameCaptionListModel>(name)
         waitForContent(EDIT)
     }
 

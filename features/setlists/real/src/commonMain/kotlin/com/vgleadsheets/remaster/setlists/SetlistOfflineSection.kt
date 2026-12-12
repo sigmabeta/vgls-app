@@ -12,8 +12,8 @@ import net.sigmabeta.sage.ui.Icon
 import net.sigmabeta.sage.ui.StringProvider
 
 /**
- * The Setlist screen's offline section, above the entries: **Download Setlist** while the Setlist is
- * not kept offline (and has entries); once it is, how ready it is for playing offline, naming whatever
+ * The Setlist screen's offline section, above the entries: "Not started" and **Download Setlist**
+ * while the Setlist is not kept offline (the button only when it has entries); once it is, how ready it is for playing offline, naming whatever
  * blocks it, and what can be done about it: Cancel while waiting or downloading, Resume once paused,
  * and Stop keeping offline. Nothing until the status is known.
  */
@@ -24,7 +24,7 @@ fun offlineSection(
 ): List<ListModel> = when (status) {
     null -> emptyList()
 
-    SetlistOfflineStatus.NotKept -> if (entries.isNotEmpty()) {
+    SetlistOfflineStatus.NotKept -> listOf(notStartedRow(stringProvider)) + if (entries.isNotEmpty()) {
         val download = SetlistOfflineAction.DownloadClicked
         listOf(cta(Icon.OfflineOutline, VglsStringId.CTA_SETLIST_DOWNLOAD, download, stringProvider))
     } else {
@@ -48,6 +48,14 @@ private fun statusRow(
         clickAction = SageAction.Noop,
     )
 }
+
+/** The status line of a Setlist nobody keeps offline, above Download Setlist. */
+private fun notStartedRow(stringProvider: StringProvider): ListModel = NameCaptionListModel(
+    dataId = STATUS_ROW_ID,
+    name = SetlistReadiness.NotStarted.label(stringProvider),
+    caption = "",
+    clickAction = SageAction.Noop,
+)
 
 /** The line under the readiness: why an Unknown Song is not downloaded, or that the Setlist is kept. */
 private fun caption(readiness: SetlistReadiness, unknownSongs: Int, stringProvider: StringProvider): String =

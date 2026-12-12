@@ -1,6 +1,6 @@
 package com.vgleadsheets.uitest
 
-import net.sigmabeta.sage.components.IconNameListModel
+import net.sigmabeta.sage.components.IconNameCaptionListModel
 import kotlin.test.Test
 
 /** The Setlists index, reached from Browse and the wide navigation rail, and creating Setlists. */
@@ -31,7 +31,7 @@ class SetlistsScreenTest {
 
         clickContentDescription("Go back")
         waitForContent("New Setlist")
-        assertIconNameItemDisplayed("Setlist 1")
+        assertIconNameCaptionItemDisplayed("Setlist 1")
 
         clickWhenShown("New Setlist")
         assertExistsWhenShown("Setlist 2")
@@ -39,8 +39,8 @@ class SetlistsScreenTest {
 
         clickContentDescription("Go back")
         waitForContent("New Setlist")
-        assertIconNameItemDisplayed("Setlist 2")
-        assertIconNameItemDisplayed("Setlist 1")
+        assertIconNameCaptionItemDisplayed("Setlist 2")
+        assertIconNameCaptionItemDisplayed("Setlist 1")
     }
 
     @Test
@@ -52,7 +52,7 @@ class SetlistsScreenTest {
         clickContentDescription("Go back")
 
         waitForContent("New Setlist")
-        clickItem<IconNameListModel>("Setlist 1")
+        clickItem<IconNameCaptionListModel>("Setlist 1")
         assertExistsWhenShown("Setlist 1")
         assertEmptyStateDisplayedWhenShown(EMPTY_SETLIST)
     }

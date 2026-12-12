@@ -9,7 +9,7 @@ import net.sigmabeta.sage.ui.StringProvider
  * download still under way, which is all there is to say about it.
  */
 internal fun SetlistReadiness.label(stringProvider: StringProvider): String = when (this) {
-    SetlistReadiness.NotStarted -> ""
+    SetlistReadiness.NotStarted -> stringProvider.getString(VglsStringId.SETLIST_NOT_STARTED)
     SetlistReadiness.Empty -> stringProvider.getString(VglsStringId.SETLIST_OFFLINE_NOTHING)
     is SetlistReadiness.InProgress -> phaseLabel(phase, done, of, stringProvider)
     SetlistReadiness.Ready -> stringProvider.getString(VglsStringId.SETLIST_READY)
@@ -19,11 +19,10 @@ internal fun SetlistReadiness.label(stringProvider: StringProvider): String = wh
 
 /**
  * What a Setlist's row in the index reads under its name: one line, with a count rather than names,
- * since a row has no room for them. Empty when nobody keeps the Setlist offline, so the row stays a
- * plain one.
+ * since a row has no room for them.
  */
 internal fun SetlistReadiness.caption(stringProvider: StringProvider): String = when (this) {
-    SetlistReadiness.NotStarted -> ""
+    SetlistReadiness.NotStarted -> stringProvider.getString(VglsStringId.SETLIST_NOT_STARTED)
 
     SetlistReadiness.Empty -> stringProvider.getString(VglsStringId.SETLIST_OFFLINE_NOTHING)
 

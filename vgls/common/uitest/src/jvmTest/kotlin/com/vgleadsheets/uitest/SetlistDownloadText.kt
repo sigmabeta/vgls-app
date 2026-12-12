@@ -9,6 +9,7 @@ internal object SetlistDownloadText {
     const val WAITING = "Waiting for connection"
     const val NOTHING = "Nothing to download"
     const val READY = "Ready"
+    const val NOT_STARTED = "Not started"
     const val UPDATE_PENDING = "Available offline · update pending"
 
     fun downloading(done: Int, of: Int) = "Downloading $done of $of"

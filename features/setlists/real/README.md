@@ -5,8 +5,8 @@
 
 - **`SetlistsViewModel`** (`SetlistsState`, `SetlistsAction`): the index, reached from Browse and the
   wide navigation rail. It lists every Setlist, most recently updated first, under a **New Setlist**
-  action. Each kept Setlist's row carries a one-line readiness caption (Ready, update pending,
-  downloading, waiting, paused, or blocked with a count); unkept rows stay plain. It follows each
+  action. Each Setlist's row carries a one-line readiness caption (Not started while nobody keeps it,
+  then Ready, update pending, downloading, waiting, paused, or blocked with a count). It follows each
   Setlist's offline status and entries, so a row changes as its download does. New Setlist saves an empty Setlist named "Setlist N" (the smallest number no Setlist's name
   already uses) and opens it.
   The same screen and ViewModel are the **Add-to-Setlist picker** (`SetlistsScreen(pendingSongId)`):
@@ -25,7 +25,7 @@
   The edit state, its reducer and the edit rows live in `SetlistEditState.kt`, `SetlistEditReducer.kt`
   and `SetlistEditItems.kt`, away from the reading path.
   Above the entries, the **offline section** (`SetlistOfflineSection.kt`, `SetlistOfflineAction`):
-  **Download Setlist** until the Setlist is kept offline, then how ready it is for playing offline
+  "Not started" and **Download Setlist** until the Setlist is kept offline, then how ready it is for playing offline
   (`SetlistReadiness.kt`: Ready, Available offline · update pending, Not started, In progress, Empty,
   or Blocked naming its Unknown entries by place and its missing Songs by title), keeping the
   progress labels of a download under way, with Cancel or Resume and Stop keeping offline. Readiness

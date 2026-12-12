@@ -56,6 +56,7 @@
     <string name="setlist_offline_kept">Kept available offline while the app is open</string>
     <string name="setlist_offline_unknown_song">1 unknown Song skipped</string>
     <string name="setlist_offline_unknown_songs">%1$d unknown Songs skipped</string>
+    <string name="setlist_not_started">Not started</string>
     <string name="setlist_ready">Ready</string>
     <string name="setlist_ready_update_pending">Available offline · update pending</string>
     <string name="setlist_ready_blocked">Blocked</string>

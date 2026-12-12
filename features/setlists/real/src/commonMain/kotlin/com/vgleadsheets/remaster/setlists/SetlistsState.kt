@@ -6,7 +6,6 @@ import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.components.CtaListModel
 import net.sigmabeta.sage.components.EmptyStateListModel
 import net.sigmabeta.sage.components.IconNameCaptionListModel
-import net.sigmabeta.sage.components.IconNameListModel
 import net.sigmabeta.sage.components.ListModel
 import net.sigmabeta.sage.components.LoadingType
 import net.sigmabeta.sage.components.TitleBarModel
@@ -16,8 +15,8 @@ import net.sigmabeta.sage.ui.Icon
 import net.sigmabeta.sage.ui.StringProvider
 
 /**
- * The Setlists index: New Setlist, then every Setlist, most recently updated first, each kept one
- * captioned with how ready it is for playing offline.
+ * The Setlists index: New Setlist, then every Setlist, most recently updated first, each captioned
+ * with how ready it is for playing offline ("Not started" while nobody keeps it).
  *
  * With [pendingSongId] set, the same screen is the Add-to-Setlist picker: the title changes, and
  * tapping a Setlist (or New Setlist) appends that Song instead of opening the Setlist.
@@ -64,23 +63,13 @@ data class SetlistsState(
         }
 
         data.map { setlist ->
-            val caption = (readiness[setlist.id] ?: SetlistReadiness.NotStarted).caption(stringProvider)
-            if (caption.isEmpty()) {
-                IconNameListModel(
-                    dataId = setlist.id,
-                    name = setlist.name,
-                    icon = Icon.QueueMusic,
-                    clickAction = SetlistsAction.SetlistClicked(setlist.id),
-                )
-            } else {
-                IconNameCaptionListModel(
-                    dataId = setlist.id,
-                    name = setlist.name,
-                    caption = caption,
-                    icon = Icon.QueueMusic,
-                    clickAction = SetlistsAction.SetlistClicked(setlist.id),
-                )
-            }
+            IconNameCaptionListModel(
+                dataId = setlist.id,
+                name = setlist.name,
+                caption = (readiness[setlist.id] ?: SetlistReadiness.NotStarted).caption(stringProvider),
+                icon = Icon.QueueMusic,
+                clickAction = SetlistsAction.SetlistClicked(setlist.id),
+            )
         }
     }
 

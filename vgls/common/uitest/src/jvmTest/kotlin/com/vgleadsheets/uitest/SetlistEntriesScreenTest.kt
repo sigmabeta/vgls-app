@@ -1,6 +1,6 @@
 package com.vgleadsheets.uitest
 
-import net.sigmabeta.sage.components.IconNameListModel
+import net.sigmabeta.sage.components.IconNameCaptionListModel
 import net.sigmabeta.sage.components.ImageNameCaptionListModel
 import kotlin.test.Test
 
@@ -19,7 +19,7 @@ class SetlistEntriesScreenTest {
         addToExistingSetlist("Setlist 1")
 
         clickWhenShown("Setlists")
-        clickItem<IconNameListModel>("Setlist 1")
+        clickItem<IconNameCaptionListModel>("Setlist 1")
         assertImageNameCaptionItemDisplayed(song.name, song.gameName)
     }
 
@@ -35,8 +35,8 @@ class SetlistEntriesScreenTest {
         assertCtaDisplayed(ADD_TO_SETLIST)
 
         clickWhenShown("Setlists")
-        assertIconNameItemDisplayed("Setlist 1")
-        clickItem<IconNameListModel>("Setlist 1")
+        assertIconNameCaptionItemDisplayed("Setlist 1")
+        clickItem<IconNameCaptionListModel>("Setlist 1")
         assertImageNameCaptionItemDisplayed(song.name, song.gameName)
     }
 
@@ -51,7 +51,7 @@ class SetlistEntriesScreenTest {
         addToExistingSetlist("Setlist 1")
 
         clickWhenShown("Setlists")
-        clickItem<IconNameListModel>("Setlist 1")
+        clickItem<IconNameCaptionListModel>("Setlist 1")
         assertDisplayedTimes(song.name, 2)
     }
 
@@ -66,7 +66,7 @@ class SetlistEntriesScreenTest {
         clickCta(ADD_TO_SETLIST)
         assertTitle(ADD_TO_SETLIST)
         assertDisplayedFromTopToBottom("Setlist 2", "Setlist 1")
-        clickItem<IconNameListModel>("Setlist 1")
+        clickItem<IconNameCaptionListModel>("Setlist 1")
         waitForContentGone("Setlist 2")
         waitForContent(ADD_TO_SETLIST)
 
@@ -83,7 +83,7 @@ class SetlistEntriesScreenTest {
         addToExistingSetlist("Setlist 1")
 
         clickWhenShown("Setlists")
-        clickItem<IconNameListModel>("Setlist 1")
+        clickItem<IconNameCaptionListModel>("Setlist 1")
         clickItem<ImageNameCaptionListModel>(song.name)
 
         assertViewerFocusedPage(0)
@@ -99,7 +99,7 @@ class SetlistEntriesScreenTest {
         forgetSong(song)
 
         clickWhenShown("Setlists")
-        clickItem<IconNameListModel>("Setlist 1")
+        clickItem<IconNameCaptionListModel>("Setlist 1")
         assertImageNameCaptionItemDisplayed(UNKNOWN_SONG)
     }
 
@@ -141,7 +141,7 @@ class SetlistEntriesScreenTest {
     private fun VglsUiTest.addToExistingSetlist(name: String) {
         clickCta(ADD_TO_SETLIST)
         waitForContent(name)
-        clickItem<IconNameListModel>(name)
+        clickItem<IconNameCaptionListModel>(name)
         waitForContentGone(name)
         waitForContent(ADD_TO_SETLIST)
         assertCtaDisplayed(ADD_TO_SETLIST)
