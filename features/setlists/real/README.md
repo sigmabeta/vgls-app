@@ -15,6 +15,12 @@
   name as the title and its entries in running order, with each Song's thumbnail and title. An entry
   whose Song left the catalog renders as **Unknown Song** and is not tappable. Tapping a known entry
   opens it in the single-Sheet viewer (a stub: Setlist context comes with the reader).
+  Its **Edit** action swaps in a fixed Done / Rename / Delete header: renaming is an inline field
+  (blank while the name is still the untouched auto-default), deleting is an inline confirmation
+  that removes the list and goes back, and each entry can be dragged to reorder or swiped away. Every
+  edit saves immediately and acts on one entry occurrence; rename and delete replace each other.
+  The edit state, its reducer and the edit rows live in `SetlistEditState.kt`, `SetlistEditReducer.kt`
+  and `SetlistEditItems.kt`, away from the reading path.
   Above the entries, the **offline section** (`SetlistOfflineSection.kt`, `SetlistOfflineAction`):
   **Download Setlist** until the Setlist is kept offline, then its status (Waiting for connection,
   Downloading x of y, Paused, Downloaded, or failed Sheets; unknown Songs skipped) with Cancel or
@@ -41,4 +47,6 @@ own id as `dataId`, so a repeated Song stays two distinct rows.
 ## Tests
 
 The screens are covered by the UI specs in `:vgls:common:uitest` (`SetlistsScreenTest`,
-`SetlistEntriesScreenTest`, `SetlistDownloadScreenTest`); entry and offline-request storage is covered by `UserContentPersistenceTest` in `:apps:jvm`.
+`SetlistEntriesScreenTest`, `SetlistEditScreenTest`, `SetlistDownloadScreenTest`); the edit
+reducer by `SetlistEditReducerTest` in this module; entry and offline-request storage, including
+rename, reorder, removal and delete, by `UserContentPersistenceTest` in `:apps:jvm`.

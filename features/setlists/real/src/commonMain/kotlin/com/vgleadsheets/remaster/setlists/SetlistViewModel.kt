@@ -54,6 +54,38 @@ class SetlistViewModel(
             is SageAction.InitWithId -> start(idArg)
             is SetlistAction.EntryClicked -> openEntry(action.songId)
             is SetlistOfflineAction -> onOfflineAction(action)
+            else -> handleEditAction(action)
+        }
+    }
+
+    /**
+     * Edit mode lives in its own state and reducer (`SetlistEditReducer.kt`); this is only the hook
+     * that re-emits the state and persists what the reducer asked for.
+     */
+    private fun handleEditAction(action: SageAction) {
+        val current = internalUiState.value
+        val entryIds = (current.entries as? LCE.Content)?.data?.map { it.id }.orEmpty()
+        val outcome = reduceSetlistEdit(action, current.edit, entryIds)
+        updateState { it.copy(edit = outcome.edit) }
+        outcome.command?.let(::persist)
+    }
+
+    private fun persist(command: SetlistEditCommand) {
+        scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
+            when (command) {
+                is SetlistEditCommand.Rename -> setlistRepository.rename(idArg, command.name)
+
+                is SetlistEditCommand.Reorder ->
+                    setlistRepository.reorderEntries(idArg, command.entryIdsInOrder)
+
+                is SetlistEditCommand.RemoveEntry ->
+                    setlistRepository.removeEntry(idArg, command.entryId)
+
+                SetlistEditCommand.Delete -> {
+                    setlistRepository.delete(idArg)
+                    emitEvent(SageEvent.NavigateBack(javaClass.simpleName))
+                }
+            }
         }
     }
 

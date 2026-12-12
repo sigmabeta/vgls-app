@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -125,6 +126,53 @@ class UserContentPersistenceTest {
             val entry = store.setlists.getEntries(id).first().single()
             assertEquals(MISSING_ID, entry.songId)
             assertNull(entry.song)
+        }
+    }
+
+    @Test
+    fun renamedReorderedAndRemovedEntriesSurviveARestartAndMarkTheSetlistUpdated() = runBlocking {
+        val clock = StepClock()
+        val id = UserContentStore.open(file, clock).use { store -> store.setlists.createSetlist(::defaultName) }
+        UserContentStore.open(file, clock).use { store ->
+            store.setlists.addEntry(id, REPEATED_SONG_ID)
+            store.setlists.addEntry(id, REPEATED_SONG_ID)
+            store.setlists.addEntry(id, OTHER_SONG_ID)
+        }
+
+        UserContentStore.open(file, clock).use { store ->
+            val before = store.setlists.getSetlist(id).first()!!.updatedAt
+            val entries = store.setlists.getEntries(id).first()
+            store.setlists.rename(id, RENAMED)
+            store.setlists.reorderEntries(id, listOf(entries[2].id, entries[0].id, entries[1].id))
+            store.setlists.removeEntry(id, entries[0].id)
+            // A later append still lands after the survivors, whatever position gaps the removal left.
+            store.setlists.addEntry(id, REPEATED_SONG_ID)
+            val after = store.setlists.getSetlist(id).first()!!.updatedAt
+            assertTrue("editing should mark the Setlist updated", after > before)
+        }
+
+        UserContentStore.open(file, clock).use { store ->
+            assertEquals(RENAMED, store.setlists.getSetlist(id).first()?.name)
+            val entries = store.setlists.getEntries(id).first()
+            assertEquals(listOf(OTHER_SONG_ID, REPEATED_SONG_ID, REPEATED_SONG_ID), entries.map { it.songId })
+            assertEquals(entries.size, entries.map { it.id }.toSet().size)
+        }
+    }
+
+    @Test
+    fun deletingASetlistRemovesItAndItsEntries() = runBlocking {
+        val id = UserContentStore.open(file).use { store ->
+            store.setlists.createSetlistWithSong(REPEATED_SONG_ID, ::defaultName).id
+        }
+
+        UserContentStore.open(file).use { store -> store.setlists.delete(id) }
+
+        UserContentStore.open(file).use { store ->
+            assertNull(store.setlists.getSetlist(id).first())
+            assertEquals(0, store.setlists.getEntries(id).first().size)
+        }
+        withConnection(file) { connection ->
+            assertEquals(0L, connection.countOf("setlist_entry"))
         }
     }
 
@@ -288,6 +336,7 @@ class UserContentPersistenceTest {
         const val REPEATED_SONG_ID = 11L
         const val OTHER_SONG_ID = 12L
         const val SEEDED_SETLIST_ID = 3L
+        const val RENAMED = "Jazz Night"
 
         /** The schema Room wrote at [UserContentDatabaseVersions.ADDED_OFFLINE_GAMES], verbatim. */
         @Suppress("MaxLineLength")

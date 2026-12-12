@@ -7,7 +7,6 @@ import com.vgleadsheets.offline.SetlistOfflineStatus
 import com.vgleadsheets.strings.VglsStringId
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.appcomm.SageAction
-import net.sigmabeta.sage.components.EmptyStateListModel
 import net.sigmabeta.sage.components.ImageNameCaptionListModel
 import net.sigmabeta.sage.components.ListModel
 import net.sigmabeta.sage.components.LoadingType
@@ -20,11 +19,12 @@ import net.sigmabeta.sage.pdf.PdfConfigById
 import net.sigmabeta.sage.ui.Icon
 import net.sigmabeta.sage.ui.StringProvider
 
-/** One Setlist: its name and its entries, in running order. */
+/** One Setlist: its name, its entries in running order, and its in-place edit mode. */
 @Suppress("MagicNumber")
 data class SetlistState(
     val setlist: LCE<Setlist?> = LCE.Uninitialized,
     val entries: LCE<List<SetlistEntry>> = LCE.Uninitialized,
+    val edit: SetlistEditState = SetlistEditState(),
     /** Download Setlist's status; null until known. */
     val offline: SetlistOfflineStatus? = null,
 ) : ListState() {
@@ -41,35 +41,28 @@ data class SetlistState(
             loadingWithHeader = false,
         ) {
             if (data == null) {
-                return@withStandardErrorAndLoading listOf(
-                    EmptyStateListModel(
-                        icon = Icon.QueueMusic,
-                        explanation = stringProvider.getString(VglsStringId.SETLIST_NOT_FOUND),
-                        showCrossOut = true,
-                    )
-                )
-            }
-
-            entries.withStandardErrorAndLoading(
-                loadingType = LoadingType.TEXT_CAPTION_IMAGE,
-                loadingItemCount = LOADING_ITEM_COUNT,
-                loadingWithHeader = false,
-            ) {
-                offlineSection(offline, hasEntries = data.isNotEmpty(), stringProvider) + if (data.isEmpty()) {
-                    listOf(
-                        EmptyStateListModel(
-                            icon = Icon.QueueMusic,
-                            explanation = stringProvider.getString(VglsStringId.CTA_SETLIST_EMPTY),
-                            showCrossOut = false,
-                        )
-                    )
-                } else {
-                    data.map { entry -> entryRow(entry, stringProvider) }
+                notFoundItems(stringProvider)
+            } else {
+                entries.withStandardErrorAndLoading(
+                    loadingType = LoadingType.TEXT_CAPTION_IMAGE,
+                    loadingItemCount = LOADING_ITEM_COUNT,
+                    loadingWithHeader = false,
+                ) {
+                    if (edit.isEditing) {
+                        editItems(data, stringProvider)
+                    } else {
+                        offlineSection(offline, hasEntries = data.isNotEmpty(), stringProvider) +
+                            viewItems(data, stringProvider)
+                    }
                 }
             }
         }
 
-    private fun entryRow(entry: SetlistEntry, stringProvider: StringProvider): ListModel {
+    internal fun entryRow(
+        entry: SetlistEntry,
+        stringProvider: StringProvider,
+        clickable: Boolean = true,
+    ): ListModel {
         val song = entry.song
         return ImageNameCaptionListModel(
             dataId = entry.id,
@@ -77,7 +70,11 @@ data class SetlistState(
             caption = song?.gameName ?: "",
             sourceInfo = song?.thumbnail() ?: SourceInfo(null),
             imagePlaceholder = Icon.Description,
-            clickAction = song?.let { SetlistAction.EntryClicked(it.id) } ?: SageAction.Noop,
+            clickAction = if (clickable) {
+                song?.let { SetlistAction.EntryClicked(it.id) } ?: SageAction.Noop
+            } else {
+                SageAction.Noop
+            },
         )
     }
 
