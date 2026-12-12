@@ -11,8 +11,9 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The PDF server the UI specs download Sheets from. Every Sheet is a small, real PDF of one Page, or
- * of as many as [pages] says for its file name. A spec can [hold] downloads, so they wait until it lets them through one at a time ([releaseOne]) or all
- * at once ([releaseAll]), and can make them [fail].
+ * of as many as [pages] says for its file name. A spec can [hold] downloads, so they wait until it
+ * lets them through one at a time ([releaseOne]) or all at once ([releaseAll]), and can make them
+ * [fail].
  */
 class ControllableSheetFetcher : SheetFetcher {
     private val lock = Any()

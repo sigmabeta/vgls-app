@@ -418,13 +418,16 @@ private class InMemoryRecords : RetainedSheetDataSource {
     override fun getAll() = rows
 
     override suspend fun record(sheet: RetainedSheet) = rows.update { all ->
-        all.filterNot { it.songId == sheet.songId && it.partApiId == sheet.partApiId && it.isAlternate == sheet.isAlternate } +
-            sheet
+        all.filterNot {
+            it.songId == sheet.songId && it.partApiId == sheet.partApiId && it.isAlternate == sheet.isAlternate
+        } + sheet
     }
 
     override suspend fun markOutdated(songIds: Collection<Long>) = rows.update { all ->
         all.map { if (it.songId in songIds) it.copy(outdated = true) else it }
     }
 
-    override suspend fun remove(songIds: Collection<Long>) = rows.update { all -> all.filterNot { it.songId in songIds } }
+    override suspend fun remove(songIds: Collection<Long>) = rows.update { all ->
+        all.filterNot { it.songId in songIds }
+    }
 }

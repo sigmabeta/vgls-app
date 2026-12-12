@@ -309,7 +309,14 @@ class UserContentPersistenceTest {
 
     @Test
     fun theLastVerifiedCopyOfASheetSurvivesARestartOneRowPerPart() = runBlocking {
-        val first = RetainedSheet(REPEATED_SONG_ID, "C", isAlternate = false, fileName = "Old", verifiedAt = 1, outdated = false)
+        val first = RetainedSheet(
+            songId = REPEATED_SONG_ID,
+            partApiId = "C",
+            isAlternate = false,
+            fileName = "Old",
+            verifiedAt = 1,
+            outdated = false,
+        )
         UserContentStore.open(file).use { store ->
             store.retainedSheets.record(first)
             store.retainedSheets.record(first.copy(isAlternate = true))
@@ -372,7 +379,9 @@ class UserContentPersistenceTest {
             "INSERT INTO setlist_entry (setlistId, songId, position) VALUES " +
                 "($SEEDED_SETLIST_ID, $REPEATED_SONG_ID, 0), ($SEEDED_SETLIST_ID, $OTHER_SONG_ID, 1)",
         )
-        connection.execSQL("INSERT INTO setlist_upkeep (setlistId, paused, requestedAt) VALUES ($SEEDED_SETLIST_ID, 1, 1)")
+        connection.execSQL(
+            "INSERT INTO setlist_upkeep (setlistId, paused, requestedAt) VALUES ($SEEDED_SETLIST_ID, 1, 1)",
+        )
         connection.execSQL("PRAGMA user_version = ${UserContentDatabaseVersions.ADDED_SETLIST_UPKEEP}")
     }
 

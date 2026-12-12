@@ -56,7 +56,9 @@ class FlatColourSheetDecoderSource(
         if (opensToFail.getAndUpdate { maxOf(0, it - 1) } > 0) throw IOException("No network.")
         val song = songRepository.getSong(config.documentId).first()
         val part = song.sheetPartApiId(urlInfoProvider.urlInfoFlow.value.requirePartId())
-        if (fromStore) return FlatColourDecoder(pagesFromStore(song.id, SheetFile(song.filename, part, config.isAltSelected)))
+        if (fromStore) {
+            return FlatColourDecoder(pagesFromStore(song.id, SheetFile(song.filename, part, config.isAltSelected)))
+        }
         return FlatColourDecoder(song.pageCount(part, config.isAltSelected).coerceAtLeast(1))
     }
 

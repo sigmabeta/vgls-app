@@ -57,7 +57,8 @@ class VerifiedSheetFileStore(
     }
 
     override fun deleteAll(fileName: String) {
-        fileSystem.deleteRecursively(storageDirectoryProvider.getStorageDirectory() / PDFS / fileName, mustExist = false)
+        val songDirectory = storageDirectoryProvider.getStorageDirectory() / PDFS / fileName
+        fileSystem.deleteRecursively(songDirectory, mustExist = false)
     }
 
     /**

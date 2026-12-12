@@ -16,5 +16,4 @@ interface SheetDownloader : PdfFileSource {
         val sheet = getSheet(config)
         return PdfFile(sheet.path, fromNetwork = sheet.sourceType == SheetSourceType.NETWORK)
     }
-
 }

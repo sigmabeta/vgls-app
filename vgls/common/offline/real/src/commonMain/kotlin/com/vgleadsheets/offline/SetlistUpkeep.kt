@@ -141,7 +141,9 @@ class SetlistUpkeep(
      */
     private fun scan(plans: Map<Long, Plan>, online: Boolean, records: List<RetainedSheet>, counts: Boolean) {
         val before = state.value?.present.orEmpty()
-        val required = plans.values.fold(LinkedHashMap<SheetFile, Long>()) { all, plan -> all.apply { putAll(plan.files) } }
+        val required = plans.values.fold(LinkedHashMap<SheetFile, Long>()) { all, plan ->
+            all.apply { putAll(plan.files) }
+        }
         val copies = required.mapValues { (file, songId) ->
             retention.copyOf(file, records.firstOrNull { it.songId == songId && it.sameSheetAs(file) })
         }

@@ -76,7 +76,9 @@ class SheetRetention(
     fun copyOf(file: SheetFile, record: RetainedSheet?): SheetCopy = when {
         store.isReadable(file) && !(record != null && record.outdated && record.fileName == file.fileName) ->
             SheetCopy.CURRENT
+
         record != null && store.isReadable(fileOf(record)) -> SheetCopy.RETAINED
+
         else -> SheetCopy.MISSING
     }
 
