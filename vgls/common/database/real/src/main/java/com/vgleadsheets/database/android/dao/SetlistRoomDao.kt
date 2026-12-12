@@ -36,6 +36,18 @@ interface SetlistRoomDao {
     @Query(QUERY_TOUCH)
     suspend fun touch(id: Long, timeMs: Long)
 
+    @Query(QUERY_RENAME)
+    suspend fun rename(id: Long, name: String, timeMs: Long)
+
+    @Query(QUERY_SET_POSITION)
+    suspend fun setPosition(id: Long, position: Int)
+
+    @Query(QUERY_DELETE_ENTRY)
+    suspend fun deleteEntry(id: Long)
+
+    @Query(QUERY_DELETE)
+    suspend fun delete(id: Long)
+
     /**
      * Appends [songId] at the end of the Setlist's running order and stamps the Setlist updated, in
      * one transaction, so a reader never sees the entry without the bumped [SetlistEntity.updatedAt].
@@ -53,6 +65,26 @@ interface SetlistRoomDao {
         return id
     }
 
+    /**
+     * Rewrites every entry's [SetlistEntryEntity.position] to its place in [entryIds], and stamps the
+     * Setlist updated, in one transaction, so the running order is never left half-moved.
+     */
+    @Transaction
+    suspend fun reorderEntries(setlistId: Long, entryIds: List<Long>, timeMs: Long) {
+        entryIds.forEachIndexed { position, id -> setPosition(id, position) }
+        touch(setlistId, timeMs)
+    }
+
+    /**
+     * Removes the single entry [entryId] from the Setlist with [setlistId] and stamps the Setlist
+     * updated, in one transaction. Other entries — including repeats of the same Song — stay put.
+     */
+    @Transaction
+    suspend fun removeEntry(setlistId: Long, entryId: Long, timeMs: Long) {
+        deleteEntry(entryId)
+        touch(setlistId, timeMs)
+    }
+
     companion object {
         private const val TABLE = SetlistEntity.TABLE
         private const val TABLE_ENTRY = SetlistEntryEntity.TABLE
@@ -64,5 +96,9 @@ interface SetlistRoomDao {
         const val QUERY_NEXT_POSITION =
             "SELECT COALESCE(MAX(position), -1) + 1 FROM $TABLE_ENTRY WHERE setlistId = :setlistId"
         const val QUERY_TOUCH = "UPDATE $TABLE SET updatedAt = :timeMs WHERE id = :id"
+        const val QUERY_RENAME = "UPDATE $TABLE SET name = :name, updatedAt = :timeMs WHERE id = :id"
+        const val QUERY_SET_POSITION = "UPDATE $TABLE_ENTRY SET position = :position WHERE id = :id"
+        const val QUERY_DELETE_ENTRY = "DELETE FROM $TABLE_ENTRY WHERE id = :id"
+        const val QUERY_DELETE = "DELETE FROM $TABLE WHERE id = :id"
     }
 }

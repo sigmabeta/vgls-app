@@ -57,6 +57,17 @@
     <string name="setlist_not_found">This Setlist no longer exists.</string>
     <string name="setlist_added">Added to %1$s</string>
     <string name="screen_title_setlist_picker">Add to Setlist</string>
+    <string name="cta_setlist_edit">Edit Setlist</string>
+    <string name="cta_setlist_done">Done</string>
+    <string name="cta_setlist_rename">Rename Setlist</string>
+    <string name="cta_setlist_delete">Delete Setlist</string>
+    <string name="setlist_rename_hint">Setlist name</string>
+    <string name="setlist_rename_submit">Save</string>
+    <string name="setlist_rename_cancel">Cancel</string>
+    <string name="setlist_delete_header">Delete this Setlist?</string>
+    <string name="setlist_delete_body">Its Songs leave this running order. The Songs themselves stay in the app.</string>
+    <string name="setlist_delete_confirm">Delete</string>
+    <string name="setlist_delete_cancel">Keep</string>
     <string name="label_unknown_song">Unknown Song</string>
     <string name="cta_offline">Games, songs, and composers that you've asked to keep available offline. Once you've marked some, they'll be here.</string>
     <string name="label_song_also_known_as">Also Known As</string>

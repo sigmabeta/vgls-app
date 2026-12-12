@@ -16,7 +16,10 @@ import net.sigmabeta.sage.ui.voyager.ScreenLifecycleEffect
 import net.sigmabeta.sage.components.ListModel
 import net.sigmabeta.sage.list.ListStateActual
 import net.sigmabeta.sage.list.WidthClass
+import net.sigmabeta.sage.ui.composables.DismissibleListModel
+import net.sigmabeta.sage.ui.composables.DraggableListModel
 import net.sigmabeta.sage.ui.list.AdaptiveListScreen
+import net.sigmabeta.sage.ui.list.ReorderableScreen
 import net.sigmabeta.sage.ui.perf.DURATION_THRESHOLD_ERROR_SCREEN_DEVICE
 import net.sigmabeta.sage.ui.perf.DURATION_THRESHOLD_WARNING_SCREEN_DEVICE
 import net.sigmabeta.sage.ui.perf.WithMeasurementScreen
@@ -57,8 +60,10 @@ fun ListScreenContent(
 }
 
 /**
- * Renders [state] as a list or a grid for [widthClass], using VGLS's side margin and row content
- * unless [itemContent] says otherwise.
+ * Renders [state] as a grid or list for [widthClass], using VGLS's side margin and row content
+ * unless [itemContent] says otherwise. A list whose rows carry a drag or swipe wrapper
+ * ([DraggableListModel]/[DismissibleListModel]) goes through SAGE's
+ * [ReorderableScreen] instead, so those rows can be reordered in place and swiped away.
  */
 @Composable
 internal fun ListScreenLayout(
@@ -69,15 +74,27 @@ internal fun ListScreenLayout(
     modifier: Modifier,
     itemContent: @Composable (ListModel, ActionSink, Boolean, Modifier, PaddingValues) -> Unit = VglsItemContent,
 ) {
-    AdaptiveListScreen(
-        state = state,
-        actionSink = actionSink,
-        showDebug = showDebug,
-        widthClass = widthClass,
-        sideMargin = Dimensions.marginSide,
-        modifier = modifier,
-        itemContent = itemContent,
-    )
+    val reorderable = state.listItems.any { it is DraggableListModel || it is DismissibleListModel }
+    if (reorderable) {
+        ReorderableScreen(
+            state = state,
+            actionSink = actionSink,
+            showDebug = showDebug,
+            sideMargin = Dimensions.marginSide,
+            modifier = modifier,
+            itemContent = VglsReorderableItemContent,
+        )
+    } else {
+        AdaptiveListScreen(
+            state = state,
+            actionSink = actionSink,
+            showDebug = showDebug,
+            widthClass = widthClass,
+            sideMargin = Dimensions.marginSide,
+            modifier = modifier,
+            itemContent = itemContent,
+        )
+    }
 }
 
 private val VglsItemContent: @Composable (ListModel, ActionSink, Boolean, Modifier, PaddingValues) -> Unit =

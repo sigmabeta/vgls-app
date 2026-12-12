@@ -24,4 +24,22 @@ interface SetlistDataSource {
      * the Setlist as updated at [timeMs]. Returns the new entry's id.
      */
     suspend fun addEntry(setlistId: Long, songId: Long, timeMs: Long): Long
+
+    /** Renames the Setlist with [id] to [name] and stamps it as updated at [timeMs]. */
+    suspend fun renameSetlist(id: Long, name: String, timeMs: Long)
+
+    /**
+     * Rewrites the running order of the Setlist with [setlistId] to [entryIdsInOrder] (positions
+     * 0..n-1) and stamps the Setlist as updated at [timeMs], in one transaction.
+     */
+    suspend fun reorderEntries(setlistId: Long, entryIdsInOrder: List<Long>, timeMs: Long)
+
+    /**
+     * Removes the single entry [entryId] from the Setlist with [setlistId] and stamps the Setlist as
+     * updated at [timeMs], in one transaction.
+     */
+    suspend fun removeEntry(setlistId: Long, entryId: Long, timeMs: Long)
+
+    /** Deletes the Setlist with [id]; its entries go with it. */
+    suspend fun deleteSetlist(id: Long)
 }
