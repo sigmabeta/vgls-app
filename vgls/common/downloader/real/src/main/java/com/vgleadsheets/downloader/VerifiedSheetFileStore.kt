@@ -77,6 +77,16 @@ class VerifiedSheetFileStore(
             unwanted().also { if (it) fileSystem.delete(pathOf(file), mustExist = false) }
         }
 
+    override suspend fun deleteIfIdle(file: SheetFile, unwanted: suspend () -> Boolean): Boolean {
+        val lock = lockFor(pathOf(file))
+        if (!lock.tryLock()) return false
+        return try {
+            unwanted().also { if (it) fileSystem.delete(pathOf(file), mustExist = false) }
+        } finally {
+            lock.unlock()
+        }
+    }
+
     override fun deleteAll(fileName: String) {
         val songDirectory = storageDirectoryProvider.getStorageDirectory() / PDFS / fileName
         fileSystem.deleteRecursively(songDirectory, mustExist = false)

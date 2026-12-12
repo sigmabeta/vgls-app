@@ -135,12 +135,10 @@ class SheetRetentionConcurrencyTest {
     }
 
     @Test
-    fun aSongKeptAgainWhileTheSweepWaitsForItsOldCopyKeepsIt() = runBlocking {
+    fun aSweepLeavesAnOrphanADownloadHoldsAtOnceAndHoldsNoRefreshUp() = runBlocking {
         RetentionRig(temp.root).use { rig ->
             val old = partC(OLD_FILE)
-            val new = partC(NEW_FILE)
             rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1))
-            rig.server.pages[OLD_FILE] = 2
             rig.refresh()
             rig.markOffline(SONG_ID)
             rig.retention.keepCurrent(SONG_ID, old)
@@ -148,20 +146,19 @@ class SheetRetentionConcurrencyTest {
             rig.refresh()
             rig.offlineRepository.removeOfflineSong(SONG_ID)
 
-            // Something holds the old copy's file while the sweep finds it orphaned; then it is kept again.
+            // The released Song's old copy is an orphan, but a download of it is under way.
             rig.server.hold()
             val holder = async(Dispatchers.IO) { rig.store.download(old) }
             delay(SETTLE_MS)
             val sweep = async(Dispatchers.IO) { rig.retention.sweepOrphans() }
             delay(SETTLE_MS)
-            rig.markOffline(SONG_ID)
-            rig.server.release()
-            withTimeout(AWAIT_MS) {
-                holder.await()
-                sweep.await()
-            }
+            rig.publish(apiSong(SONG_ID, NEW_FILE, pageCount = 3, lastModified = V3))
+            promptly { rig.refresh() }
+            promptly { sweep.await() }
 
-            assertEquals(disk(rig, old), rig.retention.open(SONG_ID, new, beforeDownload = OFFLINE))
+            assertTrue("the next sweep decides", rig.exists(old))
+            rig.server.release()
+            withTimeout(AWAIT_MS) { holder.await() }
         }
     }
 

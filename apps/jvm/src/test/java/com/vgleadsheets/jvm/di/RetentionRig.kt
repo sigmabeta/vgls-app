@@ -57,6 +57,7 @@ import java.io.Closeable
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * The app's Sheet keeping over real files and databases: the catalog and user-content databases on
@@ -229,6 +230,11 @@ class RetentionRig(root: File) : Closeable {
                 if (deletesFail) throw IOException("$file is open in another process.")
                 return store.deleteIf(file, unwanted)
             }
+
+            override suspend fun deleteIfIdle(file: SheetFile, unwanted: suspend () -> Boolean): Boolean {
+                if (deletesFail) throw IOException("$file is open in another process.")
+                return store.deleteIfIdle(file, unwanted)
+            }
         },
         records = userContent.retainedSheets,
         protectedSongs = KeptSongs(
@@ -280,6 +286,9 @@ class RetentionRig(root: File) : Closeable {
     class PdfServer : SheetFetcher {
         val pages: MutableMap<String, Int> = ConcurrentHashMap()
 
+        /** Every Sheet asked for, in order, whether it then arrived or not. */
+        val fetches: MutableList<SheetFile> = CopyOnWriteArrayList()
+
         @Volatile
         var failing = false
 
@@ -301,6 +310,7 @@ class RetentionRig(root: File) : Closeable {
         }
 
         override suspend fun fetch(file: SheetFile, sink: BufferedSink) {
+            fetches += file
             gate?.await()
             if (failing) throw IOException("The PDF server failed $file.")
             val pdf = pdfWithPages(pages[file.fileName] ?: 1)

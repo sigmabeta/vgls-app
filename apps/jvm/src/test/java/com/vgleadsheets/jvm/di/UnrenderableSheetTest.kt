@@ -162,28 +162,26 @@ class UnrenderableSheetTest {
     }
 
     @Test
-    fun aSheetKeptWhileItsDiscardWaitsForItsDownloadStays() = runBlocking {
+    fun aSheetWhoseDownloadIsUnderWayIsLeftAtOnce() = runBlocking {
         RetentionRig(temp.root).use { rig ->
             val sheet = partC(OLD_FILE)
             rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 1, lastModified = V1))
             rig.refresh()
             rig.retention.download(SONG_ID, sheet)
 
-            // A download of the file is under way when its render fails and the Song is then kept.
+            // The render fails while a download of the file is under way: the next failure decides.
             rig.server.hold()
             val download = async(Dispatchers.IO) { rig.store.download(sheet) }
             delay(SETTLE_MS)
             val failure = IOException("file not in PDF format")
-            val discard = async(Dispatchers.IO) { handler(rig).onRenderFailed(rig.store.pathOf(sheet), failure) }
-            delay(SETTLE_MS)
-            rig.markOffline(SONG_ID)
-            rig.server.release()
-            withTimeout(AWAIT_MS) {
-                download.await()
-                discard.await()
+            val discarded = withTimeout(PROMPT_MS) {
+                rig.retention.discardUnrenderable(rig.store.pathOf(sheet), failure)
             }
 
+            assertFalse(discarded)
             assertTrue(rig.exists(sheet))
+            rig.server.release()
+            withTimeout(AWAIT_MS) { download.await() }
         }
     }
 
@@ -199,5 +197,8 @@ class UnrenderableSheetTest {
         /** Long enough for a step nothing holds back to finish. */
         const val SETTLE_MS = 300L
         const val AWAIT_MS = 10_000L
+
+        /** How long deciding about a file another download holds may take. */
+        const val PROMPT_MS = 2_000L
     }
 }

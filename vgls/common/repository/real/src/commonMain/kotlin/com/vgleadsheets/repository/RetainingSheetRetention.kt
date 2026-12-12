@@ -205,11 +205,11 @@ class RetainingSheetRetention(
      * retained copy can have fewer Pages than the catalog. A kept Song's current Sheet, or a file a
      * kept Song's record names, stays: the store replaces an unreadable one when it next downloads
      * it, and deleting it could lose the only copy. That is decided under the file's lock in the
-     * store, once any download of it has finished.
+     * store; while a download of it is under way, nothing is deleted and the next failure decides.
      */
     override suspend fun discardUnrenderable(path: Path, cause: Throwable): Boolean {
         val file = store.fileAt(path)?.takeUnless { cause is IllegalArgumentException } ?: return false
-        return store.deleteIf(file) {
+        return store.deleteIfIdle(file) {
             val kept = protectedSongs.songIds()
             file.songsNaming().none { it in kept } && !file.isCurrentFor(kept)
         }
@@ -221,7 +221,8 @@ class RetainingSheetRetention(
      * Holds the catalog lock, so no refresh is between its commit and [catalogChanged]. Lists the
      * store before reading the catalog and the records, so a file that lands meanwhile under a name
      * just added is either not listed or named by then; and checks each orphan again under its lock
-     * in the store, so one that its Song, kept again meanwhile, names is not deleted.
+     * in the store, so one that its Song, kept again meanwhile, names is not deleted. An orphan a
+     * download holds is left for the next sweep, so no refresh waits behind that download.
      */
     override suspend fun <T> catalogChanging(block: suspend () -> T): T = catalogLock.withLock { block() }
 
@@ -234,7 +235,7 @@ class RetainingSheetRetention(
             val kept = protectedSongs.songIds()
             val named = records.getAll().first().filter { it.songId in kept }.mapTo(HashSet()) { it.fileName }
             stored.filterNot { it.fileName in current || it.fileName in named }.forEach { orphan ->
-                deleteOrLog(orphan) { orphan.isOrphan() }
+                deleteOrLog(orphan, waiting = false) { orphan.isOrphan() }
             }
         }
     }
@@ -264,7 +265,7 @@ class RetainingSheetRetention(
         if (songId !in (kept ?: protectedSongs.songIds())) return
         records.record(file.recordFor(songId, outdated = false))
         val superseded = before?.takeIf { it.fileName != file.fileName }?.file() ?: return
-        deleteOrLog(superseded) { superseded.songsNaming().isEmpty() }
+        deleteOrLog(superseded, waiting = true) { superseded.songsNaming().isEmpty() }
     }
 
     /** True when neither the catalog nor a kept Song's record names this file. */
@@ -276,9 +277,9 @@ class RetainingSheetRetention(
     private suspend fun SheetFile.songsNaming() = records.songsNaming(fileName, partApiId, isAlternate)
 
     @Suppress("TooGenericExceptionCaught") // a file left behind is the sweep's, not the caller's failure
-    private suspend fun deleteOrLog(file: SheetFile, unwanted: suspend () -> Boolean) {
+    private suspend fun deleteOrLog(file: SheetFile, waiting: Boolean, unwanted: suspend () -> Boolean) {
         try {
-            store.deleteIf(file, unwanted)
+            if (waiting) store.deleteIf(file, unwanted) else store.deleteIfIdle(file, unwanted)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             hatchet.w("Couldn't delete $file, so a later sweep will: ${e.message}")
