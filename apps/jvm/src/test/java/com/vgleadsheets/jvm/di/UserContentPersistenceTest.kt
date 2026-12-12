@@ -80,6 +80,55 @@ class UserContentPersistenceTest {
     }
 
     @Test
+    fun entriesKeepTheirOrderAndRepeatsAcrossARestart() = runBlocking {
+        val id = UserContentStore.open(file).use { store -> store.setlists.createSetlist(::defaultName) }
+
+        UserContentStore.open(file).use { store ->
+            store.setlists.addEntry(id, REPEATED_SONG_ID)
+            store.setlists.addEntry(id, REPEATED_SONG_ID)
+            store.setlists.addEntry(id, OTHER_SONG_ID)
+        }
+
+        UserContentStore.open(file).use { store ->
+            val entries = store.setlists.getEntries(id).first()
+            assertEquals(
+                listOf(REPEATED_SONG_ID, REPEATED_SONG_ID, OTHER_SONG_ID),
+                entries.map { it.songId },
+            )
+            assertEquals(listOf(0, 1, 2), entries.map { it.position })
+            assertEquals(entries.size, entries.map { it.id }.toSet().size)
+        }
+    }
+
+    @Test
+    fun addingToASetlistMakesItTheMostRecentlyUpdated() = runBlocking {
+        val clock = StepClock()
+        val (first, second) = UserContentStore.open(file, clock).use { store ->
+            store.setlists.createSetlist(::defaultName) to store.setlists.createSetlist(::defaultName)
+        }
+
+        UserContentStore.open(file, clock).use { store -> store.setlists.addEntry(first, REPEATED_SONG_ID) }
+
+        UserContentStore.open(file, clock).use { store ->
+            val ids = store.setlists.getAll().first().map { it.id }
+            assertEquals(listOf(first, second), ids)
+        }
+    }
+
+    @Test
+    fun anEntryForASongTheCatalogueNoLongerHasReadsAsUnresolved() = runBlocking {
+        val id = UserContentStore.open(file).use { store ->
+            store.setlists.createSetlistWithSong(MISSING_ID, ::defaultName).id
+        }
+
+        UserContentStore.open(file).use { store ->
+            val entry = store.setlists.getEntries(id).first().single()
+            assertEquals(MISSING_ID, entry.songId)
+            assertNull(entry.song)
+        }
+    }
+
+    @Test
     fun entriesRepeatSongsAndGoAwayWithTheirSetlist() = runBlocking {
         val id = UserContentStore.open(file).use { store -> store.setlists.createSetlist(::defaultName) }
 
@@ -134,6 +183,8 @@ class UserContentPersistenceTest {
         const val SEEDED_GAME_ID = 8L
         const val SEEDED_COMPOSER_ID = 9L
         const val MISSING_ID = 404L
+        const val REPEATED_SONG_ID = 11L
+        const val OTHER_SONG_ID = 12L
 
         /** The schema Room wrote at [UserContentDatabaseVersions.ADDED_OFFLINE_GAMES], verbatim. */
         @Suppress("MaxLineLength")

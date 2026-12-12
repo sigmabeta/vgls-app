@@ -17,6 +17,10 @@ class SongAndroidDataSource(
     roomImpl,
 ),
 SongDataSource {
+    override suspend fun getOneByIdOrNull(id: Long): Song? = roomImpl
+        .getOneByIdOrNull(id)
+        ?.let { convert.entityToModel(it) }
+
     override fun getFavorites() = roomImpl
         .getFavorites()
         .mapListTo { convert.entityToModel(it) }

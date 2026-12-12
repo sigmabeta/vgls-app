@@ -4,6 +4,7 @@ import com.vgleadsheets.conversion.android.converter.SetlistConverter
 import com.vgleadsheets.conversion.android.datasource.SetlistAndroidDataSource
 import com.vgleadsheets.database.android.UserContentDatabase
 import com.vgleadsheets.repository.SetlistRepository
+import com.vgleadsheets.repository.SongLookup
 import kotlinx.datetime.LocalDate
 import net.sigmabeta.sage.time.TimeProvider
 import java.io.Closeable
@@ -14,6 +15,8 @@ import kotlin.time.Instant
  * One app session's view of the user-content database file: the database the desktop app builds,
  * with the repositories over it wired as the app wires them. Closing it ends the session, so opening
  * the same file again stands in for a restart.
+ *
+ * It holds no catalog, so every entry's Song resolves to null, as a vanished Song would.
  */
 class UserContentStore private constructor(
     val database: UserContentDatabase,
@@ -21,6 +24,7 @@ class UserContentStore private constructor(
 ) : Closeable {
     val setlists = SetlistRepository(
         SetlistAndroidDataSource(database.setlistDao(), SetlistConverter()),
+        SongLookup { null },
         clock,
     )
 

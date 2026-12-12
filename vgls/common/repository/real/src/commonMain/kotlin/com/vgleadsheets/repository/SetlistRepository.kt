@@ -1,12 +1,25 @@
 package com.vgleadsheets.repository
 
 import com.vgleadsheets.database.source.SetlistDataSource
+import com.vgleadsheets.model.Song
+import com.vgleadsheets.model.setlist.Setlist
+import com.vgleadsheets.model.setlist.SetlistEntry
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import net.sigmabeta.sage.time.TimeProvider
 
+/**
+ * Resolves a stored Song id against the catalog, returning null once the catalog no longer has it.
+ * A Setlist entry outlives its Song, so this must never fail for a missing id.
+ */
+fun interface SongLookup {
+    suspend fun songWithId(id: Long): Song?
+}
+
 class SetlistRepository(
     private val setlistDataSource: SetlistDataSource,
+    private val songLookup: SongLookup,
     private val timeProvider: TimeProvider,
 ) {
     private val creating = Mutex()
@@ -17,13 +30,46 @@ class SetlistRepository(
     /** The Setlist with [id], or null once there is none. */
     fun getSetlist(id: Long) = setlistDataSource.getSetlist(id)
 
+    /** The entries of the Setlist with [setlistId], in running order, with each Song resolved. */
+    fun getEntries(setlistId: Long) = setlistDataSource
+        .getEntries(setlistId)
+        .map { entries ->
+            entries.map { entry -> entry.copy(song = songLookup.songWithId(entry.songId)) }
+        }
+
     /**
      * Saves a new, empty Setlist named by [defaultName] with the smallest positive number no
      * existing Setlist's name already uses, and returns its id.
      */
     suspend fun createSetlist(defaultName: (Int) -> String): Long = creating.withLock {
+        insertSetlist(defaultName, firstSongId = null).id
+    }
+
+    /**
+     * Saves a new Setlist named as [createSetlist] names it, with [songId] as its only entry, and
+     * returns it. Used when a musician adds a Song to a Setlist that does not exist yet.
+     */
+    suspend fun createSetlistWithSong(
+        songId: Long,
+        defaultName: (Int) -> String,
+    ): Setlist = creating.withLock {
+        insertSetlist(defaultName, firstSongId = songId)
+    }
+
+    /** Appends [songId] to the end of the Setlist's running order and marks it updated. */
+    suspend fun addEntry(setlistId: Long, songId: Long) {
+        setlistDataSource.addEntry(setlistId, songId, timeProvider.now().toEpochMilliseconds())
+    }
+
+    private suspend fun insertSetlist(
+        defaultName: (Int) -> String,
+        firstSongId: Long?,
+    ): Setlist {
         val name = uniqueDefaultName(setlistDataSource.getAllNames().toSet(), defaultName)
-        setlistDataSource.addSetlist(name, timeProvider.now().toEpochMilliseconds())
+        val now = timeProvider.now().toEpochMilliseconds()
+        val id = setlistDataSource.addSetlist(name, now)
+        firstSongId?.let { setlistDataSource.addEntry(id, it, now) }
+        return Setlist(id = id, name = name, createdAt = now, updatedAt = now)
     }
 }
 
