@@ -3,7 +3,6 @@ package com.vgleadsheets.uitest.harness
 import coil3.ImageLoader
 import coil3.PlatformContext
 import com.vgleadsheets.appcomm.ActionDeserializer
-import com.vgleadsheets.database.android.UserContentDatabase
 import com.vgleadsheets.database.dao.SongDataSource
 import com.vgleadsheets.downloader.FakeSheetDownloader
 import com.vgleadsheets.downloader.SheetDownloader
@@ -111,14 +110,14 @@ interface TestAppGraph : ViewModelGraph {
 
     // What the viewer spec reads and sets directly: the catalogue, the selected part and the event bus.
     val songRepository: SongRepository
+    val setlistRepository: SetlistRepository
     val songDataSource: SongDataSource
     val selectedPartManager: SelectedPartManager
     val urlInfoProvider: UrlInfoProvider
     val eventDispatcher: EventDispatcher
 
-    // What the Download Setlist specs seed and control: Setlists, the network and the PDF server.
-    val setlistRepository: SetlistRepository
-    val userContentDatabase: UserContentDatabase
+    // What the Download Setlist specs also control (Setlists come from `setlistRepository` above):
+    // the network and the PDF server.
     val network: ControllableNetworkStatusProvider
     val sheetServer: ControllableSheetFetcher
 

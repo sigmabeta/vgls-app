@@ -24,9 +24,10 @@ object DeepLink {
 
     /**
      * Destinations a link cannot open. [Destination.NONE] is a "nowhere" marker, not a screen; the
-     * viewer needs both of its arguments, which its own entry in [linkable] covers.
+     * viewer needs both of its arguments, which its own entry in [linkable] covers. The Setlist
+     * reader names a Setlist and an entry by ids that exist only on this device.
      */
-    private val notLinkable = setOf(Destination.NONE)
+    private val notLinkable = setOf(Destination.NONE, Destination.SETLIST_READER)
 
     /** Every destination that can be the target of a link. */
     val linkable: Set<Destination> = Destination.entries.filterNot { it in notLinkable }.toSet()

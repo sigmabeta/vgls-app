@@ -52,7 +52,7 @@ class SetlistViewModel(
     override fun handleAction(action: SageAction) {
         when (action) {
             is SageAction.InitWithId -> start(idArg)
-            is SetlistAction.EntryClicked -> openEntry(action.songId)
+            is SetlistAction.EntryClicked -> openEntry(action.entryId)
             is SetlistOfflineAction -> onOfflineAction(action)
             else -> handleEditAction(action)
         }
@@ -128,11 +128,11 @@ class SetlistViewModel(
             .runInBackground()
     }
 
-    /** Opens the entry's Song. The reader stub takes a Song and a Page; Setlist context comes later. */
-    private fun openEntry(songId: Long) {
+    /** Opens the reader on the entry, on its Page 1, reading on through this Setlist. */
+    private fun openEntry(entryId: Long) {
         emitEvent(
             SageEvent.NavigateTo(
-                Destination.SONG_VIEWER.forTwoArgs(songId, FIRST_PAGE),
+                Destination.SETLIST_READER.forTwoArgs(idArg, entryId),
                 Destination.SETLIST_DETAIL.name,
             )
         )
@@ -160,6 +160,5 @@ class SetlistViewModel(
     companion object {
         private const val LOAD_OPERATION_SETLIST = "setlists.detail"
         private const val LOAD_OPERATION_ENTRIES = "setlists.detail.entries"
-        private const val FIRST_PAGE = 0L
     }
 }

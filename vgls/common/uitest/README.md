@@ -13,6 +13,11 @@ in both places.
   `clickContentDescription`, `assertExistsWhenShown`). The catalogue arrives off the Compose clock, so
   the verbs that act on or assert loaded content wait for it first (10 s at most). When the test ends,
   the ViewModels are cleared and the graph's app scope is cancelled.
+- `TestWindow.kt`: the window the shell is hosted in, and `setWindowSize(width, height)`, which resizes
+  it so a spec can turn the app between portrait and landscape. It fills the scene until a spec sets a
+  size; `openViewer`/`awaitViewer` measure "fills the window" against it.
+- `SetlistVerbs.kt`: building a Setlist straight through the repository, opening it, and reading an
+  entry.
 - `harness/TestAppGraph.kt`: the Metro graph. It holds what the apps' graphs hold, with fakes where
   those would leave the test: `FakeVglsApi` over the seeded `FakeModelGenerator` (the apps' seed, so
   the catalogue has the names the specs use), fake sheet downloads, SAGE's `FakeStorage`, a network
@@ -29,7 +34,8 @@ in both places.
 - `src/androidDeviceTest` (device only): the instrumentation's target `Context`, and in-memory
   databases in place of `AndroidDatabaseModule`'s on-disk ones.
 - The specs: one per screen reached from Home (`SmokeTest`, `BrowseScreenTest`, `SearchScreenTest`,
-  `MenuScreenTest`, the list and detail screens, Favorites and the offline screens).
+  `MenuScreenTest`, the list and detail screens, Favorites, the Setlist screens and reader, and the
+  offline screens).
 
 ## Running it
 

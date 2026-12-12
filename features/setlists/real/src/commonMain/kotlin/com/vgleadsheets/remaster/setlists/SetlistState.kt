@@ -71,7 +71,7 @@ data class SetlistState(
             sourceInfo = song?.thumbnail() ?: SourceInfo(null),
             imagePlaceholder = Icon.Description,
             clickAction = if (clickable) {
-                song?.let { SetlistAction.EntryClicked(it.id) } ?: SageAction.Noop
+                song?.let { SetlistAction.EntryClicked(entry.id) } ?: SageAction.Noop
             } else {
                 SageAction.Noop
             },
