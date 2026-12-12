@@ -35,14 +35,12 @@ data class SetlistCursor(
     fun neighbour(direction: TurnDirection): SetlistEntry? {
         val index = entries.indexOfFirst { it.id == entryId }
         if (index < 0) return null
-        val step = if (direction == TurnDirection.FORWARD) 1 else -1
-        var target = index + step
-        while (target in entries.indices) {
-            val candidate = entries[target]
-            if (isReadable(candidate) && candidate.id !in skipped) return candidate
-            target += step
+        val candidates = if (direction == TurnDirection.FORWARD) {
+            entries.subList(index + 1, entries.size)
+        } else {
+            entries.subList(0, index).asReversed()
         }
-        return null
+        return candidates.firstOrNull { isReadable(it) && it.id !in skipped }
     }
 
     /** The same place in the Setlist, now showing [entry]. */
