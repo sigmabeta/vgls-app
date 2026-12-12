@@ -32,16 +32,18 @@ class OfflineDownloader(
 
         var consecutiveFailures = 0
         var successfulOfflines = 0
+        // Read once for the whole check, not once per Sheet.
+        val kept = sheetRetention.keptSongIds()
 
-        var result = checkSongList("songs", offlineRepo.getAllSongs().first(), consecutiveFailures)
+        var result = checkSongList("songs", offlineRepo.getAllSongs().first(), consecutiveFailures, kept)
         consecutiveFailures = result.first
         successfulOfflines += result.second
 
-        result = checkSongList("composer songs", offlineRepo.getAllComposerSongs().first(), consecutiveFailures)
+        result = checkSongList("composer songs", offlineRepo.getAllComposerSongs().first(), consecutiveFailures, kept)
         consecutiveFailures = result.first
         successfulOfflines += result.second
 
-        result = checkSongList("game songs", offlineRepo.getAllGameSongs().first(), consecutiveFailures)
+        result = checkSongList("game songs", offlineRepo.getAllGameSongs().first(), consecutiveFailures, kept)
         consecutiveFailures = result.first
         successfulOfflines += result.second
 
@@ -61,6 +63,7 @@ class OfflineDownloader(
         label: String,
         songs: List<Song>,
         initialConsecutiveFailures: Int,
+        kept: Set<Long>,
     ): Pair<Int, Int> {
         hatchet.i("Checking that all offline $label are downloaded.")
         var consecutiveFailures = initialConsecutiveFailures
@@ -72,7 +75,7 @@ class OfflineDownloader(
             }
             try {
                 hatchet.d("Checking song ${song.gameName} - ${song.name}")
-                if (checkSong(song)) successfulDownloads++
+                if (checkSong(song, kept)) successfulDownloads++
                 consecutiveFailures = 0
             } catch (e: Exception) {
                 hatchet.e("Failed to download ${song.gameName} - ${song.name}: ${e.message}")
@@ -86,7 +89,7 @@ class OfflineDownloader(
         private const val MAX_CONSECUTIVE_FAILURES = 3
     }
 
-    private suspend fun checkSong(song: Song): Boolean {
+    private suspend fun checkSong(song: Song, kept: Set<Long>): Boolean {
         val isStale = song.lastModifiedOnServer > 0 &&
             song.lastDownloaded < song.lastModifiedOnServer
         if (isStale) {
@@ -98,10 +101,10 @@ class OfflineDownloader(
             // A stale Sheet downloads even when the store has it; until the new copy is whole, the
             // old one stays where it is.
             val downloaded = if (isStale) {
-                sheetRetention.download(song.id, file)
+                sheetRetention.download(song.id, file, kept)
                 true
             } else {
-                sheetRetention.keepCurrent(song.id, file)
+                sheetRetention.keepCurrent(song.id, file, kept)
             }
             if (downloaded) {
                 hatchet.v("Downloaded $file for ${song.gameName} - ${song.name}")

@@ -8,6 +8,12 @@ interface RetainedSheetDataSource {
     /** Every row, re-emitted as they change. */
     fun getAll(): Flow<List<RetainedSheet>>
 
+    /** The row for this Song's part and alternate, or null when there is none. */
+    suspend fun getOne(songId: Long, partApiId: String, isAlternate: Boolean): RetainedSheet?
+
+    /** Whether any row names this file: the Sheets stored under [fileName] for this part and alternate. */
+    suspend fun anyNames(fileName: String, partApiId: String, isAlternate: Boolean): Boolean
+
     /** Records [sheet] as its Song's part's last verified copy, replacing the one before. */
     suspend fun record(sheet: RetainedSheet)
 

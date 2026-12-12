@@ -9,7 +9,6 @@ import com.vgleadsheets.offline.SetlistOfflineStatus.Phase
 import com.vgleadsheets.repository.SetlistOfflineRepository
 import com.vgleadsheets.downloader.SheetCopy
 import com.vgleadsheets.downloader.SheetRetention
-import com.vgleadsheets.downloader.sameSheetAs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -127,43 +126,62 @@ class SetlistUpkeep(
             Triple(p, refreshes, isOnline)
         }
         var lastCheck: Triple<Map<Long, Plan>, Int, Boolean>? = null
-        checks.combine(retention.retained, ::Pair).collectLatest { (check, records) ->
+        var lastRecords: Map<SheetKey, RetainedSheet>? = null
+        checks.combine(retention.retained, ::Pair).collectLatest { (check, list) ->
             val (p, _, isOnline) = check
+            val records = list.associateBy { SheetKey(it.songId, it.partApiId, it.isAlternate) }
             val counts = check != lastCheck
+            // When only the records changed, only the Sheets whose record changed need checking.
+            val only = lastRecords?.takeIf { !counts && state.value != null }?.let { previous ->
+                (previous.keys + records.keys).filterTo(HashSet()) { previous[it] != records[it] }
+            }
+            if (only == null || only.isNotEmpty()) strayCancellationFails { scan(p, isOnline, records, counts, only) }
             lastCheck = check
-            strayCancellationFails { scan(p, isOnline, records, counts) }
+            lastRecords = records
         }
     }
 
     /**
      * Checks which of the plans' Sheets the store has current and which only as a retained copy,
-     * keeping those the worker makes current meanwhile. Only a check that [counts], or that finds a
-     * Sheet no longer current, starts the worker over.
+     * keeping those the worker makes current meanwhile: all of them, or [only] those whose Song,
+     * part and alternate are in it, keeping what the last check found of the others. Only a check
+     * that [counts], or that finds a Sheet no longer current, starts the worker over.
      */
-    private fun scan(plans: Map<Long, Plan>, online: Boolean, records: List<RetainedSheet>, counts: Boolean) {
+    private fun scan(
+        plans: Map<Long, Plan>,
+        online: Boolean,
+        records: Map<SheetKey, RetainedSheet>,
+        counts: Boolean,
+        only: Set<SheetKey>?,
+    ) {
         val before = state.value?.present.orEmpty()
         val required = plans.values.fold(LinkedHashMap<SheetFile, Long>()) { all, plan ->
             all.apply { putAll(plan.files) }
         }
-        val copies = required.mapValues { (file, songId) ->
-            retention.copyOf(file, records.firstOrNull { it.songId == songId && it.sameSheetAs(file) })
-        }
+        val checked = if (only == null) required else required.filter { (file, songId) -> file.key(songId) in only }
+        val copies = checked.mapValues { (file, songId) -> retention.copyOf(file, records[file.key(songId)]) }
         val found = copies.filterValues { it == SheetCopy.CURRENT }.keys
         state.update { current ->
             val addedMeanwhile = current?.present.orEmpty() - before
-            val present = found + addedMeanwhile.intersect(required.keys)
+            val unchecked = required.keys - checked.keys
+            val present = found + addedMeanwhile.intersect(required.keys) +
+                current?.present.orEmpty().intersect(unchecked)
             // A Sheet that stopped being current (its record turned outdated) is work for the worker.
             val lost = current?.present.orEmpty().intersect(required.keys) - present
+            val retained = copies.filterValues { it == SheetCopy.RETAINED }.keys +
+                current?.retained.orEmpty().intersect(unchecked)
             UpkeepState(
                 plans = plans,
                 present = present,
-                retained = copies.filterValues { it == SheetCopy.RETAINED }.keys - present,
+                retained = retained - present,
                 failed = current?.failed.orEmpty().intersect(required.keys),
                 online = online,
                 scan = (current?.scan ?: 0) + if (counts || lost.isNotEmpty()) 1 else 0,
             )
         }
     }
+
+    private fun SheetFile.key(songId: Long) = SheetKey(songId, partApiId, isAlternate)
 
     private suspend fun work(online: Flow<Boolean>) = coroutineScope {
         val allowed = combine(online, foreground) { isOnline, shown -> isOnline && shown }.distinctUntilChanged()
@@ -182,9 +200,12 @@ class SetlistUpkeep(
                 }
                 if (canDownload) {
                     state.update { it?.copy(failed = emptySet()) }
+                    // The kept Songs, read once per pass, when it first downloads.
+                    var kept: Set<Long>? = null
                     for ((file, songId) in order.wanted) {
                         if (file in state.value?.present.orEmpty()) continue
-                        val job = async(start = CoroutineStart.UNDISPATCHED) { fetch(file, songId) }
+                        val keptNow = kept ?: retention.keptSongIds().also { kept = it }
+                        val job = async(start = CoroutineStart.UNDISPATCHED) { fetch(file, songId, keptNow) }
                         inFlight = file to job
                         awaitDownload(job)
                         inFlight = null
@@ -214,13 +235,13 @@ class SetlistUpkeep(
     }
 
     /**
-     * Downloads [songId]'s [file] if it is not current. A failure, even a cancellation not aimed at
+     * Downloads [songId]'s [file] if it is not current, recording it if [kept] names the Song. A failure, even a cancellation not aimed at
      * this download, is logged, and leaves any retained copy as it was.
      */
     @Suppress("TooGenericExceptionCaught") // a failed Sheet must not stop the others
-    private suspend fun fetch(file: SheetFile, songId: Long) {
+    private suspend fun fetch(file: SheetFile, songId: Long, kept: Set<Long>) {
         val fetched = try {
-            retention.keepCurrent(songId, file)
+            retention.keepCurrent(songId, file, kept)
             true
         } catch (e: Exception) {
             if (e is CancellationException) currentCoroutineContext().ensureActive()
@@ -265,6 +286,9 @@ class SetlistUpkeep(
         },
         unknownSongs = unknownSongIds.size,
     )
+
+    /** A Sheet as its record names it: its Song, part and alternate. */
+    private data class SheetKey(val songId: Long, val partApiId: String, val isAlternate: Boolean)
 
     /** What a kept Setlist asks of the store, each Sheet with its Song's id; equal plans ask the same. */
     private data class Plan(

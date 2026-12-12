@@ -53,17 +53,25 @@ interface SheetRetention {
     fun copyOf(file: SheetFile, record: RetainedSheet?): SheetCopy
 
     /**
-     * Downloads [songId]'s [file] even when the store has it. Throws, leaving every copy as it was,
-     * when the download fails; otherwise records it for a kept Song.
+     * The Songs kept now. A caller that downloads or keeps many Sheets reads it once per pass and
+     * hands it to [download] and [keepCurrent], which otherwise read it for each Sheet.
      */
-    suspend fun download(songId: Long, file: SheetFile)
+    suspend fun keptSongIds(): Set<Long>
+
+    /**
+     * Downloads [songId]'s [file] even when the store has it. Throws, leaving every copy as it was,
+     * when the download fails; otherwise records it for a kept Song ([kept], or [keptSongIds] when
+     * null, says which are).
+     */
+    suspend fun download(songId: Long, file: SheetFile, kept: Set<Long>? = null)
 
     /**
      * Makes sure the store has the current version of [songId]'s [file], downloading it when it is
      * missing or outdated; returns true when it downloaded. A current copy downloaded before it was
-     * recorded is recorded now. Throws, keeping the old copy, when the download fails.
+     * recorded is recorded now, for a kept Song ([kept], or [keptSongIds] when null, says which are).
+     * Throws, keeping the old copy, when the download fails.
      */
-    suspend fun keepCurrent(songId: Long, file: SheetFile): Boolean
+    suspend fun keepCurrent(songId: Long, file: SheetFile, kept: Set<Long>? = null): Boolean
 
     /**
      * A refresh changed these Songs. A kept Song's Sheets stay where they are, recorded as outdated;

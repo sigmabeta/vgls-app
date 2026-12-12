@@ -57,6 +57,7 @@ class SetlistUpkeepTest {
     private val foreground = MutableStateFlow(true)
     private val store = InMemoryStore()
     private val records = InMemoryRecords()
+    private val protectedReads = AtomicInteger()
 
     private val upkeep = SetlistUpkeep(
         repository = SetlistOfflineRepository(
@@ -70,7 +71,10 @@ class SetlistUpkeepTest {
         retention = RetainingSheetRetention(
             store = store,
             records = records,
-            protectedSongs = { kept.value.flatMapTo(HashSet()) { it.songIds } },
+            protectedSongs = {
+                protectedReads.incrementAndGet()
+                kept.value.flatMapTo(HashSet()) { it.songIds }
+            },
             fileNames = object : CatalogFileNames {
                 override suspend fun of(songId: Long): String? = null
 
@@ -173,6 +177,64 @@ class SetlistUpkeepTest {
         store.releaseAll()
         awaitPhase(1, Phase.DOWNLOADED)
         assertEquals(2 * sheets, store.requests.size)
+    }
+
+    @Test
+    fun anOutdatedRecordShowsItsSheetsAsUpdatePendingWhileTheWorkerDownloadsTheirUpdate() = runBlocking<Unit> {
+        val song = song(1)
+        val sheets = song.offlineSheetFiles().size
+        keep(1, song)
+        upkeep.start()
+        awaitPhase(1, Phase.DOWNLOADED)
+        assertEquals(sheets, records.getAll().value.size)
+
+        store.hold()
+        records.markOutdated(listOf(song.id))
+
+        // Only the records changed, but the Sheets stopped being current: the worker starts over.
+        val pending = awaitStatus(1) { it is SetlistOfflineStatus.Kept && it.updatePending == sheets }
+        pending as SetlistOfflineStatus.Kept
+        assertEquals(Phase.DOWNLOADED, pending.phase)
+        assertEquals(sheets, pending.downloaded)
+        store.awaitRequests(sheets + 1)
+
+        store.releaseAll()
+        awaitStatus(1) { it is SetlistOfflineStatus.Kept && it.updatePending == 0 }
+        assertEquals(2 * sheets, store.requests.size)
+    }
+
+    @Test
+    fun aRecordChangeThatLeavesItsSheetCurrentRechecksOnlyThatSheetAndStartsNoPass() = runBlocking<Unit> {
+        val first = song(1)
+        val second = song(2)
+        keep(1, first, second)
+        upkeep.start()
+        awaitPhase(1, Phase.DOWNLOADED)
+        val run = withTimeout(WAIT) { upkeep.lastRun.first { it != null && it.wanted > 0 } }
+        kotlinx.coroutines.delay(SETTLE_MS)
+        store.reads.set(0)
+
+        records.record(records.getAll().value.first().copy(verifiedAt = 1))
+
+        withTimeout(WAIT) { while (store.reads.get() == 0) kotlinx.coroutines.delay(5) }
+        kotlinx.coroutines.delay(SETTLE_MS)
+        assertEquals(1, store.reads.get())
+        assertEquals(run, upkeep.lastRun.value)
+    }
+
+    @Test
+    fun aPassReadsTheKeptSongsAndTheRecordsOnceNotOncePerSheet() = runBlocking<Unit> {
+        val first = song(1)
+        val second = song(2)
+        val sheets = first.offlineSheetFiles().size + second.offlineSheetFiles().size
+        keep(1, first, second)
+
+        upkeep.start()
+        awaitPhase(1, Phase.DOWNLOADED)
+
+        assertEquals(sheets, records.getAll().value.size)
+        assertTrue(protectedReads.get() < sheets, "kept Songs read ${protectedReads.get()} times for $sheets Sheets")
+        assertTrue(records.allReads.get() < sheets, "all records read ${records.allReads.get()} times for $sheets Sheets")
     }
 
     @Test
@@ -321,6 +383,9 @@ class SetlistUpkeepTest {
         val active = AtomicInteger()
         val mostActive = AtomicInteger()
 
+        /** How many times the store has been asked whether a Sheet is readable. */
+        val reads = AtomicInteger()
+
         @Volatile var failNextRead = false
 
         @Volatile var cancelNextRead = false
@@ -349,6 +414,7 @@ class SetlistUpkeepTest {
         override fun storedFiles(): List<SheetFile> = emptyList()
 
         override fun isReadable(file: SheetFile): Boolean {
+            reads.incrementAndGet()
             check(!failNextRead.also { failNextRead = false }) { "The file went away while it was read." }
             if (cancelNextRead) {
                 cancelNextRead = false
@@ -420,6 +486,9 @@ class SetlistUpkeepTest {
     private companion object {
         val WAIT = 5.seconds
         const val UNKNOWN_SONG = 999L
+
+        /** Long enough for a check the upkeep started to finish. */
+        const val SETTLE_MS = 200L
     }
 }
 
@@ -427,7 +496,18 @@ class SetlistUpkeepTest {
 private class InMemoryRecords : RetainedSheetDataSource {
     private val rows = MutableStateFlow<List<RetainedSheet>>(emptyList())
 
-    override fun getAll() = rows
+    /** How many times every record has been asked for. */
+    val allReads = AtomicInteger()
+
+    override fun getAll() = rows.also { allReads.incrementAndGet() }
+
+    override suspend fun getOne(songId: Long, partApiId: String, isAlternate: Boolean) = rows.value.firstOrNull {
+        it.songId == songId && it.partApiId == partApiId && it.isAlternate == isAlternate
+    }
+
+    override suspend fun anyNames(fileName: String, partApiId: String, isAlternate: Boolean) = rows.value.any {
+        it.fileName == fileName && it.partApiId == partApiId && it.isAlternate == isAlternate
+    }
 
     override suspend fun record(sheet: RetainedSheet) = rows.update { all ->
         all.filterNot {

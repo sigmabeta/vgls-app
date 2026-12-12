@@ -9,11 +9,13 @@ import kotlinx.coroutines.flow.map
 class RetainedSheetAndroidDataSource(
     private val roomImpl: RetainedSheetRoomDao,
 ) : RetainedSheetDataSource {
-    override fun getAll() = roomImpl.getAll().map { rows ->
-        rows.map {
-            RetainedSheet(it.songId, it.partApiId, it.isAlternate, it.fileName, it.verifiedAt, it.outdated)
-        }
-    }
+    override fun getAll() = roomImpl.getAll().map { rows -> rows.map { it.toModel() } }
+
+    override suspend fun getOne(songId: Long, partApiId: String, isAlternate: Boolean) =
+        roomImpl.getOne(songId, partApiId, isAlternate)?.toModel()
+
+    override suspend fun anyNames(fileName: String, partApiId: String, isAlternate: Boolean) =
+        roomImpl.anyNames(fileName, partApiId, isAlternate)
 
     override suspend fun record(sheet: RetainedSheet) = roomImpl.upsert(
         RetainedSheetEntity(
@@ -30,6 +32,9 @@ class RetainedSheetAndroidDataSource(
         songIds.chunked(CHUNK).forEach { roomImpl.markOutdated(it) }
 
     override suspend fun remove(songIds: Collection<Long>) = songIds.chunked(CHUNK).forEach { roomImpl.remove(it) }
+
+    private fun RetainedSheetEntity.toModel() =
+        RetainedSheet(songId, partApiId, isAlternate, fileName, verifiedAt, outdated)
 
     private companion object {
         /** Kept under SQLite's oldest bound-parameter limit (999). */
