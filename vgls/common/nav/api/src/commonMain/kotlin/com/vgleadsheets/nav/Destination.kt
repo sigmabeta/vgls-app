@@ -30,6 +30,7 @@ enum class Destination(
     FAVORITES("favorites", ArgType.NONE),
     SETLISTS("setlists", ArgType.NONE),
     SETLIST_DETAIL("setlists", ArgType.LONG),
+    SETLIST_PICKER("setlists/pick", ArgType.LONG),
     LICENSES("licenses", ArgType.NONE),
     UPDATES("updates", ArgType.NONE),
     OFFLINE("offline", ArgType.NONE),

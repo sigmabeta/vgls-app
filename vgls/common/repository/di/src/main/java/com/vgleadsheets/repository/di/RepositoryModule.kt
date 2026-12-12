@@ -39,6 +39,7 @@ import com.vgleadsheets.repository.OfflineRepository
 import com.vgleadsheets.repository.RandomRepository
 import com.vgleadsheets.repository.SearchRepository
 import com.vgleadsheets.repository.SetlistRepository
+import com.vgleadsheets.repository.SongLookup
 import com.vgleadsheets.repository.SongRepository
 import com.vgleadsheets.repository.TagRepository
 import com.vgleadsheets.repository.IgdbCoverUpdater
@@ -266,9 +267,11 @@ object RepositoryModule {
     @SingleIn(AppScope::class)
     fun provideSetlistRepository(
         setlistDataSource: SetlistDataSource,
+        songDataSource: SongDataSource,
         timeProvider: TimeProvider,
     ): SetlistRepository = SetlistRepository(
         setlistDataSource,
+        SongLookup(songDataSource::getOneByIdOrNull),
         timeProvider,
     )
 

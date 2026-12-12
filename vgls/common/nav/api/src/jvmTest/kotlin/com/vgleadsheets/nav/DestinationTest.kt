@@ -30,6 +30,7 @@ class DestinationTest {
         Destination.FAVORITES to ("favorites" to "favorites"),
         Destination.SETLISTS to ("setlists" to "setlists"),
         Destination.SETLIST_DETAIL to ("setlists/7" to "setlists/{argOne}"),
+        Destination.SETLIST_PICKER to ("setlists/pick/7" to "setlists/pick/{argOne}"),
         Destination.LICENSES to ("licenses" to "licenses"),
         Destination.UPDATES to ("updates" to "updates"),
         Destination.OFFLINE to ("offline" to "offline"),

@@ -52,8 +52,12 @@
     <string name="cta_setlists">Make a Setlist to keep the Songs for your next jam in order.</string>
     <string name="cta_setlist_new">New Setlist</string>
     <string name="cta_setlist_empty">This Setlist has no Songs yet.</string>
+    <string name="cta_setlist_add">Add to Setlist</string>
     <string name="setlist_default_name">Setlist %1$d</string>
     <string name="setlist_not_found">This Setlist no longer exists.</string>
+    <string name="setlist_added">Added to %1$s</string>
+    <string name="screen_title_setlist_picker">Add to Setlist</string>
+    <string name="label_unknown_song">Unknown Song</string>
     <string name="cta_offline">Games, songs, and composers that you've asked to keep available offline. Once you've marked some, they'll be here.</string>
     <string name="label_song_also_known_as">Also Known As</string>
     <string name="label_composer_photo">Photo</string>

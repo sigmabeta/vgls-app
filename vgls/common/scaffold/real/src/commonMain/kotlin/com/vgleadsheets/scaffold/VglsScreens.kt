@@ -117,13 +117,14 @@ data object FavoritesScreen : VglsScreen {
     }
 }
 
-data object SetlistsScreen : VglsScreen {
-    override val route = "setlists"
+data class SetlistsScreen(val pendingSongId: Long? = null) : VglsScreen {
+    override val route get() = pendingSongId?.let { "setlists/pick/$it" } ?: "setlists"
+    override val key: ScreenKey get() = route
 
     @Composable
     override fun Content() {
         ListScreenContent(
-            metroViewModel<SetlistsViewModel>(),
+            assistedMetroViewModel<SetlistsViewModel, SetlistsViewModel.Factory> { create(pendingSongId) },
             route,
             LocalDisplayWidthClass.current,
             Modifier.fillMaxSize(),
@@ -404,7 +405,7 @@ internal fun screenForRoute(route: String): VglsScreen {
 
         "favorites" -> FavoritesScreen
 
-        "setlists" -> SetlistsScreen
+        "setlists" -> SetlistsScreen()
 
         "difficulties" -> DifficultyListScreen
 
@@ -433,6 +434,8 @@ internal fun screenForRoute(route: String): VglsScreen {
                 ViewerNavScreen(seg[2].toLong(), seg[3].toLong())
 
             seg[0] == "songs" && seg.size == 2 -> SongDetailScreen(seg[1].toLong())
+
+            seg[0] == "setlists" && seg.size == 3 && seg[1] == "pick" -> SetlistsScreen(seg[2].toLong())
 
             seg[0] == "setlists" && seg.size == 2 -> SetlistScreen(seg[1].toLong())
 

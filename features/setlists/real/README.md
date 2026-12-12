@@ -1,17 +1,24 @@
 # `:features:setlists:real`
 
-> The Setlists index and the Setlist screen: a musician's named, saved running orders.
+> The Setlists index, the Add-to-Setlist picker and the Setlist screen: a musician's named, saved
+> running orders.
 
 - **`SetlistsViewModel`** (`SetlistsState`, `SetlistsAction`): the index, reached from Browse and the
   wide navigation rail. It lists every Setlist, most recently updated first, under a **New Setlist**
   action. New Setlist saves an empty Setlist named "Setlist N" (the smallest number no Setlist's name
   already uses) and opens it.
-- **`SetlistViewModel`** (`SetlistState`): one Setlist, by id. It shows the Setlist's name as the
-  title and its running order, which is empty for now.
+  The same screen and ViewModel are the **Add-to-Setlist picker** (`SetlistsScreen(pendingSongId)`):
+  the title becomes "Add to Setlist", and tapping a Setlist appends the pending Song instead of
+  opening it. New Setlist then creates a Setlist whose only entry is that Song. Both confirm through
+  a snackbar ("Added to <name>") and pop back to the Song.
+- **`SetlistViewModel`** (`SetlistState`, `SetlistAction`): one Setlist, by id. It shows the Setlist's
+  name as the title and its entries in running order, with each Song's thumbnail and title. An entry
+  whose Song left the catalog renders as **Unknown Song** and is not tappable. Tapping a known entry
+  opens it in the single-Sheet viewer (a stub: Setlist context comes with the reader).
 
-Both are Metro-contributed list ViewModels: the index through `@ContributesIntoMap`, the Setlist
-screen through an assisted `Factory` keyed by the Setlist id. The shell maps the `setlists` and
-`setlists/<id>` routes to them in `VglsScreens.kt`.
+Both are Metro-contributed assisted ViewModels with a `Factory`; the shell maps `setlists`,
+`setlists/<id>` and `setlists/pick/<songId>` to them in `VglsScreens.kt`. Rows use each **entry's**
+own id as `dataId`, so a repeated Song stays two distinct rows.
 
 ## Plugins and source sets
 
@@ -19,12 +26,14 @@ screen through an assisted `Factory` keyed by the Setlist id. The shell maps the
 
 ## Dependencies
 
-- `:vgls:common:repository:real` for `SetlistRepository`, the user-content storage.
+- `:vgls:common:repository:real` for `SetlistRepository`, the user-content storage. It resolves each
+  entry's Song through a nullable lookup, so a vanished Song never throws.
 - `:vgls:common:nav:api` for the routes, `:vgls:common:strings:api` for the text,
   `:vgls:common:analytics:api` for the screen ids.
-- SAGE's `:common:list` and `:common:ui:components` for the list state and rows.
+- SAGE's `:common:list`, `:common:ui:components` and `:common:pdf` for the list state, rows and
+  thumbnails.
 
 ## Tests
 
-The screens are covered by the UI specs in `:vgls:common:uitest` (`SetlistsScreenTest`); storage is
-covered by `UserContentPersistenceTest` in `:apps:jvm`.
+The screens are covered by the UI specs in `:vgls:common:uitest` (`SetlistsScreenTest`,
+`SetlistEntriesScreenTest`); entry storage is covered by `UserContentPersistenceTest` in `:apps:jvm`.

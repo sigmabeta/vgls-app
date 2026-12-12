@@ -31,6 +31,7 @@ class DeepLinkTest {
         Destination.FAVORITES to "favorites",
         Destination.SETLISTS to "setlists",
         Destination.SETLIST_DETAIL to "setlists/7",
+        Destination.SETLIST_PICKER to "setlists/pick/7",
         Destination.LICENSES to "licenses",
         Destination.UPDATES to "updates",
         Destination.OFFLINE to "offline",
