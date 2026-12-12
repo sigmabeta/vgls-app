@@ -16,6 +16,7 @@ import com.vgleadsheets.offline.SetlistOfflineKeeper
 import com.vgleadsheets.offline.SetlistUpkeep
 import com.vgleadsheets.repository.OfflineRepository
 import com.vgleadsheets.repository.SetlistOfflineRepository
+import com.vgleadsheets.repository.SheetRetention
 import com.vgleadsheets.repository.UpdateManager
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
@@ -71,16 +72,16 @@ object JvmDataModule {
     @SingleIn(AppScope::class)
     fun provideOfflineDownloader(
         offlineRepository: OfflineRepository,
-        sheetDownloader: SheetDownloader,
+        sheetRetention: SheetRetention,
         threeTenTime: TimeProvider,
         hatchet: Hatchet,
         updateManager: UpdateManager,
     ): OfflineDownloader = OfflineDownloader(
         offlineRepo = offlineRepository,
-        sheetDownloader = sheetDownloader,
+        sheetRetention = sheetRetention,
         threeTenTime = threeTenTime,
         hatchet = hatchet,
-        updateManager = updateManager,
+        refreshCatalog = updateManager::refreshAndAwait,
     )
 
     @Provides

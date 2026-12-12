@@ -1,24 +1,29 @@
 package com.vgleadsheets.offline
 
-import com.vgleadsheets.downloader.SheetDownloader
-import com.vgleadsheets.downloader.offlineVariants
+import com.vgleadsheets.downloader.offlineSheetFiles
 import net.sigmabeta.sage.logging.Hatchet
 import com.vgleadsheets.model.Song
 import com.vgleadsheets.model.updates.OfflineJobStatus
 import com.vgleadsheets.repository.OfflineRepository
-import com.vgleadsheets.repository.UpdateManager
+import com.vgleadsheets.repository.SheetRetention
 import net.sigmabeta.sage.time.TimeProvider
 import kotlinx.coroutines.flow.first
 
+/**
+ * Keeps the Songs with an Offline mark (their own, their Game's or a Composer's) downloaded: after a
+ * catalog refresh ([refreshCatalog], true when it succeeded), it downloads each such Song's missing
+ * or outdated Sheets through [sheetRetention], so a Sheet that fails to download again keeps its old
+ * readable copy.
+ */
 class OfflineDownloader(
     private val offlineRepo: OfflineRepository,
-    private val sheetDownloader: SheetDownloader,
+    private val sheetRetention: SheetRetention,
     private val threeTenTime: TimeProvider,
     private val hatchet: Hatchet,
-    private val updateManager: UpdateManager,
+    private val refreshCatalog: suspend () -> Boolean,
 ) {
     suspend fun checkAll() {
-        val refreshSucceeded = updateManager.refreshAndAwait()
+        val refreshSucceeded = refreshCatalog()
         if (!refreshSucceeded) {
             hatchet.e("DB refresh failed — aborting offline download.")
             offlineRepo.insertUpdateResult(0, OfflineJobStatus.ABORTED_REFRESH_FAILED)
@@ -82,35 +87,26 @@ class OfflineDownloader(
     }
 
     private suspend fun checkSong(song: Song): Boolean {
-        val variants = song.offlineVariants().map { it.part to it.isAlternate }
-
         val isStale = song.lastModifiedOnServer > 0 &&
             song.lastDownloaded < song.lastModifiedOnServer
         if (isStale) {
-            hatchet.i("Song ${song.gameName} - ${song.name} is stale; clearing local files for re-download.")
-            sheetDownloader.clearFilesForSong(song.filename)
+            hatchet.i("Song ${song.gameName} - ${song.name} is stale; downloading it again.")
         }
 
         var anyDownloaded = false
-        variants.forEach { (part, isAlt) ->
-            val exists = !isStale && sheetDownloader.doesFileExist(
-                fileName = song.filename,
-                partApiId = part.apiId,
-                isAlternate = isAlt,
-            )
-
-            if (exists) {
-                hatchet.v("File already exists for ${song.gameName} - ${song.name} $part isAlt=$isAlt")
-                return@forEach
+        song.offlineSheetFiles().forEach { file ->
+            // A stale Sheet downloads even when the store has it; until the new copy is whole, the
+            // old one stays where it is.
+            val downloaded = if (isStale) {
+                sheetRetention.download(song.id, file)
+                true
+            } else {
+                sheetRetention.keepCurrent(song.id, file)
             }
-
-            hatchet.v("Requesting download of file for ${song.gameName} - ${song.name} $part isAlt=$isAlt")
-            sheetDownloader.downloadFile(
-                fileName = song.filename,
-                partApiId = part.apiId,
-                isAlternate = isAlt,
-            )
-            anyDownloaded = true
+            if (downloaded) {
+                hatchet.v("Downloaded $file for ${song.gameName} - ${song.name}")
+            }
+            anyDownloaded = anyDownloaded || downloaded
         }
 
         if (anyDownloaded) {

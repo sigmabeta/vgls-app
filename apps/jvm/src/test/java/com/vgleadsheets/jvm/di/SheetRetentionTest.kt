@@ -2,7 +2,9 @@ package com.vgleadsheets.jvm.di
 
 import com.vgleadsheets.jvm.di.RetentionRig.Companion.apiSong
 import com.vgleadsheets.jvm.di.RetentionRig.Companion.partC
+import com.vgleadsheets.offline.OfflineDownloader
 import kotlinx.coroutines.runBlocking
+import net.sigmabeta.sage.logging.BasicHatchet
 import okio.FileSystem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -96,6 +98,41 @@ class SheetRetentionTest {
             assertEquals(new, rig.retention.readableCopy(SONG_ID, new))
             assertEquals(5, rig.pagesOf(new))
             assertFalse("the superseded copy is reclaimed", rig.exists(old))
+        }
+    }
+
+    @Test
+    fun aStaleSongWhoseDownloadFailsKeepsItsOldSheetUntilAnOfflineUpdateSucceeds() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val sheet = partC(OLD_FILE)
+            val downloader = OfflineDownloader(
+                offlineRepo = rig.offlineRepository,
+                sheetRetention = rig.retention,
+                threeTenTime = StepClock(),
+                hatchet = BasicHatchet(),
+                refreshCatalog = {
+                    rig.refresh()
+                    true
+                },
+            )
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1))
+            rig.server.pages[OLD_FILE] = 2
+            rig.refresh()
+            rig.markOffline(SONG_ID)
+            downloader.checkAll()
+            assertEquals(2, rig.pagesOf(sheet))
+
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 3, lastModified = V2))
+            rig.server.pages[OLD_FILE] = 3
+            rig.server.failing = true
+            downloader.checkAll()
+
+            assertEquals(sheet, rig.retention.readableCopy(SONG_ID, sheet))
+            assertEquals(2, rig.pagesOf(sheet))
+
+            rig.server.failing = false
+            downloader.checkAll()
+            assertEquals(3, rig.pagesOf(sheet))
         }
     }
 

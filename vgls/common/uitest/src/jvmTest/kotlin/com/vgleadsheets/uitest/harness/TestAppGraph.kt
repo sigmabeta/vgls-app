@@ -30,6 +30,7 @@ import com.vgleadsheets.remaster.home.RandomProvider
 import com.vgleadsheets.remaster.home.SystemRandomProvider
 import com.vgleadsheets.repository.OfflineRepository
 import com.vgleadsheets.repository.SetlistOfflineRepository
+import com.vgleadsheets.repository.SheetRetention
 import com.vgleadsheets.repository.SetlistRepository
 import com.vgleadsheets.repository.SongRepository
 import com.vgleadsheets.repository.DbUpdater
@@ -382,16 +383,16 @@ interface TestAppGraph : ViewModelGraph {
     @SingleIn(AppScope::class)
     fun provideOfflineDownloader(
         offlineRepository: OfflineRepository,
-        sheetDownloader: SheetDownloader,
+        sheetRetention: SheetRetention,
         threeTenTime: TimeProvider,
         hatchet: Hatchet,
         updateManager: UpdateManager,
     ): OfflineDownloader = OfflineDownloader(
         offlineRepo = offlineRepository,
-        sheetDownloader = sheetDownloader,
+        sheetRetention = sheetRetention,
         threeTenTime = threeTenTime,
         hatchet = hatchet,
-        updateManager = updateManager,
+        refreshCatalog = updateManager::refreshAndAwait,
     )
 
     @Provides
