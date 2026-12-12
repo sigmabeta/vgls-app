@@ -16,8 +16,8 @@ sealed interface SetlistReadiness {
     /** Nobody asked to keep this Setlist offline. */
     data object NotStarted : SetlistReadiness
 
-    /** Kept, with Sheets still to download or waiting: [done] of [of] are readable. */
-    data class InProgress(val phase: Phase, val done: Int, val of: Int) : SetlistReadiness
+    /** Kept, with Sheets still to download or waiting: [downloaded] of [required] are readable. */
+    data class InProgress(val phase: Phase, val downloaded: Int, val required: Int) : SetlistReadiness
 
     /** Kept, with at least one entry, every required Sheet readable and current. */
     data object Ready : SetlistReadiness

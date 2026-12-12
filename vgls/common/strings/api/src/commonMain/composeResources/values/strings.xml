@@ -61,6 +61,7 @@
     <string name="setlist_ready_update_pending">Available offline · update pending</string>
     <string name="setlist_ready_blocked">Blocked</string>
     <string name="setlist_ready_blocked_by">Blocked by: %1$s</string>
+    <string name="setlist_ready_blocked_list">%1$s, %2$s</string>
     <string name="setlist_ready_blocked_count">Blocked (%1$d)</string>
     <string name="setlist_ready_unknown_entry">Unknown Song (entry %1$d)</string>
     <string name="cta_alt_select">Show musician-friendly version</string>
