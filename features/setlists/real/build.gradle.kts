@@ -25,5 +25,10 @@ kotlin {
                 implementation(libs.sage.common.di)
             }
         }
+        named("commonTest") {
+            dependencies {
+                implementation(kotlin("test"))
+            }
+        }
     }
 }
