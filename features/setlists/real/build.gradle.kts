@@ -18,6 +18,7 @@ kotlin {
                 api(libs.sage.common.pdf)
                 api(projects.vgls.common.repository.real)
                 api(libs.sage.common.ui.components)
+                api(libs.sage.common.ui.composables)
                 api(projects.vgls.common.viewmodel.real)
                 implementation(libs.metrox.viewmodel)
                 implementation(projects.vgls.common.strings.api)
