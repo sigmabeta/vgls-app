@@ -4,6 +4,7 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import com.vgleadsheets.database.android.UserContentDatabaseVersions
+import com.vgleadsheets.model.RetainedSheet
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -38,7 +39,7 @@ class UserContentPersistenceTest {
             assertEquals(listOf("chrono"), db.searchHistoryDao().getRecentEntries().first().map { it.query })
             assertEquals(true, db.alternateSettingDao().getAlternateSetting(SEEDED_SONG_ID).first()?.isAltSelected)
         }
-        assertEquals(UserContentDatabaseVersions.ADDED_SETLIST_UPKEEP, userVersionOf(file))
+        assertEquals(UserContentDatabaseVersions.ADDED_RETAINED_SHEETS, userVersionOf(file))
     }
 
     @Test
@@ -204,7 +205,7 @@ class UserContentPersistenceTest {
             assertEquals(listOf(SEEDED_SONG_ID), store.database.favoriteSongDao().getAll().first().map { it.id })
             assertEquals(emptyList<Long>(), store.setlistOffline.getKept().first().map { it.setlistId })
         }
-        assertEquals(UserContentDatabaseVersions.ADDED_SETLIST_UPKEEP, userVersionOf(file))
+        assertEquals(UserContentDatabaseVersions.ADDED_RETAINED_SHEETS, userVersionOf(file))
     }
 
     @Test
@@ -290,6 +291,47 @@ class UserContentPersistenceTest {
         }
     }
 
+    @Test
+    fun upgradingFromSetlistUpkeepKeepsKeptSetlistsAndRetainsNoSheetsYet() = runBlocking {
+        writeSetlistUpkeepDatabase(file)
+
+        UserContentStore.open(file).use { store ->
+            assertEquals(listOf("Jam"), store.setlists.getAll().first().map { it.name })
+            val kept = store.setlistOffline.getKept().first().single()
+            assertEquals(SEEDED_SETLIST_ID, kept.setlistId)
+            assertEquals(true, kept.paused)
+            assertEquals(setOf(REPEATED_SONG_ID, OTHER_SONG_ID), kept.unknownSongIds)
+            assertEquals(listOf(SEEDED_SONG_ID), store.database.favoriteSongDao().getAll().first().map { it.id })
+            assertEquals(emptyList<RetainedSheet>(), store.retainedSheets.getAll().first())
+        }
+        assertEquals(UserContentDatabaseVersions.ADDED_RETAINED_SHEETS, userVersionOf(file))
+    }
+
+    @Test
+    fun theLastVerifiedCopyOfASheetSurvivesARestartOneRowPerPart() = runBlocking {
+        val first = RetainedSheet(REPEATED_SONG_ID, "C", isAlternate = false, fileName = "Old", verifiedAt = 1, outdated = false)
+        UserContentStore.open(file).use { store ->
+            store.retainedSheets.record(first)
+            store.retainedSheets.record(first.copy(isAlternate = true))
+            store.retainedSheets.record(first.copy(fileName = "New", verifiedAt = 2))
+            store.retainedSheets.record(first.copy(songId = OTHER_SONG_ID))
+            store.retainedSheets.markOutdated(listOf(REPEATED_SONG_ID))
+        }
+
+        UserContentStore.open(file).use { store ->
+            assertEquals(
+                setOf(
+                    first.copy(fileName = "New", verifiedAt = 2, outdated = true),
+                    first.copy(isAlternate = true, outdated = true),
+                    first.copy(songId = OTHER_SONG_ID),
+                ),
+                store.retainedSheets.getAll().first().toSet(),
+            )
+            store.retainedSheets.remove(listOf(REPEATED_SONG_ID))
+            assertEquals(listOf(OTHER_SONG_ID), store.retainedSheets.getAll().first().map { it.songId })
+        }
+    }
+
     private fun defaultName(number: Int) = "Setlist $number"
 
     private fun writeOfflineGamesDatabase(file: File) = withConnection(file) { connection ->
@@ -316,6 +358,22 @@ class UserContentPersistenceTest {
                 "($SEEDED_SETLIST_ID, $OTHER_SONG_ID, 2)",
         )
         connection.execSQL("PRAGMA user_version = ${UserContentDatabaseVersions.ADDED_SETLISTS}")
+    }
+
+    private fun writeSetlistUpkeepDatabase(file: File) = withConnection(file) { connection ->
+        OFFLINE_GAMES_SCHEMA.forEach(connection::execSQL)
+        UserContentDatabaseVersions.ADD_SETLISTS_SQL.forEach(connection::execSQL)
+        UserContentDatabaseVersions.ADD_SETLIST_UPKEEP_SQL.forEach(connection::execSQL)
+        connection.execSQL("INSERT INTO favorite_song (id) VALUES ($SEEDED_SONG_ID)")
+        connection.execSQL(
+            "INSERT INTO setlist (id, name, createdAt, updatedAt) VALUES ($SEEDED_SETLIST_ID, 'Jam', 1, 1)",
+        )
+        connection.execSQL(
+            "INSERT INTO setlist_entry (setlistId, songId, position) VALUES " +
+                "($SEEDED_SETLIST_ID, $REPEATED_SONG_ID, 0), ($SEEDED_SETLIST_ID, $OTHER_SONG_ID, 1)",
+        )
+        connection.execSQL("INSERT INTO setlist_upkeep (setlistId, paused, requestedAt) VALUES ($SEEDED_SETLIST_ID, 1, 1)")
+        connection.execSQL("PRAGMA user_version = ${UserContentDatabaseVersions.ADDED_SETLIST_UPKEEP}")
     }
 
     private fun userVersionOf(file: File): Int = withConnection(file) { connection ->

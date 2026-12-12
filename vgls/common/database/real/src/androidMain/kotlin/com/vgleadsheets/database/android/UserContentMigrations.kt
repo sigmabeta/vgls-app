@@ -49,6 +49,15 @@ object UserContentMigrations {
         }
     }
 
+    object AddedRetainedSheets : Migration(
+        UserContentDatabaseVersions.ADDED_SETLIST_UPKEEP,
+        UserContentDatabaseVersions.ADDED_RETAINED_SHEETS
+    ) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            UserContentDatabaseVersions.ADD_RETAINED_SHEETS_SQL.forEach(db::execSQL)
+        }
+    }
+
     @Suppress("MaxLineLength")
     private object AddedOfflineSqlStatements {
         // Copied from generated code in `UserContentDatabase_Impl.kt`

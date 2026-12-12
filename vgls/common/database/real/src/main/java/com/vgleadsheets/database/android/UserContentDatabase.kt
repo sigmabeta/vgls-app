@@ -11,6 +11,7 @@ import com.vgleadsheets.database.android.dao.GamePlayCountRoomDao
 import com.vgleadsheets.database.android.dao.OfflineComposerRoomDao
 import com.vgleadsheets.database.android.dao.OfflineSongRoomDao
 import com.vgleadsheets.database.android.dao.OfflineGameRoomDao
+import com.vgleadsheets.database.android.dao.RetainedSheetRoomDao
 import com.vgleadsheets.database.android.dao.SearchHistoryEntryRoomDao
 import com.vgleadsheets.database.android.dao.SetlistRoomDao
 import com.vgleadsheets.database.android.dao.SetlistUpkeepRoomDao
@@ -26,6 +27,7 @@ import com.vgleadsheets.database.android.enitity.GamePlayCountEntity
 import com.vgleadsheets.database.android.enitity.OfflineComposerEntity
 import com.vgleadsheets.database.android.enitity.OfflineSongEntity
 import com.vgleadsheets.database.android.enitity.OfflineGameEntity
+import com.vgleadsheets.database.android.enitity.RetainedSheetEntity
 import com.vgleadsheets.database.android.enitity.SearchHistoryEntryEntity
 import com.vgleadsheets.database.android.enitity.SetlistEntity
 import com.vgleadsheets.database.android.enitity.SetlistEntryEntity
@@ -52,8 +54,9 @@ import com.vgleadsheets.database.android.enitity.TagValuePlayCountEntity
         SetlistEntity::class,
         SetlistEntryEntity::class,
         SetlistUpkeepEntity::class,
+        RetainedSheetEntity::class,
     ],
-    version = UserContentDatabaseVersions.ADDED_SETLIST_UPKEEP,
+    version = UserContentDatabaseVersions.ADDED_RETAINED_SHEETS,
 )
 abstract class UserContentDatabase : RoomDatabase() {
     abstract fun songHistoryEntryDao(): SongHistoryEntryRoomDao
@@ -71,4 +74,5 @@ abstract class UserContentDatabase : RoomDatabase() {
     abstract fun alternateSettingDao(): AlternateSettingRoomDao
     abstract fun setlistDao(): SetlistRoomDao
     abstract fun setlistUpkeepDao(): SetlistUpkeepRoomDao
+    abstract fun retainedSheetDao(): RetainedSheetRoomDao
 }

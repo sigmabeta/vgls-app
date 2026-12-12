@@ -37,6 +37,7 @@ import com.vgleadsheets.conversion.android.datasource.OfflineComposerAndroidData
 import com.vgleadsheets.conversion.android.datasource.OfflineGameAndroidDataSource
 import com.vgleadsheets.conversion.android.datasource.OfflineSongAndroidDataSource
 import com.vgleadsheets.conversion.android.datasource.OfflineUpdateResultAndroidDataSource
+import com.vgleadsheets.conversion.android.datasource.RetainedSheetAndroidDataSource
 import com.vgleadsheets.conversion.android.datasource.SearchHistoryAndroidDataSource
 import com.vgleadsheets.conversion.android.datasource.SetlistAndroidDataSource
 import com.vgleadsheets.conversion.android.datasource.SetlistUpkeepAndroidDataSource
@@ -62,6 +63,7 @@ import com.vgleadsheets.database.android.dao.OfflineComposerRoomDao
 import com.vgleadsheets.database.android.dao.OfflineGameRoomDao
 import com.vgleadsheets.database.android.dao.OfflineSongRoomDao
 import com.vgleadsheets.database.android.dao.OfflineUpdateRoomDao
+import com.vgleadsheets.database.android.dao.RetainedSheetRoomDao
 import com.vgleadsheets.database.android.dao.SearchHistoryEntryRoomDao
 import com.vgleadsheets.database.android.dao.SetlistRoomDao
 import com.vgleadsheets.database.android.dao.SetlistUpkeepRoomDao
@@ -91,6 +93,7 @@ import com.vgleadsheets.database.source.OfflineComposerDataSource
 import com.vgleadsheets.database.source.OfflineGameDataSource
 import com.vgleadsheets.database.source.OfflineSongDataSource
 import com.vgleadsheets.database.source.OfflineUpdateResultDataSource
+import com.vgleadsheets.database.source.RetainedSheetDataSource
 import com.vgleadsheets.database.source.SearchHistoryDataSource
 import com.vgleadsheets.database.source.SetlistDataSource
 import com.vgleadsheets.database.source.SetlistUpkeepDataSource
@@ -347,4 +350,10 @@ object DataSourceModule {
     fun setlistUpkeepDataSource(
         roomImpl: SetlistUpkeepRoomDao,
     ): SetlistUpkeepDataSource = SetlistUpkeepAndroidDataSource(roomImpl)
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun retainedSheetDataSource(
+        roomImpl: RetainedSheetRoomDao,
+    ): RetainedSheetDataSource = RetainedSheetAndroidDataSource(roomImpl)
 }

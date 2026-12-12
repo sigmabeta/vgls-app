@@ -23,7 +23,7 @@ class FixtureRestorerTest {
           "seed": 24301,
           "clockMs": 1773576000000,
           "catalogSchemaVersion": 19,
-          "userContentSchemaVersion": 6,
+          "userContentSchemaVersion": 7,
           "games": 626
         }
     """.trimIndent()
@@ -47,7 +47,7 @@ class FixtureRestorerTest {
 
         assertArrayEquals(byteArrayOf(1, 2, 3), File(dir, "vgls-database").readBytes())
         assertArrayEquals(byteArrayOf(4, 5, 6), File(dir, "user-content-database").readBytes())
-        assertEquals(FixtureManifestInfo("1a2290ff", 1_773_576_000_000L, 19, 6), info)
+        assertEquals(FixtureManifestInfo("1a2290ff", 1_773_576_000_000L, 19, 7), info)
     }
 
     @Test

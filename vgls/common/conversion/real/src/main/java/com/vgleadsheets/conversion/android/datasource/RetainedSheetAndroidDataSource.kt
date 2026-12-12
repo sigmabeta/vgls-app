@@ -1,0 +1,38 @@
+package com.vgleadsheets.conversion.android.datasource
+
+import com.vgleadsheets.database.android.dao.RetainedSheetRoomDao
+import com.vgleadsheets.database.android.enitity.RetainedSheetEntity
+import com.vgleadsheets.database.source.RetainedSheetDataSource
+import com.vgleadsheets.model.RetainedSheet
+import kotlinx.coroutines.flow.map
+
+class RetainedSheetAndroidDataSource(
+    private val roomImpl: RetainedSheetRoomDao,
+) : RetainedSheetDataSource {
+    override fun getAll() = roomImpl.getAll().map { rows ->
+        rows.map {
+            RetainedSheet(it.songId, it.partApiId, it.isAlternate, it.fileName, it.verifiedAt, it.outdated)
+        }
+    }
+
+    override suspend fun record(sheet: RetainedSheet) = roomImpl.upsert(
+        RetainedSheetEntity(
+            songId = sheet.songId,
+            partApiId = sheet.partApiId,
+            isAlternate = sheet.isAlternate,
+            fileName = sheet.fileName,
+            verifiedAt = sheet.verifiedAt,
+            outdated = sheet.outdated,
+        ),
+    )
+
+    override suspend fun markOutdated(songIds: Collection<Long>) =
+        songIds.chunked(CHUNK).forEach { roomImpl.markOutdated(it) }
+
+    override suspend fun remove(songIds: Collection<Long>) = songIds.chunked(CHUNK).forEach { roomImpl.remove(it) }
+
+    private companion object {
+        /** Kept under SQLite's oldest bound-parameter limit (999). */
+        const val CHUNK = 500
+    }
+}
