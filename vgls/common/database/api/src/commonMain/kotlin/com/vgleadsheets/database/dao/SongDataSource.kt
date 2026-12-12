@@ -10,6 +10,9 @@ interface SongDataSource : DataSource<Song> {
      */
     suspend fun getOneByIdOrNull(id: Long): Song?
 
+    /** The ids of the Songs whose Sheets are stored under [filename]. */
+    suspend fun getIdsByFilename(filename: String): List<Long>
+
     fun getFavorites(): Flow<List<Song>>
 
     fun searchByName(name: String): Flow<List<Song>>

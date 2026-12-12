@@ -60,6 +60,9 @@ interface SongRoomDao : RoomDao<SongEntity> {
     @Query(QUERY_SINGLE)
     suspend fun getOneByIdOrNull(id: Long): SongEntity?
 
+    @Query(QUERY_IDS_BY_FILENAME)
+    suspend fun getIdsByFilename(filename: String): List<Long>
+
     @Query(QUERY_ALL)
     override fun getAll(): Flow<List<SongEntity>>
 
@@ -135,6 +138,8 @@ interface SongRoomDao : RoomDao<SongEntity> {
 
         const val QUERY_SINGLE = "$GET $TABLE $WHERE_SINGLE"
         const val QUERY_ALL = "$GET $TABLE $OPTION_ALPHABETICAL_ORDER $OPTION_CASE_INSENSITIVE"
+
+        private const val QUERY_IDS_BY_FILENAME = "SELECT id FROM $TABLE WHERE filename = :filename"
 
         // A stable window: name-ordered, with id breaking ties so a page boundary can't shuffle rows.
         private const val QUERY_PAGE =

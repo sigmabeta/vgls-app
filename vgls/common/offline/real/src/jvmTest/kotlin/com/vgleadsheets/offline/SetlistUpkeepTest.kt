@@ -76,9 +76,9 @@ class SetlistUpkeepTest {
                 kept.value.flatMapTo(HashSet()) { it.songIds }
             },
             fileNames = object : CatalogFileNames {
-                override suspend fun of(songId: Long): String? = null
-
                 override suspend fun all(): Set<String> = emptySet()
+
+                override suspend fun songsUsing(fileName: String): Set<Long> = emptySet()
             },
             hatchet = BasicHatchet(),
             timeProvider = FixedTime,

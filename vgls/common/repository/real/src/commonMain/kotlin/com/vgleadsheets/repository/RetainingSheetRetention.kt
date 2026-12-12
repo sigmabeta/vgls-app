@@ -215,7 +215,7 @@ class RetainingSheetRetention(
         return discard
     }
 
-    private suspend fun SheetFile.isCurrentFor(kept: Set<Long>) = kept.any { fileNames.of(it) == fileName }
+    private suspend fun SheetFile.isCurrentFor(kept: Set<Long>) = fileNames.songsUsing(fileName).any { it in kept }
 
     /**
      * Holds the catalog lock, so no refresh is between its commit and [catalogChanged]. Lists the
