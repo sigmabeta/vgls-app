@@ -104,6 +104,7 @@ include(
     ":vgls:common:notif:api",
     ":vgls:common:offline:api",
     ":vgls:common:offline:real",
+    ":vgls:common:offline:di",
     ":vgls:common:pdf:api",
     ":vgls:common:pdf:real",
     ":vgls:common:repository:real",

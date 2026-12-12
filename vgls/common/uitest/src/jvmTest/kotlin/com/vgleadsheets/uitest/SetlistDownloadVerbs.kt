@@ -134,6 +134,13 @@ internal fun VglsUiTest.awaitDisplayedTimes(text: String, count: Int) = ui.waitU
     ui.onAllNodes(hasText(text)).fetchSemanticsNodes().size == count
 }
 
+/** Waits until every Sheet kept of [song] is its current version: none is an outdated copy. */
+@OptIn(ExperimentalTestApi::class)
+internal fun VglsUiTest.awaitSheetsCurrent(song: Song) = ui.waitUntil(timeoutMillis = WAIT_MS) {
+    val records = runBlocking { graph.sheetRetention.retained.first() }.filter { it.songId == song.id }
+    records.isNotEmpty() && records.none { it.outdated }
+}
+
 /** Switches the network off ([online] false) or back on. */
 internal fun VglsUiTest.setOnline(online: Boolean) = graph.network.setOnline(online)
 

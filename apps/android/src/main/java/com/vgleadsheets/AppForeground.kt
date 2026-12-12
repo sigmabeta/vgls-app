@@ -3,6 +3,7 @@ package com.vgleadsheets
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
+import com.vgleadsheets.offline.AppForegroundSignal
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -19,12 +20,14 @@ import java.util.concurrent.atomic.AtomicBoolean
  * restart is not a trip to the background. [onFirstActivityCreated] runs once, when the process first
  * creates an Activity; a process started for background work (WorkManager, a broadcast) never does.
  */
-class AppForeground(private val onFirstActivityCreated: () -> Unit) : Application.ActivityLifecycleCallbacks {
+class AppForeground(private val onFirstActivityCreated: () -> Unit) :
+    Application.ActivityLifecycleCallbacks,
+    AppForegroundSignal {
     private val startedActivities = MutableStateFlow(0)
     private val created = AtomicBoolean(false)
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val isForeground: Flow<Boolean> = startedActivities
+    override val isForeground: Flow<Boolean> = startedActivities
         .map { it > 0 }
         .distinctUntilChanged()
         .transformLatest { shown ->

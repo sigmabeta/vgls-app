@@ -23,4 +23,10 @@ sealed class Action : SageAction() {
      * out of the rest of this reading pass. The strip then moves on to the next entry it can open.
      */
     data class SkipEntry(val entryId: Long) : Action()
+
+    /**
+     * In a Setlist, the strip's viewport holds [count] Pages side by side at the fitted size (1 in
+     * portrait), rounded up: how far from the Focused page a Sheet may be on screen.
+     */
+    data class PagesInView(val count: Int) : Action()
 }

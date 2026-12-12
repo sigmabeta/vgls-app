@@ -6,6 +6,7 @@ import com.vgleadsheets.strings.VglsStringId
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.appcomm.SageState
@@ -34,6 +35,11 @@ data class ViewerState(
      * can open; null until they have loaded.
      */
     val alternates: ImmutableMap<Long, Boolean>? = null,
+    /**
+     * In a Setlist, how many landed updates each entry's Sheet has been opened again for, by entry
+     * id: a kept Song's update is swapped in only while its Sheet is off screen.
+     */
+    val updatesSwappedIn: ImmutableMap<Long, Int> = persistentMapOf(),
 ) : SageState {
     fun title(stringProvider: StringProvider): TitleBarModel = if (song is LCE.Content) {
             val gameName = song.data.gameName
@@ -59,13 +65,15 @@ data class ViewerState(
      * In a Setlist, the Sheet of every entry the reader can open, in running order, each resolved by
      * the same rules as [sheet]; null until the part and the alternates have loaded, or outside a
      * Setlist. A Song whose alternate setting hasn't loaded yet (an entry just added) shows its
-     * regular Sheet until it has.
+     * regular Sheet until it has. An entry whose Sheet an update was swapped into has a new config
+     * ([updatesSwappedIn]), so the strip opens it again.
      */
     fun setlistSheets(): List<SetlistSheet>? {
         if (setlist == null || partApiId == null || alternates == null) return null
         return setlist.readable.mapNotNull { entry ->
             entry.song?.let { song ->
-                SetlistSheet(entry.id, song.viewerSheet(partApiId, alternates[song.id] ?: false))
+                val sheet = song.viewerSheet(partApiId, alternates[song.id] ?: false)
+                SetlistSheet(entry.id, sheet.reopenedFor(updatesSwappedIn[entry.id] ?: 0))
             }
         }
     }
@@ -88,6 +96,13 @@ data class ViewerState(
             false
         }
 }
+
+/**
+ * This Sheet with a config that differs once for each of [updates] swapped into it: its
+ * `cacheVersion` counts them on from the catalog's, as the document behind it changed each time.
+ */
+private fun ViewerSheet.reopenedFor(updates: Int): ViewerSheet =
+    if (updates == 0) this else copy(config = config.copy(cacheVersion = config.cacheVersion + updates))
 
 /** The Sheet a Setlist entry shows: the Setlist entry [entryId]'s Song, resolved as the reader opens it. */
 data class SetlistSheet(val entryId: Long, val sheet: ViewerSheet)

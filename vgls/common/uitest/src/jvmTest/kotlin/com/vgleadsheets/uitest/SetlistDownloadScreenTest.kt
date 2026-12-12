@@ -263,6 +263,21 @@ class SetlistDownloadScreenTest {
     }
 
     @Test
+    fun anEmptySetlistCanBeKeptOfflineAndASongAddedLaterDownloads() = runVglsUiTest {
+        val (song) = songsWithSevenSheets(1)
+        val setlist = seedSetlist()
+        openSetlist(setlist)
+        clickCta(DOWNLOAD)
+        assertExistsWhenShown(NOTHING)
+        assertTextNotInRow(READY)
+
+        appendToSetlist(setlist, song)
+
+        assertExistsWhenShown(READY)
+        assertSheetsServed(SHEETS_PER_SONG)
+    }
+
+    @Test
     fun deletingAKeptSetlistStopsItsDownload() = runVglsUiTest {
         val (song) = songsWithSevenSheets(1)
         val setlist = seedSetlist(song)

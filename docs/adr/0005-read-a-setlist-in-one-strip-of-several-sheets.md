@@ -40,3 +40,8 @@ A Sheet opened on its own still shows in a one-Sheet `PageStrip`, as ADR 0003 de
 - A paging Turn is the strip's own, so two quick key presses at a Sheet's end Turn twice, as they do
   inside a Sheet.
 - `PdfConfigById` names no part, so a change of part opens every Sheet in the window again.
+- A kept Sheet read from its older copy (ADR 0004) keeps those Pages while it may be on screen. When
+  its update lands, the reader opens the update in its place only once the Sheet is off screen: in
+  portrait, two entries or more from the Focused page's; in landscape, also beyond the Pages the
+  viewport holds from it. The strip doesn't say what it shows, so the reader bounds it from the
+  Focused page and the catalog's Page counts.

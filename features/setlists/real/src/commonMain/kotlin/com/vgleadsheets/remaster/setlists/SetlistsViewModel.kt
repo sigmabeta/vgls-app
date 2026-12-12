@@ -16,8 +16,10 @@ import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import net.sigmabeta.sage.analytics.Analytics
@@ -82,26 +84,28 @@ class SetlistsViewModel(
     /**
      * Follows every Setlist's readiness as it changes: its offline status and its entries, the latter
      * re-resolved when the catalog changes. A Setlist that is added or removed starts or stops its own
-     * pair of flows.
+     * pair of flows; renaming one restarts nothing, since its row reads its name from the Setlists.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun collectReadiness() {
         setlistRepository.getAll()
-            .flatMapLatest { setlists ->
-                if (setlists.isEmpty()) {
+            .map { setlists -> setlists.map(Setlist::id) }
+            .distinctUntilChanged()
+            .flatMapLatest { ids ->
+                if (ids.isEmpty()) {
                     flowOf(emptyMap())
                 } else {
-                    combine(setlists.map(::readinessOfSetlist)) { readied -> readied.toMap() }
+                    combine(ids.map(::readinessOfSetlist)) { readied -> readied.toMap() }
                 }
             }
             .onEach { readiness -> updateState { it.copy(readiness = readiness) } }
             .runInBackground()
     }
 
-    private fun readinessOfSetlist(setlist: Setlist): Flow<Pair<Long, SetlistReadiness>> = combine(
-        setlistOfflineKeeper.status(setlist.id),
-        setlistRepository.getEntries(setlist.id),
-    ) { status, entries -> setlist.id to readinessOf(status, entries) }
+    private fun readinessOfSetlist(setlistId: Long): Flow<Pair<Long, SetlistReadiness>> = combine(
+        setlistOfflineKeeper.status(setlistId),
+        setlistRepository.getEntries(setlistId),
+    ) { status, entries -> setlistId to readinessOf(status, entries) }
 
     private fun onNewSetlistClicked() {
         val songId = pendingSongId

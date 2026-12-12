@@ -1,6 +1,7 @@
 package com.vgleadsheets.uitest
 
 import com.vgleadsheets.uitest.SetlistDownloadText.DOWNLOAD
+import com.vgleadsheets.uitest.SetlistDownloadText.NOT_STARTED
 import com.vgleadsheets.uitest.SetlistDownloadText.READY
 import com.vgleadsheets.uitest.SetlistDownloadText.blockedBy
 import com.vgleadsheets.uitest.SetlistDownloadText.unknownEntry
@@ -20,6 +21,7 @@ class SetlistReadinessScreenTest {
 
         openSetlist(setlist)
 
+        assertExistsWhenShown(NOT_STARTED)
         assertCtaDisplayed(DOWNLOAD)
         assertTextNotInRow(READY)
     }
@@ -39,7 +41,7 @@ class SetlistReadinessScreenTest {
     }
 
     @Test
-    fun theSetlistsIndexCaptionsEachKeptSetlistsReadiness() = runVglsUiTest {
+    fun theSetlistsIndexCaptionsEachSetlistsReadiness() = runVglsUiTest {
         val (keptSong, otherSong) = songsWithSevenSheets(2)
         val kept = seedSetlist(keptSong)
         seedSetlist(otherSong)
@@ -51,6 +53,6 @@ class SetlistReadinessScreenTest {
 
         waitForContent(READY)
         assertIconNameCaptionItemDisplayed("Setlist 1", READY)
-        assertIconNameItemDisplayed("Setlist 2")
+        assertIconNameCaptionItemDisplayed("Setlist 2", NOT_STARTED)
     }
 }

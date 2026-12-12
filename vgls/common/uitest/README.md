@@ -23,8 +23,10 @@ in both places.
   those would leave the test: `FakeVglsApi` over the seeded `FakeModelGenerator` (the apps' seed, so
   the catalogue has the names the specs use), fake sheet downloads, SAGE's `FakeStorage`, a network
   that is online until a spec switches it off (`harness/ControllableNetworkStatusProvider.kt`), the
-  real Sheet store over a PDF server a spec can hold, release and fail
-  (`harness/ControllableSheetFetcher.kt`), and an image loader that draws a flat colour
+  apps' own offline wiring (`:vgls:common:offline:di`: the real Sheet store, the Offline downloader
+  and the Setlist upkeep) over a PDF server a spec can hold, release and fail
+  (`harness/ControllableSheetFetcher.kt`, bound by `harness/TestSheetFetcherBindings.kt` in place of
+  the Sheet download API), and an image loader that draws a flat colour
   (`harness/FakeImageLoader.kt`). Sheets open as flat-colour Pages with the catalogue's Page count
   (`harness/FlatColourSheetDecoderSource.kt`), unless a spec calls `readFromStore()` on it: then
   they open as the app opens them, from the store's readable copy (or a download, which fails
@@ -33,7 +35,8 @@ in both places.
   only a few open. One graph per test. `runVglsUiTest` starts the Setlist upkeep, as
   each app does once its UI is up, and the test app always counts as in the foreground.
 - `SetlistDownloadVerbs.kt`: the Download Setlist specs' verbs (seeding and editing Setlists, the
-  network switch, catalog refreshes, holding and counting downloads, putting Sheets on the device
+  network switch, catalog refreshes, holding and counting downloads, waiting for a Song's kept Sheets
+  to be current, putting Sheets on the device
   without keeping a Setlist, removing one entry, opening the index). A spec that checks nothing more
   downloads waits for the upkeep's next finished pass (`awaitUpkeepSettled`), never for a fixed time.
 - `src/jvmTest/desktop` (desktop only, not mirrored): in-memory databases on the bundled SQLite driver,
@@ -42,7 +45,8 @@ in both places.
   databases in place of `AndroidDatabaseModule`'s on-disk ones.
 - The specs: one per screen reached from Home (`SmokeTest`, `BrowseScreenTest`, `SearchScreenTest`,
   `MenuScreenTest`, the list and detail screens, Favorites, the Setlist screens and reader, the
-  offline screens, and `SetlistReadinessScreenTest` for readiness on the Setlist screen and index).
+  offline screens, `SetlistReadinessScreenTest` for readiness on the Setlist screen and index, and
+  `SetlistSheetUpdateScreenTest` for a kept Sheet's update reaching the reader only off screen).
 
 ## Running it
 

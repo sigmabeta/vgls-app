@@ -31,31 +31,27 @@ object UserContentMigrations {
         }
     }
 
-    object AddedSetlists : Migration(
+    val AddedSetlists: Migration = sqlMigration(
         UserContentDatabaseVersions.ADDED_OFFLINE_GAMES,
-        UserContentDatabaseVersions.ADDED_SETLISTS
-    ) {
-        override fun migrate(db: SupportSQLiteDatabase) {
-            UserContentDatabaseVersions.ADD_SETLISTS_SQL.forEach(db::execSQL)
-        }
-    }
-
-    object AddedSetlistUpkeep : Migration(
         UserContentDatabaseVersions.ADDED_SETLISTS,
-        UserContentDatabaseVersions.ADDED_SETLIST_UPKEEP
-    ) {
-        override fun migrate(db: SupportSQLiteDatabase) {
-            UserContentDatabaseVersions.ADD_SETLIST_UPKEEP_SQL.forEach(db::execSQL)
-        }
-    }
+        UserContentDatabaseVersions.ADD_SETLISTS_SQL,
+    )
 
-    object AddedRetainedSheets : Migration(
+    val AddedSetlistUpkeep: Migration = sqlMigration(
+        UserContentDatabaseVersions.ADDED_SETLISTS,
         UserContentDatabaseVersions.ADDED_SETLIST_UPKEEP,
-        UserContentDatabaseVersions.ADDED_RETAINED_SHEETS
-    ) {
-        override fun migrate(db: SupportSQLiteDatabase) {
-            UserContentDatabaseVersions.ADD_RETAINED_SHEETS_SQL.forEach(db::execSQL)
-        }
+        UserContentDatabaseVersions.ADD_SETLIST_UPKEEP_SQL,
+    )
+
+    val AddedRetainedSheets: Migration = sqlMigration(
+        UserContentDatabaseVersions.ADDED_SETLIST_UPKEEP,
+        UserContentDatabaseVersions.ADDED_RETAINED_SHEETS,
+        UserContentDatabaseVersions.ADD_RETAINED_SHEETS_SQL,
+    )
+
+    /** The migration from [from] to [to] that runs [sql], one statement at a time. */
+    private fun sqlMigration(from: Int, to: Int, sql: List<String>): Migration = object : Migration(from, to) {
+        override fun migrate(db: SupportSQLiteDatabase) = sql.forEach(db::execSQL)
     }
 
     @Suppress("MaxLineLength")

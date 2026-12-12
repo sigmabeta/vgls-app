@@ -12,10 +12,11 @@ import net.sigmabeta.sage.ui.Icon
 import net.sigmabeta.sage.ui.StringProvider
 
 /**
- * The Setlist screen's offline section, above the entries: **Download Setlist** while the Setlist is
- * not kept offline (and has entries); once it is, how ready it is for playing offline, naming whatever
- * blocks it, and what can be done about it: Cancel while waiting or downloading, Resume once paused,
- * and Stop keeping offline. Nothing until the status is known.
+ * The Setlist screen's offline section, above the entries: "Not started" and **Download Setlist**
+ * while the Setlist is not kept offline, even with no entries yet (kept empty, it has nothing to
+ * download, and its upkeep downloads the Songs added later); once it is, how ready it is for playing
+ * offline, naming whatever blocks it, and what can be done about it: Cancel while waiting or
+ * downloading, Resume once paused, and Stop keeping offline. Nothing until the status is known.
  */
 fun offlineSection(
     status: SetlistOfflineStatus?,
@@ -24,12 +25,7 @@ fun offlineSection(
 ): List<ListModel> = when (status) {
     null -> emptyList()
 
-    SetlistOfflineStatus.NotKept -> if (entries.isNotEmpty()) {
-        val download = SetlistOfflineAction.DownloadClicked
-        listOf(cta(Icon.OfflineOutline, VglsStringId.CTA_SETLIST_DOWNLOAD, download, stringProvider))
-    } else {
-        emptyList()
-    }
+    SetlistOfflineStatus.NotKept -> listOf(notStartedRow(stringProvider), downloadCta(stringProvider))
 
     is SetlistOfflineStatus.Kept -> listOf(statusRow(status, entries, stringProvider)) +
         keptActions(status, stringProvider)
@@ -44,13 +40,21 @@ private fun statusRow(
     return NameCaptionListModel(
         dataId = STATUS_ROW_ID,
         name = readiness.label(stringProvider),
-        caption = caption(readiness, status.unknownSongs, stringProvider),
+        caption = statusNote(readiness, status.unknownSongs, stringProvider),
         clickAction = SageAction.Noop,
     )
 }
 
+/** The status line of a Setlist nobody keeps offline, above Download Setlist. */
+private fun notStartedRow(stringProvider: StringProvider): ListModel = NameCaptionListModel(
+    dataId = STATUS_ROW_ID,
+    name = SetlistReadiness.NotStarted.label(stringProvider),
+    caption = "",
+    clickAction = SageAction.Noop,
+)
+
 /** The line under the readiness: why an Unknown Song is not downloaded, or that the Setlist is kept. */
-private fun caption(readiness: SetlistReadiness, unknownSongs: Int, stringProvider: StringProvider): String =
+private fun statusNote(readiness: SetlistReadiness, unknownSongs: Int, stringProvider: StringProvider): String =
     when {
         unknownSongs == 0 && readiness is SetlistReadiness.Blocked -> ""
         0 == unknownSongs -> stringProvider.getString(VglsStringId.SETLIST_OFFLINE_KEPT)
@@ -59,7 +63,7 @@ private fun caption(readiness: SetlistReadiness, unknownSongs: Int, stringProvid
     }
 
 /** Resume whenever Cancel holds it (even once everything is in); Cancel while Sheets are missing. */
-private fun keptActions(status: SetlistOfflineStatus.Kept, stringProvider: StringProvider): List<ListModel> {
+internal fun keptActions(status: SetlistOfflineStatus.Kept, stringProvider: StringProvider): List<ListModel> {
     val pauseOrResume = when {
         status.paused -> Triple(Icon.Play, VglsStringId.CTA_SETLIST_DOWNLOAD_RESUME, SetlistOfflineAction.ResumeClicked)
 
@@ -71,6 +75,9 @@ private fun keptActions(status: SetlistOfflineStatus.Kept, stringProvider: Strin
     val stop = Triple(Icon.Clear, VglsStringId.CTA_SETLIST_DOWNLOAD_STOP, SetlistOfflineAction.StopKeepingClicked)
     return listOfNotNull(pauseOrResume, stop).map { (icon, label, action) -> cta(icon, label, action, stringProvider) }
 }
+
+private fun downloadCta(stringProvider: StringProvider) =
+    cta(Icon.OfflineOutline, VglsStringId.CTA_SETLIST_DOWNLOAD, SetlistOfflineAction.DownloadClicked, stringProvider)
 
 private fun cta(icon: Icon, label: VglsStringId, action: SageAction, stringProvider: StringProvider) =
     CtaListModel(icon = icon, name = stringProvider.getString(label), clickAction = action)

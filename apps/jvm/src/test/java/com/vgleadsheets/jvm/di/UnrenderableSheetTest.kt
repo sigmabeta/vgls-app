@@ -162,6 +162,41 @@ class UnrenderableSheetTest {
     }
 
     @Test
+    fun aSheetThatIsAlreadyGoneIsNotAnError() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val sheet = partC(OLD_FILE)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 1, lastModified = V1))
+            rig.refresh()
+
+            handler(rig).onRenderFailed(rig.store.pathOf(sheet), IOException("file not in PDF format"))
+
+            assertFalse(rig.exists(sheet))
+        }
+    }
+
+    @Test
+    fun otherSheetsAreLeftAlone() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val broken = partC(OLD_FILE)
+            val fine = partC(OTHER_FILE)
+            rig.publish(
+                apiSong(SONG_ID, OLD_FILE, pageCount = 1, lastModified = V1),
+                apiSong(OTHER_ID, OTHER_FILE, pageCount = 1, lastModified = V1),
+            )
+            rig.refresh()
+            rig.retention.download(SONG_ID, broken)
+            rig.retention.download(OTHER_ID, fine)
+            rig.corrupt(broken)
+
+            handler(rig).onRenderFailed(rig.store.pathOf(broken), IOException("file not in PDF format"))
+
+            assertFalse(rig.exists(broken))
+            assertTrue(rig.exists(fine))
+            assertEquals(1, rig.pagesOf(fine))
+        }
+    }
+
+    @Test
     fun aSheetWhoseDownloadIsUnderWayIsLeftAtOnce() = runBlocking {
         RetentionRig(temp.root).use { rig ->
             val sheet = partC(OLD_FILE)
@@ -191,6 +226,8 @@ class UnrenderableSheetTest {
         const val SONG_ID = 7L
         const val OLD_FILE = "Game - Tune"
         const val NEW_FILE = "Game - Tune (Revised)"
+        const val OTHER_ID = 8L
+        const val OTHER_FILE = "Game - Other Tune"
         const val V1 = "2026-01-01T00:00:00Z"
         const val V2 = "2026-02-01T00:00:00Z"
 

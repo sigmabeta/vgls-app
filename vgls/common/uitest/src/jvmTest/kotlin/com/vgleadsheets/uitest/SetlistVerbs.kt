@@ -4,7 +4,7 @@ import com.vgleadsheets.model.Song
 import com.vgleadsheets.model.setlist.SetlistEntry
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import net.sigmabeta.sage.components.IconNameListModel
+import net.sigmabeta.sage.components.IconNameCaptionListModel
 import net.sigmabeta.sage.components.ImageNameCaptionListModel
 
 /**
@@ -66,7 +66,7 @@ fun VglsUiTest.selectAlternate(song: Song) = runBlocking {
 fun VglsUiTest.openSetlist(name: String, firstEntry: Song) {
     clickWhenShown(SETLISTS)
     waitForContent(name)
-    clickItem<IconNameListModel>(name)
+    clickItem<IconNameCaptionListModel>(name)
     waitForContent(firstEntry.name)
 }
 

@@ -5,8 +5,8 @@
 
 - **`SetlistsViewModel`** (`SetlistsState`, `SetlistsAction`): the index, reached from Browse and the
   wide navigation rail. It lists every Setlist, most recently updated first, under a **New Setlist**
-  action. Each kept Setlist's row carries a one-line readiness caption (Ready, update pending,
-  downloading, waiting, paused, or blocked with a count); unkept rows stay plain. It follows each
+  action. Each Setlist's row carries a one-line readiness caption (Not started while nobody keeps it,
+  then Ready, update pending, downloading, waiting, paused, or blocked with a count). It follows each
   Setlist's offline status and entries, so a row changes as its download does. New Setlist saves an empty Setlist named "Setlist N" (the smallest number no Setlist's name
   already uses) and opens it.
   The same screen and ViewModel are the **Add-to-Setlist picker** (`SetlistsScreen(pendingSongId)`):
@@ -25,15 +25,15 @@
   The edit state, its reducer and the edit rows live in `SetlistEditState.kt`, `SetlistEditReducer.kt`
   and `SetlistEditItems.kt`, away from the reading path.
   Above the entries, the **offline section** (`SetlistOfflineSection.kt`, `SetlistOfflineAction`):
-  **Download Setlist** until the Setlist is kept offline, then how ready it is for playing offline
+  "Not started" and **Download Setlist** until the Setlist is kept offline, then how ready it is for playing offline
   (`SetlistReadiness.kt`: Ready, Available offline · update pending, Not started, In progress, Empty,
   or Blocked naming its Unknown entries by place and its missing Songs by title), keeping the
   progress labels of a download under way, with Cancel or Resume and Stop keeping offline. Readiness
   keeps its rules in `readinessOf(status, entries)`, which the index also uses. It reads and drives
   `SetlistOfflineKeeper`, whose upkeep (`SetlistUpkeep`) runs app-wide but only while the app is open:
   Android starts it when the first Activity is created and downloads only while an Activity is
-  started, so a process started for WorkManager or a broadcast never touches Setlists; desktop starts
-  it from `main()`.
+  started, so a process started for WorkManager or a broadcast reads Setlists (through `KeptSongs`)
+  but never writes them; desktop starts it from `main()`.
 
 Both are Metro-contributed assisted ViewModels with a `Factory`; the shell maps `setlists`,
 `setlists/<id>` and `setlists/pick/<songId>` to them in `VglsScreens.kt`. Rows use each **entry's**

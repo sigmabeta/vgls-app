@@ -39,6 +39,13 @@ interface SheetRetention {
     /** Every record, re-emitted as Sheets are downloaded, outdated or forgotten. */
     val retained: Flow<List<RetainedSheet>>
 
+    /**
+     * The id of a kept Song each time one of its Sheets' updates lands: a verified download replaced
+     * the outdated copy, or the copy under an older name, that [open] served until then. A collector
+     * sees only what lands while it collects.
+     */
+    val updatesLanded: Flow<Long>
+
     /** The copy of [songId]'s [file] to read: the current one if readable, else the retained one if readable. */
     suspend fun readableCopy(songId: Long, file: SheetFile): SheetFile?
 

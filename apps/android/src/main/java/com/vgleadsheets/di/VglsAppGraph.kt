@@ -2,7 +2,7 @@ package com.vgleadsheets.di
 
 import android.app.Application
 import android.content.Context
-import com.vgleadsheets.AppForeground
+import com.vgleadsheets.offline.AppForegroundSignal
 import com.vgleadsheets.offline.OfflineDownloader
 import com.vgleadsheets.offline.SetlistUpkeep
 import com.vgleadsheets.remaster.ActivityDependencyInitializer
@@ -57,7 +57,7 @@ interface VglsAppGraph : ViewModelGraph {
     fun interface Factory {
         fun create(
             @Provides application: Application,
-            @Provides appForeground: AppForeground,
+            @Provides appForeground: AppForegroundSignal,
         ): VglsAppGraph
     }
 }
