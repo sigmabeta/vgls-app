@@ -45,6 +45,7 @@ import com.vgleadsheets.repository.SearchRepository
 import com.vgleadsheets.repository.SetlistOfflineRepository
 import com.vgleadsheets.repository.SetlistRepository
 import com.vgleadsheets.downloader.SheetRetention
+import com.vgleadsheets.repository.SongFileNames
 import com.vgleadsheets.repository.SongLookup
 import com.vgleadsheets.repository.SongRepository
 import com.vgleadsheets.repository.TagRepository
@@ -232,6 +233,7 @@ object RepositoryModule {
         setlistUpkeepDataSource: SetlistUpkeepDataSource,
         songDataSource: SongDataSource,
         timeProvider: TimeProvider,
+        hatchet: Hatchet,
     ): SheetRetention = RetainingSheetRetention(
         store = store,
         records = retainedSheetDataSource,
@@ -242,8 +244,9 @@ object RepositoryModule {
             songDataSource,
             setlistUpkeepDataSource,
         ),
-        songs = SongLookup(songDataSource::getOneByIdOrNull),
+        fileNames = SongFileNames(songDataSource),
         timeProvider = timeProvider,
+        hatchet = hatchet,
     )
 
     @Provides

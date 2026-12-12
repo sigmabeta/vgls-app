@@ -17,6 +17,7 @@ import com.vgleadsheets.conversion.android.di.DataSourceModule
 import com.vgleadsheets.database.android.VglsDatabase
 import com.vgleadsheets.downloader.SheetFetcher
 import com.vgleadsheets.downloader.SheetFile
+import com.vgleadsheets.downloader.SheetFileStore
 import com.vgleadsheets.downloader.StorageDirectoryProvider
 import com.vgleadsheets.downloader.VerifiedSheetFileStore
 import com.vgleadsheets.model.Part
@@ -33,6 +34,7 @@ import com.vgleadsheets.repository.di.RepositoryModule
 import com.vgleadsheets.offline.OfflineDownloader
 import com.vgleadsheets.offline.SetlistUpkeep
 import com.vgleadsheets.repository.SetlistOfflineRepository
+import com.vgleadsheets.repository.SongFileNames
 import com.vgleadsheets.repository.SongLookup
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -203,8 +205,17 @@ class RetentionRig(root: File) : Closeable {
         releaseSheets = { retention.forgetUnkept() },
     )
 
+    /** While true, the retention's deletes fail, as deleting a file another process has open does on Windows. */
+    @Volatile
+    var deletesFail = false
+
     private fun newRetention(): SheetRetention = RetainingSheetRetention(
-        store = store,
+        store = object : SheetFileStore by store {
+            override suspend fun delete(file: SheetFile) {
+                if (deletesFail) throw IOException("$file is open in another process.")
+                store.delete(file)
+            }
+        },
         records = userContent.retainedSheets,
         protectedSongs = KeptSongs(
             DataSourceModule.offlineSongDataSource(userContent.database.offlineSongDao(), OfflineSongConverter()),
@@ -216,8 +227,9 @@ class RetentionRig(root: File) : Closeable {
             songs,
             userContent.setlistUpkeep,
         ),
-        songs = SongLookup(songs::getOneByIdOrNull),
+        fileNames = SongFileNames(songs),
         timeProvider = clock,
+        hatchet = BasicHatchet(),
     )
 
     private fun updater(): DbUpdater = RepositoryModule.provideDbUpdater(

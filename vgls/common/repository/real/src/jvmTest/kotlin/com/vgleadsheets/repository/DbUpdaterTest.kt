@@ -54,8 +54,9 @@ class DbUpdaterTest {
                 store = stub<SheetFileStore>(fallback = unused),
                 records = stub<RetainedSheetDataSource>(fallback = unused),
                 protectedSongs = { error("unexpected call to songIds") },
-                songs = { error("unexpected call to songWithId") },
+                fileNames = stub<CatalogFileNames>(fallback = unused),
                 timeProvider = stub<TimeProvider>(fallback = unused),
+                hatchet = RecordingHatchet(),
             ),
         )
     }

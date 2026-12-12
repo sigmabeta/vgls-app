@@ -10,6 +10,7 @@ import com.vgleadsheets.database.source.RetainedSheetDataSource
 import com.vgleadsheets.model.RetainedSheet
 import com.vgleadsheets.repository.SetlistOfflineRepository
 import com.vgleadsheets.downloader.SheetRetention
+import com.vgleadsheets.repository.CatalogFileNames
 import com.vgleadsheets.repository.SongLookup
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -70,7 +71,12 @@ class SetlistUpkeepTest {
             store = store,
             records = records,
             protectedSongs = { kept.value.flatMapTo(HashSet()) { it.songIds } },
-            songs = { null },
+            fileNames = object : CatalogFileNames {
+                override suspend fun of(songId: Long): String? = null
+
+                override suspend fun all(): Set<String> = emptySet()
+            },
+            hatchet = BasicHatchet(),
             timeProvider = FixedTime,
         ),
         networkStatusProvider = AlwaysOnline,
@@ -339,6 +345,8 @@ class SetlistUpkeepTest {
         override fun pathOf(file: SheetFile): Path = "/store/${file.fileName}/${file.partApiId}.pdf".toPath()
 
         override fun fileAt(path: Path): SheetFile? = null
+
+        override fun storedFiles(): List<SheetFile> = emptyList()
 
         override fun isReadable(file: SheetFile): Boolean {
             check(!failNextRead.also { failNextRead = false }) { "The file went away while it was read." }

@@ -111,6 +111,7 @@ class SetlistUpkeep(
 
     private suspend fun upkeep() = coroutineScope {
         guarded("clearing interrupted downloads", retry = false) { store.clearInterruptedDownloads() }
+        launch { guarded("sweeping orphaned Sheets", retry = false) { retention.sweepOrphans() } }
         val online = networkStatusProvider.status
             .map { it.allowsApiRequests }
             .distinctUntilChanged()

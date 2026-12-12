@@ -47,6 +47,14 @@ class VerifiedSheetFileStore(
         return file.takeIf { pathOf(it) == path }
     }
 
+    @Suppress("SwallowedException") // a directory that vanished or can't be read lists nothing
+    override fun storedFiles(): List<SheetFile> = try {
+        val pdfs = storageDirectoryProvider.getStorageDirectory() / PDFS
+        fileSystem.listOrNull(pdfs).orEmpty().flatMap { fileSystem.listOrNull(it).orEmpty() }.mapNotNull(::fileAt)
+    } catch (e: IOException) {
+        emptyList()
+    }
+
     /**
      * Whether the Sheet is on disk as a whole PDF: it starts with `%PDF-` and has `%%EOF` within its
      * last [TAIL_BYTES] bytes, which a file cut short by an interrupted write does not.

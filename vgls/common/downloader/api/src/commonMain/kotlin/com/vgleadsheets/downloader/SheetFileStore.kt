@@ -16,6 +16,9 @@ interface SheetFileStore {
     /** The file that lives at [path] in the store, or null when [path] is not where a Sheet lives. */
     fun fileAt(path: Path): SheetFile?
 
+    /** Every Sheet in the store, whole or not; never a download's temporary file. Blocking file IO. */
+    fun storedFiles(): List<SheetFile>
+
     /** True when [file] is in the store and reads as a PDF. Blocking file IO. */
     fun isReadable(file: SheetFile): Boolean
 

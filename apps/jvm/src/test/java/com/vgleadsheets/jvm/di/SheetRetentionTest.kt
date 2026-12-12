@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -374,6 +375,84 @@ class SheetRetentionTest {
         }
     }
 
+    @Test
+    fun aSupersededCopyThatCannotBeDeletedLeavesTheUpdateInPlaceAndTheSweepTakesItLater() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val old = partC(OLD_FILE)
+            val new = partC(NEW_FILE)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1))
+            rig.refresh()
+            rig.markOffline(SONG_ID)
+            rig.retention.keepCurrent(SONG_ID, old)
+            rig.publish(apiSong(SONG_ID, NEW_FILE, pageCount = 3, lastModified = V2))
+            rig.refresh()
+
+            rig.deletesFail = true
+            assertTrue(rig.retention.keepCurrent(SONG_ID, new))
+            assertEquals(listOf(NEW_FILE), rig.retention.retained.first().map { it.fileName })
+            assertTrue("left behind", rig.exists(old))
+
+            rig.retention.sweepOrphans()
+            assertTrue("a sweep that can't delete leaves it", rig.exists(old))
+
+            rig.deletesFail = false
+            rig.retention.sweepOrphans()
+            assertFalse(rig.exists(old))
+            assertEquals(new, rig.retention.readableCopy(SONG_ID, new))
+        }
+    }
+
+    @Test
+    fun theSweepDeletesOnlySheetsThatNoRecordAndNoSongInTheCatalogName() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val old = partC(OLD_FILE)
+            val other = partC(OTHER_FILE)
+            val gone = partC(GONE_FILE)
+            rig.publish(
+                apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1),
+                apiSong(OTHER_ID, OTHER_FILE, pageCount = 1, lastModified = V1),
+            )
+            rig.refresh()
+            rig.markOffline(SONG_ID)
+            rig.retention.keepCurrent(SONG_ID, old)
+            rig.store.download(other)
+            rig.store.download(gone)
+            val inFlight = rig.leaveInterruptedDownload(gone)
+            // Renamed: only the record names the kept Song's old file now.
+            rig.publish(
+                apiSong(SONG_ID, NEW_FILE, pageCount = 3, lastModified = V2),
+                apiSong(OTHER_ID, OTHER_FILE, pageCount = 1, lastModified = V1),
+            )
+            rig.refresh()
+
+            rig.retention.sweepOrphans()
+
+            assertFalse("no record or Song names it", rig.exists(gone))
+            assertTrue("a record names it", rig.exists(old))
+            assertTrue("a Song in the catalog names it", rig.exists(other))
+            assertTrue("a download's temporary file is not the sweep's", FileSystem.SYSTEM.exists(inFlight))
+        }
+    }
+
+    @Test
+    fun theUpkeepSweepsOrphanedSheetsWhenItStarts() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            RetentionRig(temp.root).use { rig ->
+                val gone = partC(GONE_FILE)
+                rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 1, lastModified = V1))
+                rig.refresh()
+                rig.store.download(gone)
+
+                rig.upkeep(scope).start()
+
+                withTimeout(AWAIT_MS) { while (rig.exists(gone)) delay(POLL_MS) }
+            }
+        } finally {
+            scope.cancel()
+        }
+    }
+
     private fun disk(rig: RetentionRig, file: SheetFile) = SheetFileResult(rig.store.pathOf(file), SheetSourceType.DISK)
 
     private fun network(rig: RetentionRig, file: SheetFile) =
@@ -400,6 +479,8 @@ class SheetRetentionTest {
         const val NEW_FILE = "Game - Tune (Revised)"
         const val OTHER_ID = 8L
         const val OTHER_FILE = "Game - Other Tune"
+        const val GONE_FILE = "Game - Gone Tune"
+        const val POLL_MS = 20L
         const val V1 = "2026-01-01T00:00:00Z"
         const val V2 = "2026-02-01T00:00:00Z"
     }

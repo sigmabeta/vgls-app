@@ -17,6 +17,9 @@ import com.vgleadsheets.model.Song
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.time.TimeProvider
 import okio.Path
 
@@ -39,10 +42,14 @@ class RetainingSheetRetention(
     private val store: SheetFileStore,
     private val records: RetainedSheetDataSource,
     private val protectedSongs: ProtectedSongs,
-    private val songs: SongLookup,
+    private val fileNames: CatalogFileNames,
     private val timeProvider: TimeProvider,
+    private val hatchet: Hatchet,
 ) : SheetRetention {
     /** Every record, re-emitted as Sheets are downloaded, outdated or forgotten. */
+    private val lockGuard = Mutex()
+    private val sheetLocks = HashMap<RetainedSheet, Mutex>()
+
     override val retained: Flow<List<RetainedSheet>> get() = records.getAll()
 
     /** The copy of [songId]'s [file] to read: the current one if readable, else the retained one if readable. */
@@ -100,7 +107,7 @@ class RetainingSheetRetention(
      * Downloads [songId]'s [file] even when the store has it. Throws, leaving every copy as it was,
      * when the download fails; otherwise records it for a kept Song.
      */
-    override suspend fun download(songId: Long, file: SheetFile) {
+    override suspend fun download(songId: Long, file: SheetFile) = lockedSheet(songId, file) {
         val before = recordOf(songId, file)
         store.download(file)
         verified(songId, file, before)
@@ -111,7 +118,7 @@ class RetainingSheetRetention(
      * missing or outdated; returns true when it downloaded. A current copy downloaded before it was
      * recorded is recorded now. Throws, keeping the old copy, when the download fails.
      */
-    override suspend fun keepCurrent(songId: Long, file: SheetFile): Boolean {
+    override suspend fun keepCurrent(songId: Long, file: SheetFile): Boolean = lockedSheet(songId, file) {
         val before = recordOf(songId, file)
         val outdated = before != null && before.outdated && before.fileName == file.fileName
         val downloaded = if (outdated) {
@@ -121,7 +128,7 @@ class RetainingSheetRetention(
             store.ensure(file)
         }
         if (downloaded || before?.fileName != file.fileName) verified(songId, file, before)
-        return downloaded
+        downloaded
     }
 
     /**
@@ -166,10 +173,22 @@ class RetainingSheetRetention(
         if (cause is IllegalArgumentException) return false
         val file = store.fileAt(path) ?: return false
         if (records.getAll().first().any { it.file() == file }) return false
-        val keptNames = protectedSongs.songIds().mapNotNullTo(HashSet()) { songs.songWithId(it)?.filename }
+        val keptNames = protectedSongs.songIds().mapNotNullTo(HashSet()) { fileNames.of(it) }
         if (file.fileName in keptNames || store.isReadable(file)) return false
         store.delete(file)
         return true
+    }
+
+    /**
+     * Lists the store before reading the catalog and the records, so a file that lands meanwhile
+     * under a name just added is either not listed or named by then.
+     */
+    override suspend fun sweepOrphans() {
+        val stored = store.storedFiles()
+        val current = fileNames.all()
+        if (current.isEmpty()) return
+        val named = records.getAll().first().mapTo(HashSet()) { it.fileName }
+        stored.filterNot { it.fileName in current || it.fileName in named }.forEach { deleteOrLog(it) }
     }
 
     private suspend fun adoptUnrecorded(song: Song, all: List<RetainedSheet>) {
@@ -179,12 +198,38 @@ class RetainingSheetRetention(
             .forEach { file -> records.record(file.recordFor(song.id, outdated = true)) }
     }
 
+    /**
+     * Records [file] as [songId]'s verified copy if the Song is kept, and deletes the copy it
+     * supersedes under another name unless a record still names it. A delete that fails (the file is
+     * open, on Windows) is logged; the sweep takes the file later.
+     */
     private suspend fun verified(songId: Long, file: SheetFile, before: RetainedSheet?) {
         if (songId !in protectedSongs.songIds()) return
         records.record(file.recordFor(songId, outdated = false))
         val superseded = before?.takeIf { it.fileName != file.fileName }?.file() ?: return
         val stillNamed = records.getAll().first().any { it.file() == superseded }
-        if (!stillNamed) store.delete(superseded)
+        if (!stillNamed) deleteOrLog(superseded)
+    }
+
+    @Suppress("TooGenericExceptionCaught") // a file left behind is the sweep's, not the caller's failure
+    private suspend fun deleteOrLog(file: SheetFile) {
+        try {
+            store.delete(file)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            hatchet.w("Couldn't delete $file, so a later sweep will: ${e.message}")
+        }
+    }
+
+    /**
+     * Runs [block] while no other download or keep of [songId]'s Sheet for [file]'s part and
+     * alternate runs, so the record it reads first is still the record when it writes its own and
+     * deletes the copy that one superseded.
+     */
+    private suspend fun <T> lockedSheet(songId: Long, file: SheetFile, block: suspend () -> T): T {
+        val key = file.recordFor(songId, outdated = false).copy(fileName = "", verifiedAt = 0)
+        val lock = lockGuard.withLock { sheetLocks.getOrPut(key) { Mutex() } }
+        return lock.withLock { block() }
     }
 
     /** [songId]'s record of [file] while the Song is kept; a record a release left behind is none. */

@@ -80,6 +80,13 @@ interface SheetRetention {
      * downloads it again, only when that cannot lose a readable copy; returns true when it did.
      */
     suspend fun discardUnrenderable(path: Path, cause: Throwable): Boolean
+
+    /**
+     * Deletes the Sheets in the store that no record and no Song in the catalog names any more, left
+     * by a delete that failed or a process that stopped half-way. Leaves downloads in flight alone,
+     * and does nothing until the catalog has Songs. A file it cannot delete is logged and left.
+     */
+    suspend fun sweepOrphans()
 }
 
 /** The file a record names. */
