@@ -62,9 +62,7 @@ class DeepLinkTest {
         DeepLink.linkable.forEach { dest ->
             val route = when (dest.argType) {
                 ArgType.NONE -> dest.noArgs()
-
                 ArgType.LONG -> dest.forId(42)
-
                 else -> dest.forTwoArgs(42, 0)
             }
             assertEquals("round trip for $dest", route, DeepLink.parse("vgleadsheets://$route"))
