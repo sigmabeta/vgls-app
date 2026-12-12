@@ -62,6 +62,7 @@ object OfflineModule {
     fun provideSetlistUpkeep(
         repository: SetlistOfflineRepository,
         store: SheetFileStore,
+        retention: SheetRetention,
         networkStatusProvider: NetworkStatusProvider,
         coroutineScope: CoroutineScope,
         dispatchers: SageDispatchers,
@@ -70,6 +71,7 @@ object OfflineModule {
     ): SetlistUpkeep = SetlistUpkeep(
         repository = repository,
         store = store,
+        retention = retention,
         networkStatusProvider = networkStatusProvider,
         foreground = appForeground.isForeground,
         scope = coroutineScope,

@@ -76,7 +76,7 @@ internal fun VglsUiTest.catalogSong(): Song {
     return runBlocking { graph.songRepository.getAllSongs().first() }.first { it.id > 0 }
 }
 
-/** Rewrites the Song's row so it differs from the catalog; the next refresh puts it back and deletes its Sheets. */
+/** Rewrites the Song's row so it differs from the catalog; the next refresh puts it back and outdates its Sheets. */
 internal fun VglsUiTest.driftFromCatalog(song: Song) = runBlocking {
     graph.songDataSource.remove(listOf(song.id))
     graph.songDataSource.insert(listOf(song.copy(pageCount = song.pageCount + 1)))

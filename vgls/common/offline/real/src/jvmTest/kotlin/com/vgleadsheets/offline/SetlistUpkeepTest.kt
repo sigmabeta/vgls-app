@@ -5,7 +5,10 @@ import com.vgleadsheets.downloader.SheetFileStore
 import com.vgleadsheets.downloader.offlineSheetFiles
 import com.vgleadsheets.model.Song
 import com.vgleadsheets.offline.SetlistOfflineStatus.Phase
+import com.vgleadsheets.database.source.RetainedSheetDataSource
+import com.vgleadsheets.model.RetainedSheet
 import com.vgleadsheets.repository.SetlistOfflineRepository
+import com.vgleadsheets.repository.SheetRetention
 import com.vgleadsheets.repository.SongLookup
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -51,6 +54,7 @@ class SetlistUpkeepTest {
     private val refreshes = MutableStateFlow(0)
     private val foreground = MutableStateFlow(true)
     private val store = InMemoryStore()
+    private val records = InMemoryRecords()
 
     private val upkeep = SetlistUpkeep(
         repository = SetlistOfflineRepository(
@@ -61,6 +65,12 @@ class SetlistUpkeepTest {
             catalogRefreshes = refreshes,
         ),
         store = store,
+        retention = SheetRetention(
+            store = store,
+            records = records,
+            protectedSongs = { kept.value.flatMapTo(HashSet()) { it.songIds } },
+            timeProvider = FixedTime,
+        ),
         networkStatusProvider = AlwaysOnline,
         foreground = foreground,
         scope = scope,
@@ -399,4 +409,22 @@ class SetlistUpkeepTest {
         val WAIT = 5.seconds
         const val UNKNOWN_SONG = 999L
     }
+}
+
+/** Retained-Sheet records in memory, keyed as the table is. */
+private class InMemoryRecords : RetainedSheetDataSource {
+    private val rows = MutableStateFlow<List<RetainedSheet>>(emptyList())
+
+    override fun getAll() = rows
+
+    override suspend fun record(sheet: RetainedSheet) = rows.update { all ->
+        all.filterNot { it.songId == sheet.songId && it.partApiId == sheet.partApiId && it.isAlternate == sheet.isAlternate } +
+            sheet
+    }
+
+    override suspend fun markOutdated(songIds: Collection<Long>) = rows.update { all ->
+        all.map { if (it.songId in songIds) it.copy(outdated = true) else it }
+    }
+
+    override suspend fun remove(songIds: Collection<Long>) = rows.update { all -> all.filterNot { it.songId in songIds } }
 }

@@ -19,7 +19,7 @@ interface SetlistOfflineKeeper {
     /** Resume a cancelled download. */
     suspend fun resume(setlistId: Long)
 
-    /** Stop keeping it offline. Its downloaded Sheets stay where they are. */
+    /** Stop keeping it offline. Its downloaded Sheets stay where they are, even those no one keeps now. */
     suspend fun stopKeeping(setlistId: Long)
 }
 
@@ -29,9 +29,11 @@ sealed interface SetlistOfflineStatus {
     data object NotKept : SetlistOfflineStatus
 
     /**
-     * Kept offline: [downloaded] of its [required] Sheets are in the store. [unknownSongs] of its
-     * Songs are no longer in the catalog, so they are skipped and not counted. [paused] while Cancel
-     * holds it, whatever its [phase].
+     * Kept offline: [downloaded] of its [required] Sheets are readable in the store. [updatePending]
+     * of those are only an older copy kept since a catalog refresh changed them, still readable with
+     * their own Pages, until their new versions download. [unknownSongs] of its Songs are no longer
+     * in the catalog, so they are skipped and not counted. [paused] while Cancel holds it, whatever
+     * its [phase].
      */
     data class Kept(
         val phase: Phase,
@@ -39,6 +41,7 @@ sealed interface SetlistOfflineStatus {
         val downloaded: Int,
         val required: Int,
         val unknownSongs: Int,
+        val updatePending: Int,
     ) : SetlistOfflineStatus
 
     enum class Phase {
@@ -51,7 +54,7 @@ sealed interface SetlistOfflineStatus {
         /** Cancelled: nothing downloads until Resume. */
         PAUSED,
 
-        /** Every Sheet is in the store, paused or not. */
+        /** Every Sheet is readable in the store, paused or not; some may have an update pending. */
         DOWNLOADED,
 
         /** It has no Sheets to keep: no entries, or only Songs the catalog no longer has. */

@@ -199,7 +199,7 @@ class SetlistDownloadScreenTest {
     }
 
     @Test
-    fun aRefreshThatDeletesAKeptSetlistsSheetsFetchesThemAgain() = runVglsUiTest {
+    fun aRefreshThatChangesAKeptSetlistsSongKeepsItDownloadedWhileItsUpdateDownloads() = runVglsUiTest {
         val song = catalogSong()
         val sheets = song.offlineSheetFiles().size
         val setlist = seedSetlist(song)
@@ -212,7 +212,8 @@ class SetlistDownloadScreenTest {
 
         refreshCatalog()
 
-        assertExistsWhenShown(downloading(0, sheets))
+        awaitHeldDownload()
+        assertExistsWhenShown(DOWNLOADED)
         releaseAllDownloads()
         assertExistsWhenShown(DOWNLOADED)
         assertSheetsServedInAll(2 * sheets)

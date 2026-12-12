@@ -125,7 +125,7 @@ interface TestAppGraph : ViewModelGraph {
     /** Keeps the kept Setlists offline; `runVglsUiTest` starts it, as each app does once its UI is up. */
     val setlistUpkeep: SetlistUpkeep
 
-    /** The catalog refresh, which deletes the stored Sheets of the Songs it changes. */
+    /** The catalog refresh, which outdates kept Songs' Sheets and deletes the others' when it changes them. */
     val dbUpdater: DbUpdater
 
     /** The app-lifetime scope; cancelled when the test ends, so no work outlives its test. */
@@ -247,6 +247,7 @@ interface TestAppGraph : ViewModelGraph {
     fun provideSetlistUpkeep(
         repository: SetlistOfflineRepository,
         store: SheetFileStore,
+        retention: SheetRetention,
         networkStatusProvider: NetworkStatusProvider,
         coroutineScope: CoroutineScope,
         dispatchers: SageDispatchers,
@@ -254,6 +255,7 @@ interface TestAppGraph : ViewModelGraph {
     ): SetlistUpkeep = SetlistUpkeep(
         repository = repository,
         store = store,
+        retention = retention,
         networkStatusProvider = networkStatusProvider,
         foreground = flowOf(true),
         scope = coroutineScope,

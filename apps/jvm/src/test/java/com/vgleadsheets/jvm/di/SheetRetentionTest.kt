@@ -5,9 +5,16 @@ import com.vgleadsheets.downloader.SheetSourceType
 import com.vgleadsheets.downloader.UnreadableSheetException
 import com.vgleadsheets.jvm.di.RetentionRig.Companion.apiSong
 import com.vgleadsheets.jvm.di.RetentionRig.Companion.partC
-import com.vgleadsheets.offline.OfflineDownloader
+import com.vgleadsheets.offline.SetlistOfflineStatus
+import com.vgleadsheets.offline.SetlistOfflineStatus.Phase
+import com.vgleadsheets.offline.SetlistUpkeep
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import net.sigmabeta.sage.logging.BasicHatchet
+import kotlinx.coroutines.withTimeout
 import okio.FileSystem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -109,16 +116,7 @@ class SheetRetentionTest {
     fun aStaleSongWhoseDownloadFailsKeepsItsOldSheetUntilAnOfflineUpdateSucceeds() = runBlocking {
         RetentionRig(temp.root).use { rig ->
             val sheet = partC(OLD_FILE)
-            val downloader = OfflineDownloader(
-                offlineRepo = rig.offlineRepository,
-                sheetRetention = rig.retention,
-                threeTenTime = StepClock(),
-                hatchet = BasicHatchet(),
-                refreshCatalog = {
-                    rig.refresh()
-                    true
-                },
-            )
+            val downloader = rig.offlineDownloader()
             rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1))
             rig.server.pages[OLD_FILE] = 2
             rig.refresh()
@@ -178,6 +176,42 @@ class SheetRetentionTest {
     }
 
     @Test
+    fun aKeptSetlistStaysAvailableWithUpdatesPendingUntilAnOfflineUpdateDownloadsThem() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            RetentionRig(temp.root).use { rig ->
+                rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1))
+                rig.refresh()
+                val setlist = rig.keepInSetlist(SONG_ID)
+                rig.markOffline(SONG_ID)
+                val upkeep = rig.upkeep(scope)
+                upkeep.start()
+                awaitKept(upkeep, setlist) { it.phase == Phase.DOWNLOADED && it.updatePending == 0 }
+
+                rig.server.failing = true
+                rig.server.pages[NEW_FILE] = 3
+                rig.publish(apiSong(SONG_ID, NEW_FILE, pageCount = 3, lastModified = V2))
+                rig.refresh()
+                val pending = awaitKept(upkeep, setlist) { it.updatePending == SHEETS_PER_SONG }
+                assertEquals(Phase.DOWNLOADED, pending.phase)
+                assertEquals(SHEETS_PER_SONG, pending.downloaded)
+
+                // Paused, the upkeep downloads nothing: only the offline downloader can bring the update.
+                upkeep.cancel(setlist)
+                awaitKept(upkeep, setlist) { it.paused }
+                rig.server.failing = false
+                rig.offlineDownloader().checkAll()
+
+                val updated = awaitKept(upkeep, setlist) { it.updatePending == 0 }
+                assertEquals(Phase.DOWNLOADED, updated.phase)
+                assertEquals(3, rig.pagesOf(partC(NEW_FILE)))
+            }
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun aRefreshStillDeletesTheChangedSheetsOfASongNobodyKeeps() = runBlocking {
         RetentionRig(temp.root).use { rig ->
             val sheet = partC(OLD_FILE)
@@ -220,7 +254,20 @@ class SheetRetentionTest {
         }
     }
 
+    private suspend fun awaitKept(
+        upkeep: SetlistUpkeep,
+        setlistId: Long,
+        predicate: (SetlistOfflineStatus.Kept) -> Boolean,
+    ): SetlistOfflineStatus.Kept = withTimeout(AWAIT_MS) {
+        upkeep.status(setlistId).first { it is SetlistOfflineStatus.Kept && predicate(it) } as SetlistOfflineStatus.Kept
+    }
+
     private companion object {
+        const val AWAIT_MS = 10_000L
+
+        /** Every part but Vocals, no alternates: see [RetentionRig.apiSong]. */
+        const val SHEETS_PER_SONG = 7
+
         const val SONG_ID = 7L
         const val OLD_FILE = "Game - Tune"
         const val NEW_FILE = "Game - Tune (Revised)"

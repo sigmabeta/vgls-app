@@ -29,8 +29,18 @@ import com.vgleadsheets.repository.OfflineRepository
 import com.vgleadsheets.repository.SheetRetention
 import com.vgleadsheets.repository.SongRepository
 import com.vgleadsheets.repository.di.RepositoryModule
+import com.vgleadsheets.offline.OfflineDownloader
+import com.vgleadsheets.offline.SetlistUpkeep
+import com.vgleadsheets.repository.SetlistOfflineRepository
+import com.vgleadsheets.repository.SongLookup
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
+import net.sigmabeta.sage.connectivity.NetworkStatus
+import net.sigmabeta.sage.connectivity.NetworkStatusProvider
 import net.sigmabeta.sage.coroutines.SageDispatchers
 import net.sigmabeta.sage.logging.BasicHatchet
 import okio.BufferedSink
@@ -87,10 +97,47 @@ class RetentionRig(root: File) : Closeable {
         )
     }
 
+    private val refreshes = MutableStateFlow(0)
+
     /** Runs a catalog refresh to the end against the [publish]ed digest. */
     suspend fun refresh() {
         check(updater().refresh().first()) { "The catalog refresh did not complete." }
+        refreshes.update { it + 1 }
     }
+
+    /** The kept Setlists' upkeep as the apps build it, always online and in the foreground. */
+    fun upkeep(scope: CoroutineScope) = SetlistUpkeep(
+        repository = SetlistOfflineRepository(
+            userContent.setlistUpkeep,
+            SongLookup(songs::getOneByIdOrNull),
+            clock,
+            catalogChanges = songs.getHighestId(),
+            catalogRefreshes = refreshes,
+        ),
+        store = store,
+        retention = retention,
+        networkStatusProvider = object : NetworkStatusProvider {
+            override val status = MutableStateFlow(NetworkStatus.ONLINE)
+
+            override suspend fun checkApiAvailability() = Unit
+        },
+        foreground = flowOf(true),
+        scope = scope,
+        dispatchers = dispatchers,
+        hatchet = BasicHatchet(),
+    )
+
+    /** The offline downloader as the apps build it, refreshing the catalog first. */
+    fun offlineDownloader() = OfflineDownloader(
+        offlineRepo = offlineRepository,
+        sheetRetention = retention,
+        threeTenTime = clock,
+        hatchet = BasicHatchet(),
+        refreshCatalog = {
+            refresh()
+            true
+        },
+    )
 
     /** Saves a Setlist with [songId] as its only entry and keeps it offline; returns its id. */
     suspend fun keepInSetlist(songId: Long): Long {

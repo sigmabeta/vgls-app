@@ -101,6 +101,7 @@ object JvmDataModule {
     fun provideSetlistUpkeep(
         repository: SetlistOfflineRepository,
         store: SheetFileStore,
+        retention: SheetRetention,
         networkStatusProvider: NetworkStatusProvider,
         coroutineScope: CoroutineScope,
         dispatchers: SageDispatchers,
@@ -108,6 +109,7 @@ object JvmDataModule {
     ): SetlistUpkeep = SetlistUpkeep(
         repository = repository,
         store = store,
+        retention = retention,
         networkStatusProvider = networkStatusProvider,
         foreground = flowOf(true),
         scope = coroutineScope,
