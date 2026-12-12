@@ -15,19 +15,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
 import com.vgleadsheets.appcomm.VglsAction
@@ -63,6 +68,12 @@ import net.sigmabeta.sage.ui.vector
  * - The Turn buttons respond to taps only, so a drag that starts on one still scrolls the strip. They
  *   fade on the view-model's timer, look disabled when no Turn is possible that way, and are hidden
  *   while the strip is zoomed.
+ * - In a Setlist ([ViewerState.setlist]), a Turn past either end of the Sheet, by button, key or
+ *   pedal, opens the neighbouring entry instead: the next one on its first Page, the previous one on
+ *   its last. That happens only while unzoomed, once the Sheet has opened and the strip is laid out;
+ *   at the Setlist's ends the controls stop as they do at a Sheet's ends. Each Turn names the entry
+ *   it came from, so a second one sent before the reader moved on does nothing. Each entry gets a
+ *   strip of its own.
  * - Under inspection mode (previews and screenshots) there is no decoder, so the Pages are drawn as
  *   placeholder sheets.
  */
@@ -95,7 +106,8 @@ fun ViewerScreen(
         if (LocalInspectionMode.current) {
             PreviewStrip(sheet, state, Modifier.fillMaxSize())
         } else {
-            SheetStrip(sheet, state, actionSink, showDebug)
+            // A new strip for every entry, so another entry opens on its own first or last Page.
+            key(state.setlist?.entryId) { SheetStrip(sheet, state, actionSink, showDebug) }
         }
 
         if (state.shouldShowLyricsWarning()) {
@@ -169,16 +181,59 @@ private fun BoxScope.SheetStrip(
     val sheetColorMode = LocalSheetColorMode.current
     val opened = decoder.decoderOrNull
     val onPaper = remember(opened, sheetColorMode) { opened?.let { PaperDecoder(it, sheetColorMode) } }
+    var isPlaced by remember { mutableStateOf(false) }
+    // Only at the Sheet's edge: the strip can't Turn that way, though it is laid out and can Turn the
+    // other way (a one-Page Sheet can't Turn at all). Before it is laid out, or while a resize holds
+    // it, it can't Turn either way, and that is no edge.
+    val canTurnPastSheet = { direction: TurnDirection ->
+        val isLaidOut = strip.canTurnForward || strip.canTurnBackward || sheet.pageCount == 1
+        opened != null && isPlaced && isLaidOut && !strip.isZoomed && !strip.canTurn(direction) &&
+            state.canTurnPastSheet(direction)
+    }
+    val turnsPastSheet = if (state.setlist == null) {
+        Modifier
+    } else {
+        Modifier
+            .onPlaced { isPlaced = opened != null }
+            .turnsPastSheet(canTurnPastSheet, state.setlist.entryId, actionSink)
+    }
     PageStrip(
         state = strip,
         decoder = onPaper,
         onTap = { actionSink.sendAction(Action.ScreenClicked) },
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().then(turnsPastSheet),
         pageDescription = { page -> sheet.pageDescription(page, strings) },
         snapToPages = !state.scrollFreelyInPortrait,
     )
 
-    TurnButtons(strip, state, actionSink)
+    TurnButtons(strip, state, actionSink, canTurnPastSheet)
+}
+
+/**
+ * Takes the Turn keys (a pedal sends the same keys) ahead of the strip when [canTurnPastSheet] says
+ * they go past the Sheet, and asks for the neighbouring entry. Otherwise the strip has them as usual,
+ * which while zoomed only resets the zoom.
+ */
+private fun Modifier.turnsPastSheet(
+    canTurnPastSheet: (TurnDirection) -> Boolean,
+    fromEntryId: Long?,
+    actionSink: ActionSink,
+) = onPreviewKeyEvent { event ->
+    val direction = event.turnDirection() ?: return@onPreviewKeyEvent false
+    if (!canTurnPastSheet(direction)) return@onPreviewKeyEvent false
+    if (event.type == KeyEventType.KeyDown) actionSink.sendAction(Action.TurnPastSheet(direction, fromEntryId))
+    true
+}
+
+private fun KeyEvent.turnDirection(): TurnDirection? = when (key) {
+    Key.DirectionRight, Key.PageDown -> TurnDirection.FORWARD
+    Key.DirectionLeft, Key.PageUp -> TurnDirection.BACKWARD
+    else -> null
+}
+
+private fun PageStripState.canTurn(direction: TurnDirection) = when (direction) {
+    TurnDirection.FORWARD -> canTurnForward
+    TurnDirection.BACKWARD -> canTurnBackward
 }
 
 @Composable
@@ -186,27 +241,37 @@ private fun BoxScope.TurnButtons(
     strip: PageStripState,
     state: ViewerState,
     actionSink: ActionSink,
+    canTurnPastSheet: (TurnDirection) -> Boolean,
 ) {
     if (state.isZoomedIn || strip.isZoomed) {
         return
     }
     val scope = rememberCoroutineScope()
+    val fromEntryId = state.setlist?.entryId
     TurnButton(
         direction = TurnDirection.BACKWARD,
-        canTurn = strip.canTurnBackward,
+        canTurn = strip.canTurnBackward || canTurnPastSheet(TurnDirection.BACKWARD),
         visible = state.buttonsVisible,
         onClick = {
             actionSink.sendAction(Action.PrevButtonClicked)
-            scope.launch { strip.turn(TurnDirection.BACKWARD) }
+            if (canTurnPastSheet(TurnDirection.BACKWARD)) {
+                actionSink.sendAction(Action.TurnPastSheet(TurnDirection.BACKWARD, fromEntryId))
+            } else {
+                scope.launch { strip.turn(TurnDirection.BACKWARD) }
+            }
         },
     )
     TurnButton(
         direction = TurnDirection.FORWARD,
-        canTurn = strip.canTurnForward,
+        canTurn = strip.canTurnForward || canTurnPastSheet(TurnDirection.FORWARD),
         visible = state.buttonsVisible,
         onClick = {
             actionSink.sendAction(Action.NextButtonClicked)
-            scope.launch { strip.turn(TurnDirection.FORWARD) }
+            if (canTurnPastSheet(TurnDirection.FORWARD)) {
+                actionSink.sendAction(Action.TurnPastSheet(TurnDirection.FORWARD, fromEntryId))
+            } else {
+                scope.launch { strip.turn(TurnDirection.FORWARD) }
+            }
         },
     )
 }

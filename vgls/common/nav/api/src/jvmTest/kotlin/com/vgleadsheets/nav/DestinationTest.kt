@@ -20,6 +20,7 @@ class DestinationTest {
         Destination.COMPOSER_DETAIL to ("composers/7" to "composers/{argOne}"),
         Destination.COMPOSERS_LIST to ("composers" to "composers"),
         Destination.SONG_VIEWER to ("songs/viewer/7/9" to "songs/viewer/{argOne}/{argTwo}"),
+        Destination.SETLIST_READER to ("songs/viewer/setlist/7/9" to "songs/viewer/setlist/{argOne}/{argTwo}"),
         Destination.SONG_DETAIL to ("songs/7" to "songs/{argOne}"),
         Destination.SONGS_LIST to ("songs" to "songs"),
         Destination.DIFFICULTY_LIST to ("difficulties" to "difficulties"),

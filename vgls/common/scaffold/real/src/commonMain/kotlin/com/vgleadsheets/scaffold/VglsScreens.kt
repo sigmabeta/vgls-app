@@ -11,6 +11,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.core.screen.ScreenKey
+import com.vgleadsheets.nav.Destination
 import com.vgleadsheets.nav.RoutedScreen
 import com.vgleadsheets.remaster.browse.BrowseViewModel
 import com.vgleadsheets.remaster.composers.detail.ComposerDetailViewModel
@@ -38,6 +39,7 @@ import com.vgleadsheets.search.SearchScreen as SearchScreenUi
 import com.vgleadsheets.ui.licenses.LicenseScreen as LicenseScreenUi
 import com.vgleadsheets.ui.licenses.LicenseViewModel
 import com.vgleadsheets.ui.list.ListScreenContent
+import com.vgleadsheets.ui.viewer.setlistReaderViewModel
 import com.vgleadsheets.ui.viewer.viewerViewModel
 import com.vgleadsheets.ui.viewer.ViewerScreen as ViewerScreenUi
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
@@ -348,6 +350,37 @@ data class ViewerNavScreen(val id: Long, val page: Long) : VglsScreen {
     }
 }
 
+/**
+ * The reader on a Setlist entry. It moves between entries itself, so Back leaves it for the Setlist in
+ * one step, and a fresh tap opens a fresh reader.
+ */
+data class SetlistReaderNavScreen(val setlistId: Long, val entryId: Long) : VglsScreen {
+    override val route get() = Destination.SETLIST_READER.forTwoArgs(setlistId, entryId)
+    override val key: ScreenKey get() = route
+
+    @Composable
+    override fun Content() {
+        val viewModel = setlistReaderViewModel(
+            setlistId = setlistId,
+            entryId = entryId,
+        )
+
+        ScreenLifecycleEffect(viewModel)
+
+        DeviceBackHandler(true) { viewModel.sendAction(SageAction.DeviceBack) }
+
+        val state by viewModel.uiState.collectAsStateWithLifecycle()
+        val showDebug by viewModel.showDebug.collectAsStateWithLifecycle()
+
+        ViewerScreenUi(
+            state = state,
+            actionSink = viewModel,
+            showDebug = showDebug,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
 data object LicensesNavScreen : VglsScreen {
     override val route = "licenses"
 
@@ -384,6 +417,9 @@ data class SetlistScreen(val id: Long) : VglsScreen {
 }
 
 // endregion
+
+/** `songs/viewer/setlist/<setlistId>/<entryId>`: one more segment than the viewer's own route. */
+private const val SETLIST_READER_SEGMENTS = 5
 
 /**
  * Parses a VGLS route string (as emitted by VMs through `SageEvent.NavigateTo`) into the
@@ -429,6 +465,9 @@ internal fun screenForRoute(route: String): VglsScreen {
             seg[0] == "games" && seg.size == 2 -> GameDetailScreen(seg[1].toLong())
 
             seg[0] == "composers" && seg.size == 2 -> ComposerDetailScreen(seg[1].toLong())
+
+            seg[0] == "songs" && seg.size == SETLIST_READER_SEGMENTS && seg[1] == "viewer" && seg[2] == "setlist" ->
+                SetlistReaderNavScreen(seg[3].toLong(), seg[4].toLong())
 
             seg[0] == "songs" && seg.size == 4 && seg[1] == "viewer" ->
                 ViewerNavScreen(seg[2].toLong(), seg[3].toLong())

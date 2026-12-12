@@ -14,7 +14,8 @@
 - **`SetlistViewModel`** (`SetlistState`, `SetlistAction`): one Setlist, by id. It shows the Setlist's
   name as the title and its entries in running order, with each Song's thumbnail and title. An entry
   whose Song left the catalog renders as **Unknown Song** and is not tappable. Tapping a known entry
-  opens it in the single-Sheet viewer (a stub: Setlist context comes with the reader).
+  opens the reader on it (`songs/viewer/setlist/<setlistId>/<entryId>`), which reads on through the
+  Setlist from there; the reader itself lives in `:features:viewer:real`.
   Its **Edit** action swaps in a fixed Done / Rename / Delete header: renaming is an inline field
   (blank while the name is still the untouched auto-default), deleting is an inline confirmation
   that removes the list and goes back, and each entry can be dragged to reorder or swiped away. Every

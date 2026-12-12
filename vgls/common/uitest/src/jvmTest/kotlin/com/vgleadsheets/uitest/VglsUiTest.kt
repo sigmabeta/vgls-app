@@ -24,7 +24,6 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
@@ -90,7 +89,7 @@ fun runVglsUiTest(block: VglsUiTest.() -> Unit) {
 @OptIn(ExperimentalTestApi::class, DelicateCoilApi::class)
 class VglsUiTest internal constructor(
     compose: ComposeUiTest,
-    private val graph: TestAppGraph,
+    internal val graph: TestAppGraph,
 ) : SageUiTest(compose) {
     init {
         // The shell's images resolve through Coil's singleton, as in both apps.
@@ -98,6 +97,9 @@ class VglsUiTest internal constructor(
     }
 
     override val hatchet: Hatchet get() = graph.hatchet
+
+    /** The window the shell is hosted in; [setWindowSize] resizes it. */
+    internal val window = TestWindow()
 
     /** The Compose scene, for the verbs that live in files of their own (see `SetlistEditVerbs.kt`). */
     internal val scene: ComposeUiTest get() = compose
@@ -113,7 +115,7 @@ class VglsUiTest internal constructor(
             ViewerViewModel.Factory::class to {
                 val real = graph.manualAssistedFactoryProviders.getValue(ViewerViewModel.Factory::class)()
                     as ViewerViewModel.Factory
-                ViewerViewModel.Factory { id, page -> real.create(id, page).also { viewerViewModel = it } }
+                ViewerViewModel.Factory { args -> real.create(args).also { viewerViewModel = it } }
             }
         ),
     )
@@ -126,7 +128,7 @@ class VglsUiTest internal constructor(
     override fun Content() {
         CompositionLocalProvider(LocalSheetDecoderSource provides graph.sheetDecoderSource) {
             ProvideVglsRenderers(graph.stringProvider) {
-                RemasterAppUi(modifier = Modifier.fillMaxSize())
+                window.Host { RemasterAppUi(modifier = Modifier.fillMaxSize()) }
             }
         }
     }
@@ -228,7 +230,15 @@ class VglsUiTest internal constructor(
      */
     fun openViewer(song: Song, page: Int, landsOn: Int = page) {
         navigateToViewer(song, page)
-        val description = pageDescription(song, landsOn)
+        awaitViewer(song, landsOn)
+    }
+
+    /**
+     * Waits for the viewer to show [song]'s 0-based [page] whole, with the strip laid out and ready for
+     * a gesture: after opening it, or after a Turn into another Sheet.
+     */
+    fun awaitViewer(song: Song, page: Int) {
+        val description = pageDescription(song, page)
         compose.waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) {
             compose.onAllNodes(hasContentDescription(description)).fetchSemanticsNodes().isNotEmpty()
         }
@@ -240,7 +250,7 @@ class VglsUiTest internal constructor(
         // The Page's node appears a frame before the strip is laid out: its Turn controls stay
         // disabled, and its scroll state unreadable, until telephoto reports the viewport. A gesture
         // sent in that window is swallowed, so wait for the strip to be armed first.
-        assertPageFullyVisible(song, landsOn)
+        assertPageFullyVisible(song, page)
         eventually("the page strip is laid out and can scroll") {
             val range = compose.onAllNodes(stripMatcher()).fetchSemanticsNodes().singleOrNull()
                 ?.config?.getOrNull(SemanticsProperties.HorizontalScrollAxisRange)
@@ -304,11 +314,26 @@ class VglsUiTest internal constructor(
     fun assertImageNameCaptionItemDisplayed(name: String, caption: String? = null) =
         assertItemDisplayed(ImageNameCaptionListModel::class, listOfNotNull(name, caption))
 
-    /** Presses [key] on the viewer's page strip. */
-    fun pressViewerKey(key: ViewerKey) {
-        strip().performKeyInput { pressKey(key.key) }
+    /** Presses [key] on the viewer's page strip, [times] times in a row with no frame between them. */
+    fun pressViewerKey(key: ViewerKey, times: Int = 1) {
+        strip().performKeyInput { repeat(times) { pressKey(key.key) } }
         compose.waitForIdle()
         pauseForObservation()
+    }
+
+    /** Taps the Sheet, which shows the app bars for a moment. */
+    fun showViewerChrome() {
+        strip().performTouchInput { click() }
+        compose.waitForIdle()
+        pauseForObservation()
+    }
+
+    /** Asserts that the top bar shows [title] over [subtitle], now or soon. */
+    fun assertTitleAndSubtitle(title: String, subtitle: String) {
+        waitForContent(title)
+        waitForContent(subtitle)
+        assertDisplayed(title)
+        assertDisplayed(subtitle)
     }
 
     /** Taps one of the viewer's Turn buttons, with a pointer, as a user would. */
@@ -397,7 +422,7 @@ class VglsUiTest internal constructor(
     private fun stripFillsRoot(): Boolean {
         fun Dp.matches(other: Dp) = abs((this - other).value) <= ROOT_SLACK_DP
 
-        val root = compose.onRoot().getUnclippedBoundsInRoot()
+        val root = compose.onNodeWithTag(TestWindow.TAG).getUnclippedBoundsInRoot()
         val strip = strip().getUnclippedBoundsInRoot()
         return strip.left.matches(root.left) &&
             strip.top.matches(root.top) &&
@@ -472,10 +497,13 @@ class VglsUiTest internal constructor(
     }
 }
 
-/** The keys that Turn the viewer. */
+/** The keys that Turn the viewer (a page-turn pedal sends the page keys), and Escape, which leaves it. */
 enum class ViewerKey(val key: Key) {
     LEFT(Key.DirectionLeft),
     RIGHT(Key.DirectionRight),
+    PAGE_UP(Key.PageUp),
+    PAGE_DOWN(Key.PageDown),
+    ESCAPE(Key.Escape),
 }
 
 /** The viewer's Turn buttons. */

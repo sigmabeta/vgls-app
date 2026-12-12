@@ -3,8 +3,8 @@ package com.vgleadsheets.remaster.setlists
 import net.sigmabeta.sage.appcomm.SageAction
 
 sealed class SetlistAction : SageAction() {
-    /** A known entry was tapped: open its Song. Unknown entries send nothing. */
-    data class EntryClicked(val songId: Long) : SetlistAction()
+    /** A known entry was tapped: read the Setlist from it. Unknown entries send nothing. */
+    data class EntryClicked(val entryId: Long) : SetlistAction()
 
     /** The view row's Edit action: show the fixed edit header and make the entries editable. */
     data object EditClicked : SetlistAction()
