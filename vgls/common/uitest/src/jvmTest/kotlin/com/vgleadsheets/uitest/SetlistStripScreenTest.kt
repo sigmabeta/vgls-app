@@ -260,6 +260,27 @@ class SetlistStripScreenTest {
     }
 
     @Test
+    fun aSheetStillOpeningKeepsItsPlaceInTheStripUntilItOpens() = runVglsUiTest {
+        val (first, middle, last) = threeSongs()
+        openSetlistOf(first, middle, last)
+        val release = holdNextSheetOpenOf(middle)
+        readEntry(first)
+
+        repeat(2) { pressViewerKey(ViewerKey.RIGHT) }
+        awaitSheetOpenStarted(middle)
+
+        // Its place is kept, blank, beside the previous entry's last Page.
+        assertPageNotInStrip(middle, page = 0)
+        assertPageOnScreen(first, page = 1)
+
+        release()
+
+        awaitViewer(middle, page = 0)
+        assertViewerFocusedPage(0)
+        assertPageOnScreen(first, page = 1)
+    }
+
+    @Test
     fun retryOpensTheSheetInItsPlace() = runVglsUiTest {
         val (first, middle, last) = threeSongs()
         openSetlistOf(first, middle, last)

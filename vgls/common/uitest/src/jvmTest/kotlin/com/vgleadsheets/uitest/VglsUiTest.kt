@@ -308,6 +308,15 @@ class VglsUiTest internal constructor(
     /** Makes the next [count] opens of [song]'s Sheet fail, whenever the reader opens it. */
     fun failNextSheetOpensOf(song: Song, count: Int = 1) = graph.sheetDecoderSource.failNextOpensOf(song.id, count)
 
+    /**
+     * Makes the next open of [song]'s Sheet wait, as a slow download would, until the returned
+     * function is called.
+     */
+    fun holdNextSheetOpenOf(song: Song): () -> Unit {
+        val release = graph.sheetDecoderSource.holdNextOpenOf(song.id)
+        return { compose.runOnIdle { release() } }
+    }
+
     /** Each open of [song]'s Sheet so far, as whether it asked for the alternate. */
     fun sheetOpensOf(song: Song): List<Boolean> =
         graph.sheetDecoderSource.configsOpened.filter { it.documentId == song.id }.map { it.isAltSelected }
@@ -504,6 +513,15 @@ class VglsUiTest internal constructor(
     /** Asserts that [song]'s 0-based [page] comes to be in the strip, open, whether on screen or not. */
     fun assertPageInStrip(song: Song, page: Int) = eventually("page ${page + 1} is in the strip") {
         pageBounds(song, page).isNotEmpty()
+    }
+
+    /** Asserts that [song]'s 0-based [page] isn't in the strip now: its Sheet isn't open. */
+    fun assertPageNotInStrip(song: Song, page: Int) =
+        check(pageBounds(song, page).isEmpty()) { "page ${page + 1} is in the strip" }
+
+    /** Waits until the reader has started opening [song]'s Sheet. */
+    fun awaitSheetOpenStarted(song: Song) = eventually("${song.name}'s Sheet is being opened") {
+        sheetOpensOf(song).isNotEmpty()
     }
 
     /** Asserts that none of [song]'s 0-based [page] shows inside the strip's viewport. */

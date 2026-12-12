@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.IntSize
 import com.vgleadsheets.downloader.SheetFile
 import com.vgleadsheets.downloader.sheetPartApiId
 import com.vgleadsheets.downloader.SheetRetention
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.sigmabeta.sage.connectivity.NetworkStatusProvider
@@ -82,8 +83,22 @@ class FlatColourSheetDecoderSource(
         songOpensToFail[songId] = count
     }
 
+    /** Songs whose next open waits until a spec releases it. */
+    private val heldOpens = mutableMapOf<Long, CompletableDeferred<Unit>>()
+
+    /**
+     * Makes the next open of [songId]'s Sheet wait until [release] is called, so a spec can see the
+     * Sheet while it is still opening. Call [release] on the test's thread: the open resumes there.
+     */
+    fun holdNextOpenOf(songId: Long): () -> Unit {
+        val gate = CompletableDeferred<Unit>()
+        synchronized(heldOpens) { heldOpens[songId] = gate }
+        return { gate.complete(Unit) }
+    }
+
     override suspend fun open(config: PdfConfigById): DocumentRegionDecoder {
         synchronized(opened) { opened += config }
+        synchronized(heldOpens) { heldOpens.remove(config.documentId) }?.await()
         if (opensToFail.getAndUpdate { maxOf(0, it - 1) } > 0) throw IOException("No network.")
         if (takeSongFailure(config.documentId)) throw IOException("No network.")
         return counted(openUncounted(config))
@@ -109,10 +124,14 @@ class FlatColourSheetDecoderSource(
     }
 
     private suspend fun openUncounted(config: PdfConfigById): DocumentRegionDecoder {
-        // Looked up without suspending: the harness runs the strip's coroutines unconfined, so a
-        // lookup that resumed on a database thread would have the strip write its state there, where
-        // the app always resumes it on the main thread. The store path can wait on a held download,
-        // so it suspends.
+        // Looked up without suspending. The harness's first-generation runComposeUiTest runs the
+        // strip's coroutines on an unconfined dispatcher, so an open that resumed from a database
+        // thread would carry on there and have the strip write its state off the test thread. That
+        // fails only when the test thread reads the same state at that moment: a rare race, not a
+        // failure on every run. The store path resumes from Dispatchers.IO in just the same way, and
+        // hasn't tripped only because the few specs that read from the store open a Sheet or two.
+        // Not suspending also means a flat open is done before the strip next draws, so a Sheet's
+        // Loading place shows only in a spec that holds the open ([holdNextOpenOf]).
         val song = runBlocking { songRepository.getSong(config.documentId).first() }
         val part = song.sheetPartApiId(urlInfoProvider.urlInfoFlow.value.requirePartId())
         if (fromStore) {
