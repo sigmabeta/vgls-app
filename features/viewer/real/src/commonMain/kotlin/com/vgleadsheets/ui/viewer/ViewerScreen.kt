@@ -155,14 +155,25 @@ private fun BoxScope.SheetStrip(
         return
     }
 
-    val initialPage = state.focusedPage.coerceIn(0, sheet.pageCount - 1)
-    val strip = rememberPageStripState(
-        initialPage = initialPage,
-        onFocusedPageChange = { actionSink.sendAction(Action.FocusedPageChanged(it)) },
-    )
-    // A link past the Sheet opens on its last Page: the state records the Page actually shown.
-    LaunchedEffect(initialPage, state.focusedPage) {
-        if (initialPage != state.focusedPage) actionSink.sendAction(Action.FocusedPageChanged(initialPage))
+    val opened = decoder.decoderOrNull
+    // The opened document's Pages, not the catalog's: a copy kept from before a catalog change can
+    // have other Pages than the catalog now says (ADR 0004).
+    val pageCount = opened?.pageCount ?: sheet.pageCount
+    val initialPage = state.focusedPage.coerceIn(0, pageCount - 1)
+    // A new strip state once the document's Page count is known, so a Sheet opened on its last Page
+    // starts on the document's last Page.
+    val strip = key(pageCount) {
+        rememberPageStripState(
+            initialPage = initialPage,
+            onFocusedPageChange = { actionSink.sendAction(Action.FocusedPageChanged(it)) },
+        )
+    }
+    // A link past the Sheet opens on its last Page: once the document is open, the state records the
+    // Page actually shown.
+    LaunchedEffect(opened, initialPage, state.focusedPage) {
+        if (opened != null && initialPage != state.focusedPage) {
+            actionSink.sendAction(Action.FocusedPageChanged(initialPage))
+        }
     }
     LaunchedEffect(strip) {
         snapshotFlow { strip.isZoomed }.collect { isZoomed ->
@@ -172,14 +183,13 @@ private fun BoxScope.SheetStrip(
 
     val strings = LocalSageStringProvider.current
     val sheetColorMode = LocalSheetColorMode.current
-    val opened = decoder.decoderOrNull
     val onPaper = remember(opened, sheetColorMode) { opened?.let { PaperDecoder(it, sheetColorMode) } }
     var isPlaced by remember { mutableStateOf(false) }
     // Only at the Sheet's edge: the strip can't Turn that way, though it is laid out and can Turn the
     // other way (a one-Page Sheet can't Turn at all). Before it is laid out, or while a resize holds
     // it, it can't Turn either way, and that is no edge.
     val canTurnPastSheet = { direction: TurnDirection ->
-        val isLaidOut = strip.canTurnForward || strip.canTurnBackward || sheet.pageCount == 1
+        val isLaidOut = strip.canTurnForward || strip.canTurnBackward || pageCount == 1
         opened != null && isPlaced && isLaidOut && !strip.isZoomed && !strip.canTurn(direction) &&
             state.canTurnPastSheet(direction)
     }

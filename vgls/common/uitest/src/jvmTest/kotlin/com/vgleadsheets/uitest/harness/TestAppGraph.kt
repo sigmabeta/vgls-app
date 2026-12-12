@@ -277,7 +277,9 @@ interface TestAppGraph : ViewModelGraph {
     fun provideSheetDecoderSource(
         songRepository: SongRepository,
         urlInfoProvider: UrlInfoProvider,
-    ): FlatColourSheetDecoderSource = FlatColourSheetDecoderSource(songRepository, urlInfoProvider)
+        retention: SheetRetention,
+        network: NetworkStatusProvider,
+    ): FlatColourSheetDecoderSource = FlatColourSheetDecoderSource(songRepository, urlInfoProvider, retention, network)
 
     // --- What the apps' AppModules bind ---
 
