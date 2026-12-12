@@ -22,6 +22,7 @@ import com.vgleadsheets.database.source.OfflineGameDataSource
 import com.vgleadsheets.database.source.OfflineSongDataSource
 import com.vgleadsheets.database.source.OfflineUpdateResultDataSource
 import com.vgleadsheets.database.source.SearchHistoryDataSource
+import com.vgleadsheets.database.source.SetlistDataSource
 import com.vgleadsheets.database.source.SongHistoryDataSource
 import com.vgleadsheets.database.source.SongPlayCountDataSource
 import com.vgleadsheets.database.source.TagValuePlayCountDataSource
@@ -37,6 +38,7 @@ import com.vgleadsheets.repository.GameRepository
 import com.vgleadsheets.repository.OfflineRepository
 import com.vgleadsheets.repository.RandomRepository
 import com.vgleadsheets.repository.SearchRepository
+import com.vgleadsheets.repository.SetlistRepository
 import com.vgleadsheets.repository.SongRepository
 import com.vgleadsheets.repository.TagRepository
 import com.vgleadsheets.repository.IgdbCoverUpdater
@@ -258,6 +260,16 @@ object RepositoryModule {
         favoriteSongDataSource,
         favoriteGameDataSource,
         favoriteComposerDataSource,
+    )
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideSetlistRepository(
+        setlistDataSource: SetlistDataSource,
+        timeProvider: TimeProvider,
+    ): SetlistRepository = SetlistRepository(
+        setlistDataSource,
+        timeProvider,
     )
 
     @Provides

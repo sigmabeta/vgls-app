@@ -14,6 +14,7 @@ import com.vgleadsheets.conversion.android.converter.OfflineGameConverter
 import com.vgleadsheets.conversion.android.converter.OfflineSongConverter
 import com.vgleadsheets.conversion.android.converter.OfflineUpdateResultConverter
 import com.vgleadsheets.conversion.android.converter.SearchHistoryConverter
+import com.vgleadsheets.conversion.android.converter.SetlistConverter
 import com.vgleadsheets.conversion.android.converter.SongAliasConverter
 import com.vgleadsheets.conversion.android.converter.SongConverter
 import com.vgleadsheets.conversion.android.converter.SongHistoryConverter
@@ -113,4 +114,8 @@ object ConverterModule {
     @Provides
     @SingleIn(AppScope::class)
     fun offlineUpdateResultConverter(): OfflineUpdateResultConverter = OfflineUpdateResultConverter()
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun setlistConverter(): SetlistConverter = SetlistConverter()
 }

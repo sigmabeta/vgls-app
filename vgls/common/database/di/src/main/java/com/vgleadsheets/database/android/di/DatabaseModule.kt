@@ -18,6 +18,7 @@ import com.vgleadsheets.database.android.dao.OfflineGameRoomDao
 import com.vgleadsheets.database.android.dao.OfflineSongRoomDao
 import com.vgleadsheets.database.android.dao.OfflineUpdateRoomDao
 import com.vgleadsheets.database.android.dao.SearchHistoryEntryRoomDao
+import com.vgleadsheets.database.android.dao.SetlistRoomDao
 import com.vgleadsheets.database.android.dao.SongAliasRoomDao
 import com.vgleadsheets.database.android.dao.SongHistoryEntryRoomDao
 import com.vgleadsheets.database.android.dao.SongPlayCountRoomDao
@@ -179,4 +180,10 @@ object DatabaseModule {
     fun alternateSettingDao(
         database: UserContentDatabase
     ): AlternateSettingRoomDao = database.alternateSettingDao()
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun setlistDao(
+        database: UserContentDatabase
+    ): SetlistRoomDao = database.setlistDao()
 }

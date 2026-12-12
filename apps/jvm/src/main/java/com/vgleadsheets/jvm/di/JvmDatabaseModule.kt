@@ -21,7 +21,8 @@ import java.io.File
  * JVM Room database builders (BundledSQLiteDriver). Fresh desktop DBs are created at the current
  * schema. The android migrations use SupportSQLiteDatabase, so the desktop has its own
  * [SQLiteConnection] ones, starting from the schema the first desktop builds created (version
- * [DatabaseVersions.ADDED_SONG_MODIFIED_TIMES]). The DAO provisions live in the shared DatabaseModule.
+ * [DatabaseVersions.ADDED_SONG_MODIFIED_TIMES]); the user-content database's are in [JvmUserContentDatabase].
+ * The DAO provisions live in the shared DatabaseModule.
  */
 @BindingContainer
 @ContributesTo(AppScope::class)
@@ -55,9 +56,6 @@ object JvmDatabaseModule {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideUserContentDatabase(@Named("workDir") workDir: File): UserContentDatabase = Room
-        .databaseBuilder<UserContentDatabase>(name = File(workDir, "user-content-database").absolutePath)
-        .setDriver(BundledSQLiteDriver())
-        .setQueryCoroutineContext(Dispatchers.IO)
-        .build()
+    fun provideUserContentDatabase(@Named("workDir") workDir: File): UserContentDatabase =
+        JvmUserContentDatabase.build(File(workDir, "user-content-database"))
 }

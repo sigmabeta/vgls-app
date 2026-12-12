@@ -74,6 +74,7 @@ object AndroidDatabaseModule {
             UserContentMigrations.AddedOfflineSongs,
             UserContentMigrations.AddedOfflineComposers,
             UserContentMigrations.AddedOfflineGames,
+            UserContentMigrations.AddedSetlists,
         )
         .openHelperFactory(sqlOpenHelperFactory)
         .build()
