@@ -55,7 +55,7 @@ class HomeViewModel(
 ) : VglsListViewModel<State>() {
     override val screenIdentifier = VglsAnalyticsScreen.HOME
 
-    override fun initialState() = State(sectionOrder = sectionOrder)
+    override fun initialState() = State.awaiting(homeModuleProvider.modules.map { it.details }, sectionOrder)
 
     init {
         sendAction(SageAction.InitNoArgs)
