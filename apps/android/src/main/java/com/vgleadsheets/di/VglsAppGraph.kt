@@ -2,7 +2,9 @@ package com.vgleadsheets.di
 
 import android.app.Application
 import android.content.Context
+import com.vgleadsheets.offline.AppForegroundSignal
 import com.vgleadsheets.offline.OfflineDownloader
+import com.vgleadsheets.offline.SetlistUpkeep
 import com.vgleadsheets.remaster.ActivityDependencyInitializer
 import com.vgleadsheets.wakelocks.WakeLockManagerImpl
 import dev.zacsweers.metro.DependencyGraph
@@ -41,6 +43,10 @@ interface VglsAppGraph : ViewModelGraph {
     // Pulled by the WorkManager WorkerFactory in VglsApplication.
     val offlineDownloader: OfflineDownloader
 
+    // Started by VglsApplication when the first Activity is created: keeps the kept Setlists
+    // offline while the app is open.
+    val setlistUpkeep: SetlistUpkeep
+
     // Bind the Application's Context unqualified — the single-scope graph has no @ApplicationContext
     // qualifier (dropped in the Hilt→Metro migration); contributed modules that take a Context get it here.
     @Provides
@@ -49,6 +55,9 @@ interface VglsAppGraph : ViewModelGraph {
 
     @DependencyGraph.Factory
     fun interface Factory {
-        fun create(@Provides application: Application): VglsAppGraph
+        fun create(
+            @Provides application: Application,
+            @Provides appForeground: AppForegroundSignal,
+        ): VglsAppGraph
     }
 }

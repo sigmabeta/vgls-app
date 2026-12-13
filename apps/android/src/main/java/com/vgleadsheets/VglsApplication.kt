@@ -31,11 +31,20 @@ class VglsApplication :
     ActivityGraph {
 
     /**
-     * `lazy` so the graph is built on first read rather than at process start; the factory binds this
-     * Application into the graph, and Context flows from `provideAppContext`.
+     * Whether the UI is on screen; also starts the Setlist upkeep when the first Activity is created,
+     * so a process that WorkManager or a broadcast starts never opens the user's Setlists or
+     * downloads for them.
+     */
+    private val appForeground = AppForeground(onFirstActivityCreated = { appGraph.setlistUpkeep.start() })
+
+    /**
+     * Built on first read: in practice WorkManager's [workManagerConfiguration], which
+     * [onCreate]'s scheduling reads. Building it opens nothing; Metro creates each scoped binding (the
+     * databases, the upkeep) when it is first used. The factory binds this Application into the
+     * graph, and Context flows from `provideAppContext`.
      */
     val appGraph: VglsAppGraph by lazy {
-        createGraphFactory<VglsAppGraph.Factory>().create(this)
+        createGraphFactory<VglsAppGraph.Factory>().create(this, appForeground)
     }
 
     // --- ActivityGraph: read by RemasteredActivity via (application as ActivityGraph) ---
@@ -57,6 +66,7 @@ class VglsApplication :
         // visibility in debug builds and skip the timing overhead in release.
         isPerfMeasurementEnabled = BuildConfig.DEBUG
         WorkManagerOfflineWorkScheduler(this).schedulePeriodicDownload()
+        registerActivityLifecycleCallbacks(appForeground)
     }
 
     override val workManagerConfiguration: Configuration

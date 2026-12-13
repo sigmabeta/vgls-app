@@ -1,0 +1,69 @@
+package com.vgleadsheets.uitest
+
+import net.sigmabeta.sage.components.IconNameCaptionListModel
+import kotlin.test.Test
+
+/** The Setlists index, reached from Browse and the wide navigation rail, and creating Setlists. */
+class SetlistsScreenTest {
+    @Test
+    fun browseLinkOpensTheEmptySetlists() = runVglsUiTest {
+        assertExistsWhenShown("VGLeadSheets")
+        clickWhenShown("Browse")
+        clickBrowseLink("Setlists")
+        assertEmptyStateDisplayedWhenShown(EMPTY_SETLISTS)
+        assertCtaDisplayed("New Setlist")
+    }
+
+    @Test
+    fun wideRailOpensTheSetlists() = runVglsUiTest {
+        assertExistsWhenShown("VGLeadSheets")
+        clickWhenShown("Setlists")
+        assertEmptyStateDisplayedWhenShown(EMPTY_SETLISTS)
+    }
+
+    @Test
+    fun newSetlistOpensANumberedSetlistAndListsIt() = runVglsUiTest {
+        assertExistsWhenShown("VGLeadSheets")
+        clickWhenShown("Setlists")
+        clickWhenShown("New Setlist")
+        assertExistsWhenShown("Setlist 1")
+        assertEmptyStateDisplayedWhenShown(EMPTY_SETLIST)
+
+        clickContentDescription("Go back")
+        waitForContent("New Setlist")
+        assertIconNameCaptionItemDisplayed("Setlist 1")
+
+        clickWhenShown("New Setlist")
+        assertExistsWhenShown("Setlist 2")
+        assertEmptyStateDisplayedWhenShown(EMPTY_SETLIST)
+
+        clickContentDescription("Go back")
+        waitForContent("New Setlist")
+        assertIconNameCaptionItemDisplayed("Setlist 2")
+        assertIconNameCaptionItemDisplayed("Setlist 1")
+    }
+
+    @Test
+    fun aListedSetlistOpensAgain() = runVglsUiTest {
+        assertExistsWhenShown("VGLeadSheets")
+        clickWhenShown("Setlists")
+        clickWhenShown("New Setlist")
+        assertExistsWhenShown("Setlist 1")
+        clickContentDescription("Go back")
+
+        waitForContent("New Setlist")
+        clickItem<IconNameCaptionListModel>("Setlist 1")
+        assertExistsWhenShown("Setlist 1")
+        assertEmptyStateDisplayedWhenShown(EMPTY_SETLIST)
+    }
+
+    private fun VglsUiTest.assertEmptyStateDisplayedWhenShown(text: String) {
+        waitForContent(text)
+        assertEmptyStateDisplayed(text)
+    }
+
+    private companion object {
+        const val EMPTY_SETLISTS = "Make a Setlist to keep the Songs for your next jam in order."
+        const val EMPTY_SETLIST = "This Setlist has no Songs yet."
+    }
+}

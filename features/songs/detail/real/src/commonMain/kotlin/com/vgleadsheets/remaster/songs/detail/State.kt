@@ -177,6 +177,7 @@ data class State(
         listOf(
             offlineCtaItem(stringProvider),
             favoriteCtaItem(stringProvider),
+            addToSetlistCtaItem(stringProvider),
             altSelectionCtaItem(stringProvider),
             searchYoutubeItem(stringProvider),
         ).flatten()
@@ -333,6 +334,14 @@ data class State(
             )
         )
     }
+
+    private fun addToSetlistCtaItem(stringProvider: StringProvider) = listOf(
+        CtaListModel(
+            icon = Icon.QueueMusic,
+            name = stringProvider.getString(VglsStringId.CTA_SETLIST_ADD),
+            clickAction = Action.AddToSetlistClicked,
+        )
+    )
 
     @Suppress("MagicNumber")
     private fun offlineCtaItem(

@@ -18,6 +18,7 @@ kotlin {
                 implementation(projects.vgls.common.downloader.api)
                 implementation(projects.vgls.common.urlinfo.real)
                 implementation(projects.vgls.common.trace.api)
+                implementation(libs.sage.common.logging)
             }
         }
         named("androidMain") {

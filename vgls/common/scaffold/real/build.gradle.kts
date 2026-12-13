@@ -52,6 +52,7 @@ kotlin {
                 implementation(projects.features.songs.list.real)
                 implementation(projects.features.songs.detail.real)
                 implementation(projects.features.favorites.real)
+                implementation(projects.features.setlists.real)
                 implementation(projects.features.difficulty.list.real)
                 implementation(projects.features.difficulty.values.real)
                 implementation(projects.features.tags.list.real)

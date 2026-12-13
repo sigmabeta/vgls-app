@@ -5,10 +5,9 @@ import com.vgleadsheets.downloader.RealSheetDownloader
 import com.vgleadsheets.downloader.SheetDownloader
 import com.vgleadsheets.downloader.StorageDirectoryProvider
 import com.vgleadsheets.jvm.JvmOfflineWorkScheduler
-import com.vgleadsheets.offline.OfflineDownloader
+import com.vgleadsheets.offline.AlwaysInForeground
+import com.vgleadsheets.offline.AppForegroundSignal
 import com.vgleadsheets.offline.OfflineWorkScheduler
-import com.vgleadsheets.repository.OfflineRepository
-import com.vgleadsheets.repository.UpdateManager
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Named
@@ -16,21 +15,20 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import net.sigmabeta.sage.coroutines.SageDispatchers
 import net.sigmabeta.sage.di.AppScope
-import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.perf.NoopBackend
 import net.sigmabeta.sage.perf.PerfBackend
 import net.sigmabeta.sage.perf.PerfMeasurer
 import net.sigmabeta.sage.perf.PerfMeasurerImpl
-import net.sigmabeta.sage.time.TimeProvider
 import okio.Path.Companion.toOkioPath
 import java.io.File
 
 /**
  * Desktop mirror of the android app's data/offline/perf bindings — everything that's
  * platform-agnostic (or has a trivial desktop analog). The android app spreads these across
- * OfflineModule / DownloaderModule / PerfModule / ActivityScopedBindingsModule; they're gathered
- * here. The Home sections come from the home feature's own container. Image/Coil bindings are
- * intentionally omitted (see JvmNetworkModule).
+ * DownloaderModule / PerfModule / ActivityScopedBindingsModule; they're gathered here. The offline
+ * wiring both apps share (the Sheet store, the Offline downloader, the Setlist upkeep) is
+ * `:vgls:common:offline:di`'s, and the Home sections come from the home feature's own container.
+ * Image/Coil bindings are intentionally omitted (see JvmNetworkModule).
  */
 @BindingContainer
 @ContributesTo(AppScope::class)
@@ -55,21 +53,9 @@ object JvmDataModule {
         override fun getStorageDirectory() = File(workDir, "files").apply { mkdirs() }.toOkioPath()
     }
 
+    /** The desktop app is on screen whenever it runs, so the Setlist upkeep may always download. */
     @Provides
-    @SingleIn(AppScope::class)
-    fun provideOfflineDownloader(
-        offlineRepository: OfflineRepository,
-        sheetDownloader: SheetDownloader,
-        threeTenTime: TimeProvider,
-        hatchet: Hatchet,
-        updateManager: UpdateManager,
-    ): OfflineDownloader = OfflineDownloader(
-        offlineRepo = offlineRepository,
-        sheetDownloader = sheetDownloader,
-        threeTenTime = threeTenTime,
-        hatchet = hatchet,
-        updateManager = updateManager,
-    )
+    fun provideAppForegroundSignal(): AppForegroundSignal = AlwaysInForeground
 
     @Provides
     @SingleIn(AppScope::class)

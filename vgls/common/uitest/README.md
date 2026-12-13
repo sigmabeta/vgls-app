@@ -13,17 +13,42 @@ in both places.
   `clickContentDescription`, `assertExistsWhenShown`). The catalogue arrives off the Compose clock, so
   the verbs that act on or assert loaded content wait for it first (10 s at most). When the test ends,
   the ViewModels are cleared and the graph's app scope is cancelled.
+- `TestWindow.kt`: the window the shell is hosted in, and `setWindowSize(width, height)`, which resizes
+  it so a spec can turn the app between portrait and landscape. It fills the scene until a spec sets a
+  size; `openViewer`/`awaitViewer` measure "fills the window" against it.
+- `SetlistVerbs.kt`: building a Setlist straight through the repository, opening it, and reading an
+  entry. The viewer's verbs (Turns, swipes, zoom, where a Page is) are in `VglsUiTest.kt`; a repeated
+  Song's Pages share their descriptions, so they ask whether any Page so described is in view.
 - `harness/TestAppGraph.kt`: the Metro graph. It holds what the apps' graphs hold, with fakes where
   those would leave the test: `FakeVglsApi` over the seeded `FakeModelGenerator` (the apps' seed, so
-  the catalogue has the names the specs use), fake sheet downloads, SAGE's `FakeStorage`, an
-  always-online network and an image loader that draws a flat colour (`harness/FakeImageLoader.kt`).
-  One graph per test.
+  the catalogue has the names the specs use), an event bus that can hold off hiding the app bars
+  while a spec reads them (`harness/ChromeHoldingEventDispatcher.kt`: the viewer hides them on a
+  real-time timer, which a slow machine can outrun), fake sheet downloads, SAGE's `FakeStorage`, a network
+  that is online until a spec switches it off (`harness/ControllableNetworkStatusProvider.kt`), the
+  apps' own offline wiring (`:vgls:common:offline:di`: the real Sheet store, the Offline downloader
+  and the Setlist upkeep) over a PDF server a spec can hold, release and fail
+  (`harness/ControllableSheetFetcher.kt`, bound by `harness/TestSheetFetcherBindings.kt` in place of
+  the Sheet download API), and an image loader that draws a flat colour
+  (`harness/FakeImageLoader.kt`). Sheets open as flat-colour Pages with the catalogue's Page count
+  (`harness/FlatColourSheetDecoderSource.kt`), unless a spec calls `readFromStore()` on it: then
+  they open as the app opens them, from the store's readable copy (or a download, which fails
+  offline), with the Pages of the file opened. It can fail the next opens, or the next opens of one
+  Song's Sheet, and counts the Sheets open at once, so a spec can check that the Setlist reader keeps
+  only a few open. One graph per test. `runVglsUiTest` starts the Setlist upkeep, as
+  each app does once its UI is up, and the test app always counts as in the foreground.
+- `SetlistDownloadVerbs.kt`: the Download Setlist specs' verbs (seeding and editing Setlists, the
+  network switch, catalog refreshes, holding and counting downloads, waiting for a Song's kept Sheets
+  to be current, putting Sheets on the device
+  without keeping a Setlist, removing one entry, opening the index). A spec that checks nothing more
+  downloads waits for the upkeep's next finished pass (`awaitUpkeepSettled`), never for a fixed time.
 - `src/jvmTest/desktop` (desktop only, not mirrored): in-memory databases on the bundled SQLite driver,
   and Coil's desktop platform context.
 - `src/androidDeviceTest` (device only): the instrumentation's target `Context`, and in-memory
   databases in place of `AndroidDatabaseModule`'s on-disk ones.
 - The specs: one per screen reached from Home (`SmokeTest`, `BrowseScreenTest`, `SearchScreenTest`,
-  `MenuScreenTest`, the list and detail screens, Favorites and the offline screens).
+  `MenuScreenTest`, the list and detail screens, Favorites, the Setlist screens and reader, the
+  offline screens, `SetlistReadinessScreenTest` for readiness on the Setlist screen and index, and
+  `SetlistSheetUpdateScreenTest` for a kept Sheet's update reaching the reader only off screen).
 
 ## Running it
 
@@ -35,3 +60,9 @@ in both places.
 
 On the desktop, a failed spec leaves a screenshot and a semantics dump in `build/uitest-failures`.
 The desktop run is capped at 15 minutes, so a spec that never settles fails instead of hanging.
+Each spec also has to finish within a minute of wall time (`runComposeUiTest`'s own limit), on CI's
+slower runners too, so a long spec does only the gestures it needs.
+
+The content loads off the Compose clock (database flows, navigation on the main dispatcher), so a
+verb that asserts on it waits for it first: for the navigation to land, for a row to arrive, for an
+order to hold. A spec on a slow machine sees the same states, later.

@@ -20,6 +20,7 @@ dependencies {
     api(projects.features.composers.list.real)
     api(projects.features.composers.detail.real)
     api(projects.features.favorites.real)
+    api(projects.features.setlists.real)
     api(projects.features.menu.real)
     api(projects.features.offline.content.real)
     api(projects.features.offline.updates.real)

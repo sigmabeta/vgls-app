@@ -35,6 +35,13 @@ data class State(
                 active = false
             ),
             IconNameListModel(
+                dataId = 8L,
+                name = stringProvider.getString(VglsStringId.BROWSE_LINK_SETLISTS),
+                icon = Icon.QueueMusic,
+                clickAction = Action.DestinationClicked(Destination.SETLISTS.noArgs()),
+                active = false
+            ),
+            IconNameListModel(
                 dataId = 2L,
                 name = stringProvider.getString(VglsStringId.BROWSE_LINK_OFFLINE),
                 icon = Icon.OfflineOutline,

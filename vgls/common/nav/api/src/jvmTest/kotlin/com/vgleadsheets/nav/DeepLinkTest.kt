@@ -21,6 +21,8 @@ class DeepLinkTest {
         Destination.COMPOSER_DETAIL to "composers/7",
         Destination.COMPOSERS_LIST to "composers",
         Destination.SONG_VIEWER to "songs/viewer/7/9",
+        // Its Setlist and entry ids exist only on this device.
+        Destination.SETLIST_READER to null,
         Destination.SONG_DETAIL to "songs/7",
         Destination.SONGS_LIST to "songs",
         Destination.DIFFICULTY_LIST to "difficulties",
@@ -29,6 +31,9 @@ class DeepLinkTest {
         Destination.TAGS_VALUES_LIST to "tags/7",
         Destination.TAGS_VALUES_SONG_LIST to "tags/value/7",
         Destination.FAVORITES to "favorites",
+        Destination.SETLISTS to "setlists",
+        Destination.SETLIST_DETAIL to "setlists/7",
+        Destination.SETLIST_PICKER to "setlists/pick/7",
         Destination.LICENSES to "licenses",
         Destination.UPDATES to "updates",
         Destination.OFFLINE to "offline",
@@ -140,6 +145,15 @@ class DeepLinkTest {
     @Test
     fun viewerPageMayBeZero() {
         assertEquals("songs/viewer/7/0", DeepLink.parse("vgleadsheets://songs/viewer/7/0"))
+    }
+
+    @Test
+    fun theSetlistReaderCannotBeLinkedOrMistakenForTheViewer() {
+        listOf(
+            "vgleadsheets://songs/viewer/setlist/7/9",
+            "vgleadsheets://songs/viewer/setlist/7",
+            "vgleadsheets://songs/viewer/setlist",
+        ).forEach { assertNull(it, DeepLink.parse(it)) }
     }
 
     @Test

@@ -9,6 +9,7 @@ sealed class Action : SageAction() {
     data class GameClicked(val id: Long) : Action()
     data object AddFavoriteClicked : Action()
     data object RemoveFavoriteClicked : Action()
+    data object AddToSetlistClicked : Action()
     data object EnableOfflineClicked : Action()
     data object DisableOfflineClicked : Action()
     data object ToggleAltSelectedClicked : Action()

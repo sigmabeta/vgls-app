@@ -1,5 +1,6 @@
 package com.vgleadsheets.repository.di
 
+import com.vgleadsheets.repository.RetainingSheetRetention
 import com.vgleadsheets.appcomm.ActionDeserializer
 import com.vgleadsheets.database.android.dao.TransactionDao
 import com.vgleadsheets.database.dao.ComposerAliasDataSource
@@ -22,10 +23,13 @@ import com.vgleadsheets.database.source.OfflineGameDataSource
 import com.vgleadsheets.database.source.OfflineSongDataSource
 import com.vgleadsheets.database.source.OfflineUpdateResultDataSource
 import com.vgleadsheets.database.source.SearchHistoryDataSource
+import com.vgleadsheets.database.source.SetlistDataSource
+import com.vgleadsheets.database.source.SetlistUpkeepDataSource
 import com.vgleadsheets.database.source.SongHistoryDataSource
 import com.vgleadsheets.database.source.SongPlayCountDataSource
 import com.vgleadsheets.database.source.TagValuePlayCountDataSource
-import com.vgleadsheets.downloader.SheetDownloader
+import com.vgleadsheets.database.source.RetainedSheetDataSource
+import com.vgleadsheets.downloader.SheetFileStore
 import com.vgleadsheets.network.VglsApi
 import com.vgleadsheets.network.VgmMetadataApi
 import com.vgleadsheets.notif.NotifManager
@@ -34,9 +38,15 @@ import com.vgleadsheets.repository.ComposerRepository
 import com.vgleadsheets.repository.DbUpdater
 import com.vgleadsheets.repository.FavoriteRepository
 import com.vgleadsheets.repository.GameRepository
+import com.vgleadsheets.repository.KeptSongs
 import com.vgleadsheets.repository.OfflineRepository
 import com.vgleadsheets.repository.RandomRepository
 import com.vgleadsheets.repository.SearchRepository
+import com.vgleadsheets.repository.SetlistOfflineRepository
+import com.vgleadsheets.repository.SetlistRepository
+import com.vgleadsheets.downloader.SheetRetention
+import com.vgleadsheets.repository.SongFileNames
+import com.vgleadsheets.repository.SongLookup
 import com.vgleadsheets.repository.SongRepository
 import com.vgleadsheets.repository.TagRepository
 import com.vgleadsheets.repository.IgdbCoverUpdater
@@ -192,7 +202,7 @@ object RepositoryModule {
         tagKeyDataSource: TagKeyDataSource,
         tagValueDataSource: TagValueDataSource,
         songAliasDataSource: SongAliasDataSource,
-        sheetDownloader: SheetDownloader,
+        sheetRetention: SheetRetention,
     ): DbUpdater = DbUpdater(
         vglsApi,
         transactionDao,
@@ -208,7 +218,38 @@ object RepositoryModule {
         tagKeyDataSource,
         tagValueDataSource,
         dbStatisticsDataSource,
-        sheetDownloader,
+        sheetRetention,
+    )
+
+    /** Keeps the last readable copy of each kept Song's Sheets until its replacement downloads whole. */
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideSheetRetention(
+        store: SheetFileStore,
+        retainedSheetDataSource: RetainedSheetDataSource,
+        offlineSongDataSource: OfflineSongDataSource,
+        offlineGameDataSource: OfflineGameDataSource,
+        offlineComposerDataSource: OfflineComposerDataSource,
+        setlistUpkeepDataSource: SetlistUpkeepDataSource,
+        songDataSource: SongDataSource,
+        timeProvider: TimeProvider,
+        hatchet: Hatchet,
+        dispatchers: SageDispatchers,
+        coroutineScope: CoroutineScope,
+    ): SheetRetention = RetainingSheetRetention(
+        store = store,
+        records = retainedSheetDataSource,
+        protectedSongs = KeptSongs(
+            offlineSongDataSource,
+            offlineGameDataSource,
+            offlineComposerDataSource,
+            songDataSource,
+            setlistUpkeepDataSource,
+        ),
+        fileNames = SongFileNames(songDataSource),
+        timeProvider = timeProvider,
+        hatchet = hatchet,
+        updates = CoroutineScope(coroutineScope.coroutineContext + dispatchers.disk),
     )
 
     @Provides
@@ -258,6 +299,38 @@ object RepositoryModule {
         favoriteSongDataSource,
         favoriteGameDataSource,
         favoriteComposerDataSource,
+    )
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideSetlistRepository(
+        setlistDataSource: SetlistDataSource,
+        songDataSource: SongDataSource,
+        timeProvider: TimeProvider,
+    ): SetlistRepository = SetlistRepository(
+        setlistDataSource,
+        SongLookup(songDataSource::getOneByIdOrNull),
+        timeProvider,
+        songDataSource.getHighestId(),
+    )
+
+    /**
+     * The catalog's highest Song id stands in for "the Songs changed": Room re-runs it on every change.
+     * The updater's completed refreshes say when a refresh has also deleted the Sheets it changed.
+     */
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideSetlistOfflineRepository(
+        setlistUpkeepDataSource: SetlistUpkeepDataSource,
+        songDataSource: SongDataSource,
+        timeProvider: TimeProvider,
+        dbUpdater: DbUpdater,
+    ): SetlistOfflineRepository = SetlistOfflineRepository(
+        setlistUpkeepDataSource,
+        SongLookup(songDataSource::getOneByIdOrNull),
+        timeProvider,
+        catalogChanges = songDataSource.getHighestId(),
+        catalogRefreshes = dbUpdater.completedRefreshes,
     )
 
     @Provides
