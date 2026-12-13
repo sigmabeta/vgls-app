@@ -23,7 +23,19 @@ import com.vgleadsheets.offline.AppForegroundSignal
 import com.vgleadsheets.offline.OfflineWorkScheduler
 import com.vgleadsheets.offline.SetlistUpkeep
 import com.vgleadsheets.remaster.home.ArrivalHomeSectionOrder
+import com.vgleadsheets.remaster.home.HomeModuleBindings
+import com.vgleadsheets.remaster.home.HomeModuleProvider
 import com.vgleadsheets.remaster.home.HomeSectionOrder
+import com.vgleadsheets.remaster.home.modules.MostPlaysComposerModule
+import com.vgleadsheets.remaster.home.modules.MostPlaysGamesModule
+import com.vgleadsheets.remaster.home.modules.MostPlaysSongsModule
+import com.vgleadsheets.remaster.home.modules.MostPlaysTagValuesModule
+import com.vgleadsheets.remaster.home.modules.MostSongsComposersModule
+import com.vgleadsheets.remaster.home.modules.MostSongsGamesModule
+import com.vgleadsheets.remaster.home.modules.NeverPlayedSongModule
+import com.vgleadsheets.remaster.home.modules.NotifModule
+import com.vgleadsheets.remaster.home.modules.RecentSongsModule
+import com.vgleadsheets.remaster.home.modules.RngModule
 import com.vgleadsheets.remaster.home.RandomProvider
 import com.vgleadsheets.remaster.home.SystemRandomProvider
 import com.vgleadsheets.downloader.SheetRetention
@@ -45,6 +57,8 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.createGraphFactory
 import dev.zacsweers.metrox.viewmodel.ViewModelGraph
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.runBlocking
 import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.appcomm.EventDispatcher
@@ -95,6 +109,8 @@ import java.util.Random
 @DependencyGraph(
     AppScope::class,
     bindingContainers = [JvmDispatcherBindings::class, ViewModelFactoryBindings::class],
+    // Replaced by provideHomeModuleProvider below, which adds a section the specs can hold back.
+    excludes = [HomeModuleBindings::class],
 )
 @Suppress("TooManyFunctions", "LongParameterList")
 interface TestAppGraph : ViewModelGraph {
@@ -128,6 +144,13 @@ interface TestAppGraph : ViewModelGraph {
 
     /** The catalog refresh, which outdates kept Songs' Sheets and deletes the others' when it changes them. */
     val dbUpdater: DbUpdater
+
+    /** The notifications Home shows above its sections. */
+    val notifManager: NotifManager
+
+    /** Home's sections: the apps' own, and a section a spec can hold back. */
+    val homeModuleProvider: HomeModuleProvider
+    val heldHomeSection: HeldHomeSection
 
     /** The app-lifetime scope; cancelled when the test ends, so no work outlives its test. */
     val coroutineScope: CoroutineScope
@@ -169,6 +192,50 @@ interface TestAppGraph : ViewModelGraph {
     @Provides
     @SingleIn(AppScope::class)
     fun provideHomeSectionOrder(): HomeSectionOrder = ArrivalHomeSectionOrder
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideHeldHomeSection(delayManager: DelayManager): HeldHomeSection = HeldHomeSection(delayManager)
+
+    /** The apps' Home sections, and then [HeldHomeSection], set up as the apps set theirs up. */
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideHomeModuleProvider(
+        notifModule: NotifModule,
+        mostSongsGamesModule: MostSongsGamesModule,
+        mostSongsComposersModule: MostSongsComposersModule,
+        neverPlayedSongModule: NeverPlayedSongModule,
+        mostPlaysTagValuesModule: MostPlaysTagValuesModule,
+        mostPlaysGamesModule: MostPlaysGamesModule,
+        mostPlaysComposerModule: MostPlaysComposerModule,
+        mostPlaysSongsModule: MostPlaysSongsModule,
+        recentSongsModule: RecentSongsModule,
+        rngModule: RngModule,
+        heldHomeSection: HeldHomeSection,
+        dispatchers: SageDispatchers,
+        coroutineScope: CoroutineScope,
+    ): HomeModuleProvider {
+        val apps = HomeModuleBindings.provideHomeModuleProvider(
+            notifModule,
+            mostSongsGamesModule,
+            mostSongsComposersModule,
+            neverPlayedSongModule,
+            mostPlaysTagValuesModule,
+            mostPlaysGamesModule,
+            mostPlaysComposerModule,
+            mostPlaysSongsModule,
+            recentSongsModule,
+            rngModule,
+            dispatchers,
+            coroutineScope,
+        )
+        return object : HomeModuleProvider {
+            override val modules by lazy {
+                heldHomeSection.setup().flowOn(dispatchers.disk).launchIn(coroutineScope)
+                apps.modules + heldHomeSection
+            }
+        }
+    }
 
     // --- Files: a fresh directory per test ---
 
