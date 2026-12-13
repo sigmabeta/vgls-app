@@ -50,8 +50,7 @@ class SetlistStripScreenTest {
         assertPageFullyVisible(middle, page = 0)
         assertPageNotFullyVisible(first, page = 1)
         assertViewerFocusedPage(0)
-        showViewerChrome()
-        assertTitleAndSubtitle(middle.name, "from ${middle.gameName}")
+        assertTapShowsTitle(middle.name, "from ${middle.gameName}")
     }
 
     @Test
@@ -222,8 +221,7 @@ class SetlistStripScreenTest {
         assertPageFullyVisible(middle, page = 1)
         assertPageNotFullyVisible(middle, page = 0)
         assertViewerFocusedPage(1)
-        showViewerChrome()
-        assertTitleAndSubtitle(middle.name, "from ${middle.gameName}")
+        assertTapShowsTitle(middle.name, "from ${middle.gameName}")
     }
 
     @Test
@@ -313,8 +311,7 @@ class SetlistStripScreenTest {
         assertViewerFocusedPage(0)
         pressViewerKey(ViewerKey.LEFT)
         assertPageFullyVisible(first, page = 1)
-        showViewerChrome()
-        assertTitleAndSubtitle(first.name, "from ${first.gameName}")
+        assertTapShowsTitle(first.name, "from ${first.gameName}")
     }
 
     @Test

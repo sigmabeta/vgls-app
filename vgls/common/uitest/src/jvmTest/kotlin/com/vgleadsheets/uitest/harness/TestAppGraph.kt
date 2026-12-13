@@ -111,6 +111,9 @@ interface TestAppGraph : ViewModelGraph {
     val urlInfoProvider: UrlInfoProvider
     val eventDispatcher: EventDispatcher
 
+    /** The same bus, which can hold off hiding the app bars while a spec reads them. */
+    val chromeHold: ChromeHoldingEventDispatcher
+
     // What the Download Setlist specs also control (Setlists come from `setlistRepository` above):
     // the network, the PDF server, and the store a spec can fill without keeping a Setlist.
     val network: ControllableNetworkStatusProvider
@@ -346,7 +349,11 @@ interface TestAppGraph : ViewModelGraph {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideEventDispatcher(analytics: Analytics): EventDispatcher = EventDispatcherReal(analytics = analytics)
+    fun provideChromeHoldingEventDispatcher(analytics: Analytics): ChromeHoldingEventDispatcher =
+        ChromeHoldingEventDispatcher(EventDispatcherReal(analytics = analytics))
+
+    @Provides
+    fun provideEventDispatcher(bus: ChromeHoldingEventDispatcher): EventDispatcher = bus
 
     // --- What the apps' perf modules bind, and no background work (Home's sections come from its own container) ---
 

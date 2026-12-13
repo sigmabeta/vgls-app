@@ -263,15 +263,12 @@ class SetlistReaderScreenTest {
         val (first, middle, last) = threeSongs()
         openSetlistOf(first, middle, last)
         readEntry(first)
-        showViewerChrome()
-        assertTitleAndSubtitle(first.name, "from ${first.gameName}")
+        assertTapShowsTitle(first.name, "from ${first.gameName}")
 
         pressViewerKey(ViewerKey.RIGHT)
         pressViewerKey(ViewerKey.RIGHT)
         awaitViewer(middle, page = 0)
-        showViewerChrome()
-
-        assertTitleAndSubtitle(middle.name, "from ${middle.gameName}")
+        assertTapShowsTitle(middle.name, "from ${middle.gameName}")
     }
 
     @Test

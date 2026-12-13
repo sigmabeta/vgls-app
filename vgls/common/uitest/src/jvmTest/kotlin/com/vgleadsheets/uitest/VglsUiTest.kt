@@ -406,19 +406,26 @@ class VglsUiTest internal constructor(
         pauseForObservation()
     }
 
-    /** Taps the Sheet, which shows the app bars for a moment. */
-    fun showViewerChrome() {
-        strip().performTouchInput { click() }
-        compose.waitForIdle()
-        pauseForObservation()
-    }
-
-    /** Asserts that the top bar shows [title] over [subtitle], now or soon. */
-    fun assertTitleAndSubtitle(title: String, subtitle: String) {
-        waitForContent(title)
-        waitForContent(subtitle)
-        assertDisplayed(title)
-        assertDisplayed(subtitle)
+    /**
+     * Taps the Sheet, which shows the app bars for a moment, and asserts that the top bar shows [title]
+     * over [subtitle], now or soon. That moment is timed in real time, and on a slow machine it can run
+     * out before the frames that show the bars are drawn, so the bars are kept up until the assertion
+     * is done; then they hide as they would have.
+     */
+    fun assertTapShowsTitle(title: String, subtitle: String) {
+        graph.chromeHold.hold()
+        try {
+            strip().performTouchInput { click() }
+            compose.waitForIdle()
+            pauseForObservation()
+            waitForContent(title)
+            waitForContent(subtitle)
+            assertDisplayed(title)
+            assertDisplayed(subtitle)
+        } finally {
+            compose.runOnUiThread { graph.chromeHold.release() }
+            compose.waitForIdle()
+        }
     }
 
     /** Taps one of the viewer's Turn buttons, with a pointer, as a user would. */
