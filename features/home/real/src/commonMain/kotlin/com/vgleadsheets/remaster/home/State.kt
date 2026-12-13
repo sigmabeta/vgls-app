@@ -18,6 +18,20 @@ data class State(
         shouldShowBack = false,
     )
 
+    /**
+     * This state after [module] reports [report]. [LCE.Uninitialized] is not a report. A module's first
+     * report moves it behind the modules that reported before it, so sections of equal rank keep the
+     * order their modules reported in.
+     */
+    fun withReport(module: ModuleDetails, report: LCE<HomeModuleState>): State = when {
+        report == LCE.Uninitialized -> this
+
+        moduleStatesByPriority[module] == LCE.Uninitialized ->
+            copy(moduleStatesByPriority = moduleStatesByPriority - module + (module to report))
+
+        else -> copy(moduleStatesByPriority = moduleStatesByPriority + (module to report))
+    }
+
     override fun toListItems(stringProvider: StringProvider): List<ListModel> {
         if (moduleStatesByPriority.isEmpty()) {
             return persistentListOf()
@@ -27,16 +41,21 @@ data class State(
             .entries
             .sortedWith(compareBy({ it.key.priority }, { sectionOrder.rankOf(it.key) }))
 
-        val highestStillLoadingPriority = sortedModuleStatesByPriority
+        // The list keeps its first visible item where it is when items arrive above it, so a section that
+        // arrived above sections already shown would open Home scrolled down. Nothing after a module that
+        // has not reported is shown until it does.
+        val reportedModuleStates = sortedModuleStatesByPriority
+            .takeWhile { it.value != LCE.Uninitialized }
+
+        val highestStillLoadingPriority = reportedModuleStates
             .firstOrNull {
                 val stateLCE = it.value
-                val isLoading = stateLCE is LCE.Content && stateLCE.data.isLoading
-                isLoading || stateLCE == LCE.Uninitialized
+                stateLCE is LCE.Content && stateLCE.data.isLoading
             }
             ?.key
             ?.priority
 
-        val prioritiesToShow = sortedModuleStatesByPriority
+        val prioritiesToShow = reportedModuleStates
             // Counter-intuitive verbally, but makes sense numerical
             .filter { it.key.priority.ordinal - 1 <= (highestStillLoadingPriority?.ordinal ?: Int.MAX_VALUE) }
 
@@ -59,5 +78,13 @@ data class State(
         loadingType = LoadingType.TEXT_CAPTION_IMAGE,
     ) {
         this.data.toListItems()
+    }
+
+    companion object {
+        /** The state Home opens with: none of [modules] has reported yet. */
+        fun awaiting(modules: List<ModuleDetails>, sectionOrder: HomeSectionOrder) = State(
+            moduleStatesByPriority = modules.associateWith<ModuleDetails, LCE<HomeModuleState>> { LCE.Uninitialized },
+            sectionOrder = sectionOrder,
+        )
     }
 }

@@ -29,13 +29,18 @@ in both places.
   and the Setlist upkeep) over a PDF server a spec can hold, release and fail
   (`harness/ControllableSheetFetcher.kt`, bound by `harness/TestSheetFetcherBindings.kt` in place of
   the Sheet download API), and an image loader that draws a flat colour
-  (`harness/FakeImageLoader.kt`). Sheets open as flat-colour Pages with the catalogue's Page count
+  (`harness/FakeImageLoader.kt`). Home's sections are the apps' own plus one a spec can hold back
+  (`harness/HeldHomeSection.kt`): it replaces `HomeModuleBindings` with the same sections and that one,
+  which reports at once that it has nothing to show unless a spec holds it. Sheets open as flat-colour Pages with the catalogue's Page count
   (`harness/FlatColourSheetDecoderSource.kt`), unless a spec calls `readFromStore()` on it: then
   they open as the app opens them, from the store's readable copy (or a download, which fails
   offline), with the Pages of the file opened. It can fail the next opens, or the next opens of one
   Song's Sheet, and counts the Sheets open at once, so a spec can check that the Setlist reader keeps
   only a few open. One graph per test. `runVglsUiTest` starts the Setlist upkeep, as
-  each app does once its UI is up, and the test app always counts as in the foreground.
+  each app does once its UI is up, and the test app always counts as in the foreground. Its `setUp`
+  runs on the graph before the shell opens, for what must be in place first (holding Home's section).
+- `HomeVerbs.kt`: waiting for Home's state to hold and be drawn (read from Home's ViewModel, which
+  `VglsUiTest` records as it is created), and checking that a section header is on screen whole.
 - `SetlistDownloadVerbs.kt`: the Download Setlist specs' verbs (seeding and editing Setlists, the
   network switch, catalog refreshes, holding and counting downloads, waiting for a Song's kept Sheets
   to be current, putting Sheets on the device
@@ -45,7 +50,9 @@ in both places.
   and Coil's desktop platform context.
 - `src/androidDeviceTest` (device only): the instrumentation's target `Context`, and in-memory
   databases in place of `AndroidDatabaseModule`'s on-disk ones.
-- The specs: one per screen reached from Home (`SmokeTest`, `BrowseScreenTest`, `SearchScreenTest`,
+- The specs: `HomeScreenTest` (a section that reports late still shows at Home's top) and
+  `HomeOpeningTopTest` (Home's state, as its sections report, drawn by SAGE's list), then one per screen
+  reached from Home (`SmokeTest`, `BrowseScreenTest`, `SearchScreenTest`,
   `MenuScreenTest`, the list and detail screens, Favorites, the Setlist screens and reader, the
   offline screens, `SetlistReadinessScreenTest` for readiness on the Setlist screen and index, and
   `SetlistSheetUpdateScreenTest` for a kept Sheet's update reaching the reader only off screen).

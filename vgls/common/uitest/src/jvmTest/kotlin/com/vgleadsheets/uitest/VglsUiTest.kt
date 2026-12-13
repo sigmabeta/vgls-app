@@ -42,6 +42,7 @@ import com.vgleadsheets.model.Part
 import com.vgleadsheets.model.Song
 import com.vgleadsheets.nav.Destination
 import com.vgleadsheets.pdf.LocalSheetDecoderSource
+import com.vgleadsheets.remaster.home.HomeViewModel
 import com.vgleadsheets.ui.viewer.ViewerTags
 import com.vgleadsheets.ui.viewer.ViewerState
 import com.vgleadsheets.ui.viewer.ViewerViewModel
@@ -78,8 +79,9 @@ import net.sigmabeta.sage.testing.uitest.runSageUiTest
  * ```
  */
 @OptIn(ExperimentalTestApi::class)
-fun runVglsUiTest(block: VglsUiTest.() -> Unit) {
+fun runVglsUiTest(setUp: TestAppGraph.() -> Unit = {}, block: VglsUiTest.() -> Unit) {
     val graph = createTestAppGraph()
+    graph.setUp()
     // What each app starts once its UI is up.
     graph.setlistUpkeep.start()
     try {
@@ -128,9 +130,18 @@ class VglsUiTest internal constructor(
     /** Every state the viewers opened in this test have had, in order. */
     private val viewerStates = java.util.concurrent.CopyOnWriteArrayList<ViewerState>()
 
-    /** The graph's ViewModels, with the viewer's recorded as it is created. */
+    /** Home's ViewModel, once Home has opened, so a spec can read its state. */
+    @Volatile
+    internal var homeViewModel: HomeViewModel? = null
+        private set
+
+    /** The graph's ViewModels, with Home's and the viewer's recorded as they are created. */
     override val viewModelFactory: MetroViewModelFactory = SageMetroViewModelFactory(
-        viewModelProviders = graph.viewModelProviders,
+        viewModelProviders = graph.viewModelProviders + (
+            HomeViewModel::class to {
+                (graph.viewModelProviders.getValue(HomeViewModel::class)() as HomeViewModel).also { homeViewModel = it }
+            }
+        ),
         assistedFactoryProviders = graph.assistedFactoryProviders,
         manualAssistedFactoryProviders = graph.manualAssistedFactoryProviders + (
             ViewerViewModel.Factory::class to {

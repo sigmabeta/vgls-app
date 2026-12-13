@@ -1,0 +1,132 @@
+package com.vgleadsheets.uitest
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.dp
+import com.vgleadsheets.remaster.home.ArrivalHomeSectionOrder
+import com.vgleadsheets.remaster.home.HomeModule
+import com.vgleadsheets.remaster.home.HomeModuleState
+import com.vgleadsheets.remaster.home.ModuleDetails
+import com.vgleadsheets.remaster.home.Priority
+import com.vgleadsheets.remaster.home.State
+import net.sigmabeta.sage.appcomm.ActionSink
+import net.sigmabeta.sage.appcomm.LCE
+import net.sigmabeta.sage.components.ListModel
+import net.sigmabeta.sage.components.LoadingItemListModel
+import net.sigmabeta.sage.components.LoadingType
+import net.sigmabeta.sage.components.SectionHeaderListModel
+import net.sigmabeta.sage.testing.FakeStringProvider
+import net.sigmabeta.sage.ui.list.ListScreen
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+/**
+ * Home's state, as its modules report, drawn by the list every list screen uses, with each item a plain
+ * box of the height Home gives it. The list keeps its first visible item in place by key when items
+ * arrive above it, so an order of reports that puts items above what Home already shows opens it
+ * scrolled down.
+ */
+@OptIn(ExperimentalTestApi::class)
+class HomeOpeningTopTest {
+    @Test
+    fun homeOpensAtItsFirstSectionWhenTheNotificationsReportLate() = runComposeUiTest {
+        val strings = FakeStringProvider.ids()
+        // Jump Back In has reported its skeleton and the sections of its priority below it have loaded:
+        // enough to scroll. The notifications, above them all, have not reported yet. Home must not
+        // let them land above content it already shows, however their report and Jump Back In's
+        // content fall into frames.
+        var state by mutableStateOf(
+            State.awaiting(listOf(NOTIF, RECENT, SONGS, TAGS), ArrivalHomeSectionOrder)
+                .withReport(RECENT, RECENT_LOADING)
+                .withReport(SONGS, loaded(SONGS, "Most Plays"))
+                .withReport(TAGS, loaded(TAGS, "Most Played Tags")),
+        )
+
+        setContent {
+            ListScreen(
+                state = state.toActual(strings),
+                actionSink = ActionSink { },
+                showDebug = false,
+                sideMargin = 0.dp,
+                modifier = Modifier,
+            ) { model, _, _, modifier, _ ->
+                val isHeader = model is SectionHeaderListModel ||
+                    (model is LoadingItemListModel && model.loadingType == LoadingType.SECTION_HEADER)
+                Box(
+                    modifier
+                        .fillMaxWidth()
+                        .height(if (isHeader) HEADER_HEIGHT else ROW_HEIGHT)
+                        .testTag(tagOf(model)),
+                )
+            }
+        }
+
+        waitForIdle()
+        // The notifications then report their skeleton, and within one frame they turn out empty and
+        // Jump Back In loads.
+        state = state.withReport(NOTIF, NOTIF_LOADING)
+        waitForIdle()
+        state = state.withReport(NOTIF, NOTIF_EMPTY).withReport(RECENT, loaded(RECENT, "Jump Back In"))
+        waitForIdle()
+
+        val listed = state.toActual(strings).listItems.map { tagOf(it) }
+        val firstTop = onNodeWithTag(listed.first()).getUnclippedBoundsInRoot().top
+        assertTrue(
+            firstTop >= 0.dp,
+            "Home's first item, ${listed.first()}, starts $firstTop from the list's top, " +
+                "and the first item shown whole is ${firstItemShownWhole()}",
+        )
+    }
+
+    private fun tagOf(model: ListModel) = "$ITEM_TAG_PREFIX${model::class.simpleName}-${model.dataId}"
+
+    /** The tag of the item nearest the top of the list that starts inside it. */
+    private fun SemanticsNodeInteractionsProvider.firstItemShownWhole(): String? {
+        val items = onAllNodes(
+            SemanticsMatcher("a Home item") { node ->
+                node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(ITEM_TAG_PREFIX) == true
+            },
+        )
+        return items.fetchSemanticsNodes().indices
+            .map { items[it] }
+            .filter { it.getUnclippedBoundsInRoot().top >= 0.dp }
+            .minByOrNull { it.getUnclippedBoundsInRoot().top }
+            ?.fetchSemanticsNode()
+            ?.config
+            ?.getOrNull(SemanticsProperties.TestTag)
+    }
+
+    private companion object {
+        const val ITEM_TAG_PREFIX = "home-item-"
+        val HEADER_HEIGHT = 64.dp
+        val ROW_HEIGHT = 300.dp
+
+        val NOTIF = ModuleDetails("NotifModule", Priority.HIGHEST)
+        val RECENT = ModuleDetails("RecentSongsModule", Priority.HIGH)
+
+        val NOTIF_LOADING: LCE<HomeModuleState> =
+            LCE.Content(HomeModule.loadingStateFromName("Unknown Module", null, LoadingType.NOTIF))
+        val NOTIF_EMPTY: LCE<HomeModuleState> = LCE.Content(HomeModuleState("NotifModule", shouldShow = false))
+        val RECENT_LOADING: LCE<HomeModuleState> =
+            LCE.Content(HomeModule.loadingStateFromName("Jump Back In", "Jump Back In", LoadingType.PAGE))
+        val SONGS = ModuleDetails("MostPlaysSongsModule", Priority.HIGH)
+        val TAGS = ModuleDetails("MostPlaysTagValuesModule", Priority.HIGH)
+
+        fun loaded(module: ModuleDetails, title: String): LCE<HomeModuleState> =
+            LCE.Content(HomeModuleState(module.name, shouldShow = true, title = title))
+    }
+}
