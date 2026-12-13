@@ -28,6 +28,12 @@ abstract class HomeModule(
     protected val internalModuleState = MutableStateFlow(initialState())
     val moduleState = internalModuleState.asStateFlow()
 
+    /**
+     * What this section shows, over time. Its first emission must come promptly: normally the loading
+     * state that [withLoadingState] puts first. Until a module reports something other than
+     * [LCE.Uninitialized], Home shows nothing sorted after it, so a slow first emission holds back
+     * every section below this one.
+     */
     protected abstract fun state(): Flow<LCE<HomeModuleState>>
 
     protected abstract fun title(): String?

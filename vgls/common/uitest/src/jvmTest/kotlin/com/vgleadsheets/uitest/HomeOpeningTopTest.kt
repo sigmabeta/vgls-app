@@ -45,8 +45,10 @@ class HomeOpeningTopTest {
     @Test
     fun homeOpensAtItsFirstSectionWhenTheNotificationsReportLate() = runComposeUiTest {
         val strings = FakeStringProvider.ids()
-        // Jump Back In shows its skeleton, with the sections of its priority below it already loaded:
-        // enough to scroll.
+        // Jump Back In has reported its skeleton and the sections of its priority below it have loaded:
+        // enough to scroll. The notifications, above them all, have not reported yet. Home must not
+        // let them land above content it already shows, however their report and Jump Back In's
+        // content fall into frames.
         var state by mutableStateOf(
             State.awaiting(listOf(NOTIF, RECENT, SONGS, TAGS), ArrivalHomeSectionOrder)
                 .withReport(RECENT, RECENT_LOADING)
