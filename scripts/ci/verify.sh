@@ -63,6 +63,8 @@ VERIFY_TASKS=(
   "download-page|shell|scripts/tests/gen-download-page-test.sh"
   "ktlint|gradle|ktlintCheck --continue"
   "detekt|gradle|detekt --continue"
+  # Every sage.jvm module's main classes against the Android API at min SDK (SAGE's convention plugins).
+  "android-api|gradle|androidApiCheck --continue"
   "screenshot|gradle|:vgls:android:ui:previews:real:verifyPaparazziDebug --continue"
   "host-test|gradle|hostTest --continue"
   "shared-build|gradle|:apps:jvm:createDistributable"
