@@ -419,10 +419,11 @@ class VglsUiTest internal constructor(
      */
     fun assertImageNameCaptionItemDisplayed(name: String, caption: String? = null) {
         val texts = listOfNotNull(name, caption)
-        val row = texts.fold(hasTestTag(checkNotNull(ImageNameCaptionListModel::class.simpleName))) { row, text ->
-            row and (hasText(text) or hasAnyDescendant(hasText(text)))
+        val tag = hasTestTag(checkNotNull(ImageNameCaptionListModel::class.simpleName))
+        val row = texts.fold(tag) { row, text -> row and (hasText(text) or hasAnyDescendant(hasText(text))) }
+        compose.waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) {
+            compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
         assertItemDisplayed(ImageNameCaptionListModel::class, texts)
     }
 
