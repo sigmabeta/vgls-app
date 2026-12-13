@@ -21,7 +21,9 @@ in both places.
   Song's Pages share their descriptions, so they ask whether any Page so described is in view.
 - `harness/TestAppGraph.kt`: the Metro graph. It holds what the apps' graphs hold, with fakes where
   those would leave the test: `FakeVglsApi` over the seeded `FakeModelGenerator` (the apps' seed, so
-  the catalogue has the names the specs use), fake sheet downloads, SAGE's `FakeStorage`, a network
+  the catalogue has the names the specs use), an event bus that can hold off hiding the app bars
+  while a spec reads them (`harness/ChromeHoldingEventDispatcher.kt`: the viewer hides them on a
+  real-time timer, which a slow machine can outrun), fake sheet downloads, SAGE's `FakeStorage`, a network
   that is online until a spec switches it off (`harness/ControllableNetworkStatusProvider.kt`), the
   apps' own offline wiring (`:vgls:common:offline:di`: the real Sheet store, the Offline downloader
   and the Setlist upkeep) over a PDF server a spec can hold, release and fail
@@ -58,3 +60,9 @@ in both places.
 
 On the desktop, a failed spec leaves a screenshot and a semantics dump in `build/uitest-failures`.
 The desktop run is capped at 15 minutes, so a spec that never settles fails instead of hanging.
+Each spec also has to finish within a minute of wall time (`runComposeUiTest`'s own limit), on CI's
+slower runners too, so a long spec does only the gestures it needs.
+
+The content loads off the Compose clock (database flows, navigation on the main dispatcher), so a
+verb that asserts on it waits for it first: for the navigation to land, for a row to arrive, for an
+order to hold. A spec on a slow machine sees the same states, later.

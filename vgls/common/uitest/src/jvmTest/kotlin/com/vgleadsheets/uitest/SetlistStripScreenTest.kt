@@ -50,8 +50,7 @@ class SetlistStripScreenTest {
         assertPageFullyVisible(middle, page = 0)
         assertPageNotFullyVisible(first, page = 1)
         assertViewerFocusedPage(0)
-        showViewerChrome()
-        assertTitleAndSubtitle(middle.name, "from ${middle.gameName}")
+        assertTapShowsTitle(middle.name, "from ${middle.gameName}")
     }
 
     @Test
@@ -222,8 +221,7 @@ class SetlistStripScreenTest {
         assertPageFullyVisible(middle, page = 1)
         assertPageNotFullyVisible(middle, page = 0)
         assertViewerFocusedPage(1)
-        showViewerChrome()
-        assertTitleAndSubtitle(middle.name, "from ${middle.gameName}")
+        assertTapShowsTitle(middle.name, "from ${middle.gameName}")
     }
 
     @Test
@@ -237,7 +235,8 @@ class SetlistStripScreenTest {
         awaitViewer(songs.first(), page = 0)
         resetOpenSheetCount()
 
-        repeat(LONG_SETLIST) { swipeViewer(SwipeDirection.FORWARD, durationMillis = SLOW_SWIPE_MS) }
+        // To the end and no further: swipes past it move nothing, and the spec has a minute to run in.
+        swipeViewerToTheEnd(maxSwipes = LONG_SETLIST, durationMillis = SLOW_SWIPE_MS)
 
         assertViewerButtonEnabled(ViewerButton.NEXT, enabled = false)
         assertTrue(mostSheetsOpenAtOnce <= MOST_OPEN_SHEETS, "$mostSheetsOpenAtOnce Sheets were open at once")
@@ -313,8 +312,7 @@ class SetlistStripScreenTest {
         assertViewerFocusedPage(0)
         pressViewerKey(ViewerKey.LEFT)
         assertPageFullyVisible(first, page = 1)
-        showViewerChrome()
-        assertTitleAndSubtitle(first.name, "from ${first.gameName}")
+        assertTapShowsTitle(first.name, "from ${first.gameName}")
     }
 
     @Test
