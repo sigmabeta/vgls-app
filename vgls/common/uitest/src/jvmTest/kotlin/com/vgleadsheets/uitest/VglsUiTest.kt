@@ -516,6 +516,23 @@ class VglsUiTest internal constructor(
         }
     }
 
+    /**
+     * Swipes the viewer's page strip forward, one gesture at a time, until the Setlist's end: until the
+     * Next button is disabled. Fails if that takes more than [maxSwipes].
+     */
+    fun swipeViewerToTheEnd(maxSwipes: Int, durationMillis: Long = SWIPE_MS) {
+        var swipes = 0
+        while (!isNextButtonDisabled()) {
+            check(swipes++ < maxSwipes) { "the Setlist's end never came in $maxSwipes swipes" }
+            swipeViewer(SwipeDirection.FORWARD, durationMillis = durationMillis)
+        }
+    }
+
+    private fun isNextButtonDisabled(): Boolean {
+        val next = compose.onAllNodesWithTag(ViewerButton.NEXT.tag).fetchSemanticsNodes().singleOrNull()
+        return next != null && SemanticsProperties.Disabled in next.config
+    }
+
     /** Pinches the viewer's page strip open, zooming in. */
     fun zoomViewerIn() {
         strip().performTouchInput {

@@ -60,3 +60,9 @@ in both places.
 
 On the desktop, a failed spec leaves a screenshot and a semantics dump in `build/uitest-failures`.
 The desktop run is capped at 15 minutes, so a spec that never settles fails instead of hanging.
+Each spec also has to finish within a minute of wall time (`runComposeUiTest`'s own limit), on CI's
+slower runners too, so a long spec does only the gestures it needs.
+
+The content loads off the Compose clock (database flows, navigation on the main dispatcher), so a
+verb that asserts on it waits for it first: for the navigation to land, for a row to arrive, for an
+order to hold. A spec on a slow machine sees the same states, later.

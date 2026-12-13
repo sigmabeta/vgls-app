@@ -235,7 +235,8 @@ class SetlistStripScreenTest {
         awaitViewer(songs.first(), page = 0)
         resetOpenSheetCount()
 
-        repeat(LONG_SETLIST) { swipeViewer(SwipeDirection.FORWARD, durationMillis = SLOW_SWIPE_MS) }
+        // To the end and no further: swipes past it move nothing, and the spec has a minute to run in.
+        swipeViewerToTheEnd(maxSwipes = LONG_SETLIST, durationMillis = SLOW_SWIPE_MS)
 
         assertViewerButtonEnabled(ViewerButton.NEXT, enabled = false)
         assertTrue(mostSheetsOpenAtOnce <= MOST_OPEN_SHEETS, "$mostSheetsOpenAtOnce Sheets were open at once")
