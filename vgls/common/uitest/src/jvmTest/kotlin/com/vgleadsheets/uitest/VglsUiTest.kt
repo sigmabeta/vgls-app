@@ -18,6 +18,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -100,9 +102,16 @@ class VglsUiTest internal constructor(
     /** The Compose test, for verbs kept in their own files. */
     internal val ui: ComposeUiTest get() = compose
 
+    /** The route of the screen the navigator last landed on, as it reports each landing. */
+    @Volatile
+    private var currentRoute: String? = null
+
     init {
         // The shell's images resolve through Coil's singleton, as in both apps.
         SingletonImageLoader.setUnsafe(graph.imageLoader)
+        graph.eventDispatcher.addEventSink { event ->
+            if (event is SageEvent.NavigateSuccessTo) currentRoute = event.destination
+        }
     }
 
     override val hatchet: Hatchet get() = graph.hatchet
@@ -359,34 +368,43 @@ class VglsUiTest internal constructor(
     }
 
     /**
-     * Opens [song]'s detail screen by its route, as a deep link does, and waits for it. The
-     * Add-to-Setlist action is unique to Song detail, so it stands for "the screen is up".
+     * Opens [song]'s detail screen by its route, as a deep link does, and waits for it. The navigation
+     * lands off the Compose clock, and another Song's detail screen may be up until it does, so this
+     * waits for the navigator to reach [song]'s screen before waiting for its Add-to-Setlist action.
      */
     fun openSongDetail(song: Song) {
         waitForContent(NAV_HOME_LABEL)
+        val route = Destination.SONG_DETAIL.forId(song.id)
         compose.runOnUiThread {
-            graph.eventDispatcher.sendEvent(
-                SageEvent.NavigateTo(Destination.SONG_DETAIL.forId(song.id), source = "uitest"),
-            )
+            graph.eventDispatcher.sendEvent(SageEvent.NavigateTo(route, source = "uitest"))
         }
+        eventually("$route is open") { currentRoute == route }
+        compose.waitForIdle()
         waitForContent(ADD_TO_SETLIST)
     }
 
-    /** Asserts that [labels] are all shown, top to bottom in the order given. */
+    /**
+     * Asserts that [labels] are all shown, top to bottom in the order given, now or soon: a change of
+     * order reaches the list off the Compose clock, and its rows then move into place.
+     */
     fun assertDisplayedFromTopToBottom(vararg labels: String) {
         labels.forEach(::waitForContent)
-        compose.waitForIdle()
-        val tops = labels.map { label ->
-            compose.onAllNodesWithText(label).onFirst().fetchSemanticsNode().boundsInRoot.top
-        }
-        tops.zipWithNext().forEachIndexed { index, (above, below) ->
-            if (above >= below) {
-                throw AssertionError(
-                    "${labels[index]} should be above ${labels[index + 1]} " +
-                        "(${labels.joinToString()} at $tops)"
-                )
+        var tops = emptyList<Float>()
+        try {
+            compose.waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) {
+                tops = labels.map { label ->
+                    compose.onAllNodesWithText(label).onFirst().fetchSemanticsNode().boundsInRoot.top
+                }
+                tops.zipWithNext().all { (above, below) -> above < below }
             }
+        } catch (timeout: ComposeTimeoutException) {
+            val index = tops.zipWithNext().indexOfFirst { (above, below) -> above >= below }
+            throw AssertionError(
+                "${labels[index]} should be above ${labels[index + 1]} (${labels.joinToString()} at $tops)",
+                timeout,
+            )
         }
+        compose.waitForIdle()
     }
 
     /** Asserts that exactly [count] nodes show [text], at least one of them on screen. */
@@ -395,9 +413,18 @@ class VglsUiTest internal constructor(
         compose.onAllNodesWithText(text).assertCountEquals(count)
     }
 
-    /** Asserts that a Song row (thumbnail + name + caption) is on screen. */
-    fun assertImageNameCaptionItemDisplayed(name: String, caption: String? = null) =
-        assertItemDisplayed(ImageNameCaptionListModel::class, listOfNotNull(name, caption))
+    /**
+     * Asserts that a Song row (thumbnail + name + caption) is on screen, once it is shown: a list's rows
+     * load off the Compose clock, as when Back returns to a screen.
+     */
+    fun assertImageNameCaptionItemDisplayed(name: String, caption: String? = null) {
+        val texts = listOfNotNull(name, caption)
+        val row = texts.fold(hasTestTag(checkNotNull(ImageNameCaptionListModel::class.simpleName))) { row, text ->
+            row and (hasText(text) or hasAnyDescendant(hasText(text)))
+        }
+        compose.waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+        assertItemDisplayed(ImageNameCaptionListModel::class, texts)
+    }
 
     /** Presses [key] on the viewer's page strip, [times] times in a row with no frame between them. */
     fun pressViewerKey(key: ViewerKey, times: Int = 1) {
