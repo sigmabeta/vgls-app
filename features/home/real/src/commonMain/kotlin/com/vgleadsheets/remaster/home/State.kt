@@ -18,6 +18,10 @@ data class State(
         shouldShowBack = false,
     )
 
+    /** This state after [module] reports [report]. */
+    fun withReport(module: ModuleDetails, report: LCE<HomeModuleState>): State =
+        copy(moduleStatesByPriority = moduleStatesByPriority + (module to report))
+
     override fun toListItems(stringProvider: StringProvider): List<ListModel> {
         if (moduleStatesByPriority.isEmpty()) {
             return persistentListOf()

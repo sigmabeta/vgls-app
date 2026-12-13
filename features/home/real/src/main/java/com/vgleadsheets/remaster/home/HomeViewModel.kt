@@ -230,24 +230,8 @@ class HomeViewModel(
             }
 
         combinedFlows
-            .onEach { pairing ->
-                updateState { oldState ->
-                    val state = oldState
-                    val newModuleStates = state
-                        .moduleStatesByPriority
-                        .toMutableMap()
-
-                    val moduleDetails = ModuleDetails(
-                        pairing.first.javaClass.simpleName,
-                        pairing.first.priority
-                    )
-
-                    newModuleStates[moduleDetails] = pairing.second
-
-                    state.copy(
-                        moduleStatesByPriority = newModuleStates
-                    )
-                }
+            .onEach { (module, report) ->
+                updateState { it.withReport(module.details, report) }
             }
             .runInBackground(shouldDelay = false)
     }

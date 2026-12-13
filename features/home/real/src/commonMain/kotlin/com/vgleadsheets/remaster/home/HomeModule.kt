@@ -21,6 +21,10 @@ abstract class HomeModule(
 ) {
     protected open fun initialState(): LCE<HomeModuleState> = LCE.Uninitialized
 
+    /** How Home's [State] knows this module: its class name and its [priority]. */
+    val details: ModuleDetails
+        get() = ModuleDetails(javaClass.simpleName, priority)
+
     protected val internalModuleState = MutableStateFlow(initialState())
     val moduleState = internalModuleState.asStateFlow()
 
