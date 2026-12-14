@@ -6,6 +6,7 @@ import com.vgleadsheets.composables.DeviceBackHandler
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.sigmabeta.sage.ui.composables.Content
@@ -63,7 +64,8 @@ fun ListScreenContent(
  * Renders [state] as a grid or list for [widthClass], using VGLS's side margin and row content
  * unless [itemContent] says otherwise. A list whose rows carry a drag or swipe wrapper
  * ([DraggableListModel]/[DismissibleListModel]) goes through SAGE's
- * [ReorderableScreen] instead, so those rows can be reordered in place and swiped away.
+ * [ReorderableScreen] instead, so those rows can be reordered in place and swiped away; there
+ * [itemContent] still renders each unwrapped row, inside the drag handle and swipe wrappers.
  */
 @Composable
 internal fun ListScreenLayout(
@@ -76,13 +78,14 @@ internal fun ListScreenLayout(
 ) {
     val reorderable = state.listItems.any { it is DraggableListModel || it is DismissibleListModel }
     if (reorderable) {
+        val reorderableContent = remember(itemContent) { reorderableItemContent(itemContent) }
         ReorderableScreen(
             state = state,
             actionSink = actionSink,
             showDebug = showDebug,
             sideMargin = Dimensions.marginSide,
             modifier = modifier,
-            itemContent = VglsReorderableItemContent,
+            itemContent = reorderableContent,
         )
     } else {
         AdaptiveListScreen(
