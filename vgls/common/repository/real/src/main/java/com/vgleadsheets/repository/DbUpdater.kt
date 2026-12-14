@@ -191,9 +191,10 @@ class DbUpdater(
             )
         }
 
+        val refreshedAt = threeTen.now().toEpochMilliseconds()
         val lastDbUpdate = Time(
             TimeType.LAST_DB_UPDATE.ordinal,
-            threeTen.now().toEpochMilliseconds()
+            refreshedAt
         )
 
         val removedSongs = dbSongs.asIdSet { it.id } - songs.asIdSet { it.id }
@@ -209,6 +210,7 @@ class DbUpdater(
             dbSongMap[song.id]?.takeIf { it != song }?.let { before ->
                 SongChange(
                     songId = song.id,
+                    changedAt = refreshedAt,
                     beforeFileName = before.filename,
                     beforeHasVocals = before.hasVocals,
                     beforeAltPageCount = before.altPageCount,
@@ -264,35 +266,21 @@ class DbUpdater(
     /**
      * Applies every pending change from oldest to newest, clearing each batch once applied. New
      * changes were committed with the catalog above; earlier ones survive a cancelled or stopped
-     * refresh until this runs again on the next refresh or startup sweep.
+     * refresh until this runs again on the next refresh or startup sweep. Kept Songs keep their
+     * Sheets until verified replacements download; the others' are deleted, so the next view
+     * downloads them again. A failure leaves its rows pending but does not fail the DB update: the
+     * cached files are stale but still usable. Runs in the retention's turn for pending changes, so
+     * a sweep or another refresh applying them meanwhile applies none twice.
      */
     private suspend fun applyPendingSheetChanges() = withContext(dispatchers.disk) {
         sheetRetention.applyingPendingChanges {
-            for (batch in pendingSheetChanges.getAll().distinctSongBatches()) {
-                val changes = batch.map { it.toSongChange() }
-                if (!retainChangedSheets(changes)) break
-                pendingSheetChanges.remove(batch.map { it.id })
+            pendingSheetChanges.applyPending(hatchet) { changes ->
+                if (changes.isNotEmpty()) {
+                    hatchet.i("Updating cached PDFs for ${changes.size} updated song(s).")
+                    sheetRetention.catalogChanged(changes)
+                }
             }
         }
-    }
-
-    /**
-     * Kept Songs keep their Sheets until verified replacements download; the others' are deleted, so
-     * the next view downloads them again. Returns whether the retention applied the changes.
-     */
-    private suspend fun retainChangedSheets(changes: List<SongChange>): Boolean {
-        if (changes.isEmpty()) return true
-        hatchet.i("Updating cached PDFs for ${changes.size} updated song(s).")
-        // A failure must not fail the whole DB update: the cached files are stale but still usable.
-        return runCatching { sheetRetention.catalogChanged(changes) }
-            .fold(
-                onSuccess = { true },
-                onFailure = {
-                    rethrowIfCancelled(it)
-                    hatchet.e("Failed to update cached PDFs: ${it.message}")
-                    false
-                },
-            )
     }
 
     private fun getAllGames() = gameDataSource

@@ -220,9 +220,10 @@ class RetainingSheetRetention(
     /**
      * A refresh changed these Songs ([SongChange.beforeFileName] and its variants as they were,
      * [SongChange.afterFileName] and its variants as they are). A kept Song's Sheets stay where they
-     * are, recorded as outdated (adopting any readable one not yet recorded), and the records of
-     * parts or alternates it no longer has are forgotten; a Song nobody keeps loses its Sheets under
-     * both names, unless a kept Song's record still names the file.
+     * are, recorded as outdated unless verified since [SongChange.changedAt] (adopting any readable
+     * one not yet recorded), and the records of parts or alternates it no longer has are forgotten;
+     * a Song nobody keeps loses its Sheets under both names, unless a kept Song's record still names
+     * the file. A delete that fails is logged; the sweep takes the file later.
      */
     override suspend fun catalogChanged(changes: List<SongChange>) {
         if (changes.isEmpty()) return
@@ -231,7 +232,9 @@ class RetainingSheetRetention(
         val (keptChanges, unkeptChanges) = changes.partition { it.songId in kept }
 
         keptChanges.forEach { change -> adoptUnrecorded(change.songId, change.beforeFiles, all) }
-        records.markOutdated(keptChanges.map { it.songId })
+        keptChanges.groupBy { it.changedAt }.forEach { (changedAt, songs) ->
+            records.markOutdated(songs.map { it.songId }, verifiedBefore = changedAt)
+        }
         keptChanges.forEach { change -> forgetDroppedVariants(change, all) }
 
         val unkeptIds = unkeptChanges.mapTo(HashSet()) { it.songId }
@@ -240,7 +243,17 @@ class RetainingSheetRetention(
         unkeptChanges
             .flatMapTo(LinkedHashSet()) { listOf(it.beforeFileName, it.afterFileName) }
             .minus(stillNamed)
-            .forEach(store::deleteAll)
+            .forEach { fileName -> deleteAllOrLog(fileName) }
+    }
+
+    @Suppress("TooGenericExceptionCaught") // a file that stays is the sweep's, not the refresh's failure
+    private fun deleteAllOrLog(fileName: String) {
+        try {
+            store.deleteAll(fileName)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            hatchet.w("Couldn't delete $fileName, so a later sweep will: ${e.message}")
+        }
     }
 
     /**
@@ -344,22 +357,27 @@ class RetainingSheetRetention(
      *
      * Each pass first applies the pending changes an earlier refresh committed but did not finish,
      * in their turn ([applyingPendingChanges]); a refresh applying its own then waits for that
-     * bookkeeping only. When a refresh holds the turn, the pass counts as skipped. When a change
-     * cannot be applied, the sweep stops, deleting nothing.
+     * bookkeeping only. When a refresh or another sweep holds the turn, the pass counts as skipped.
+     * The files a change that could not be applied names are left for a later sweep; when the
+     * pending changes cannot be read at all, the sweep stops, deleting nothing.
      */
     override suspend fun sweepOrphans() {
         repeat(SWEEP_PASSES) {
             refreshes.underWay.first { it == 0 }
-            when (pendingTurn.takeIfFree(Unit) { applyPendingChanges() }) {
-                null -> Unit
-                false -> return
-                true -> if (!sweepOnce()) return
+            val pending = pendingTurn.takeIfFree(Unit) { applyPendingChanges() }
+            when {
+                pending == null -> Unit
+                pending.unread -> return
+                !sweepOnce(waiting = pending.unappliedFileNames) -> return
             }
         }
     }
 
-    /** Sweeps the orphans once; true when a refresh made it skip one. */
-    private suspend fun sweepOnce(): Boolean {
+    /**
+     * Sweeps the orphans once, leaving the files [waiting] names for changes still to apply; true
+     * when a refresh made it skip one.
+     */
+    private suspend fun sweepOnce(waiting: Set<String>): Boolean {
         val stored = store.storedFiles()
         val current = fileNames.all()
         if (current.isEmpty()) return false
@@ -367,7 +385,8 @@ class RetainingSheetRetention(
         val kept = protectedSongs.songIds()
         val named = records.getAll().first().filter { it.songId in kept }.mapTo(HashSet()) { it.fileName }
         var skipped = false
-        stored.filterNot { it.fileName in current || it.fileName in named }.forEach { orphan ->
+        val unnamed = stored.filterNot { it.fileName in current || it.fileName in named || it.fileName in waiting }
+        unnamed.forEach { orphan ->
             deleteOrLog(orphan, waiting = false) {
                 when (orphan.orphanedWithNoRefresh()) {
                     Orphaned.YES -> true
@@ -397,26 +416,10 @@ class RetainingSheetRetention(
 
     /**
      * Applies pending catalog changes recorded with earlier catalog commits, oldest first, clearing
-     * each batch once applied; call it holding [pendingTurn]. Returns false when a batch could not
-     * be applied.
+     * each batch once applied; call it holding [pendingTurn].
      */
-    @Suppress("TooGenericExceptionCaught") // a failed bookkeeping pass is retried on the next resume
-    private suspend fun applyPendingChanges(): Boolean {
-        val pending = pendingChanges.getAll()
-        for (batch in pending.distinctSongBatches()) {
-            val applied = try {
-                catalogChanged(batch.map { it.toSongChange() })
-                true
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                hatchet.e("Failed to update cached PDFs: ${e.message}")
-                false
-            }
-            if (!applied) return false
-            pendingChanges.remove(batch.map { it.id })
-        }
-        return true
-    }
+    private suspend fun applyPendingChanges(): PendingApplyOutcome =
+        pendingChanges.applyPending(hatchet) { changes -> catalogChanged(changes) }
 
     /** Forgets the records of the parts and alternates [change] took from its Song. */
     private suspend fun forgetDroppedVariants(change: SongChange, all: List<RetainedSheet>) {

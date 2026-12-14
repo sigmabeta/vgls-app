@@ -15,6 +15,8 @@ import com.vgleadsheets.conversion.android.converter.TagKeyConverter
 import com.vgleadsheets.conversion.android.converter.TagValueConverter
 import com.vgleadsheets.conversion.android.di.DataSourceModule
 import com.vgleadsheets.database.android.VglsDatabase
+import com.vgleadsheets.database.source.PendingSheetChange
+import com.vgleadsheets.database.source.PendingSheetChangeDataSource
 import com.vgleadsheets.downloader.SheetFetcher
 import com.vgleadsheets.downloader.SheetFile
 import com.vgleadsheets.downloader.SheetFileStore
@@ -73,7 +75,23 @@ class RetentionRig(root: File) : Closeable {
     private val clock = StepClock()
     private val dispatchers = Dispatchers.IO.let { SageDispatchers(it, it, it, it) }
     private val catalog: VglsDatabase = JvmDatabaseModule.provideVglsDatabase(File(root, "catalog").apply { mkdirs() })
-    private val pendingChanges = DataSourceModule.pendingSheetChangeDataSource(catalog.pendingSheetChangeDao())
+    private val storedPendingChanges = DataSourceModule.pendingSheetChangeDataSource(catalog.pendingSheetChangeDao())
+    private val pendingChanges = object : PendingSheetChangeDataSource {
+        override suspend fun getAll(): List<PendingSheetChange> {
+            if (pendingReadsFail || failNextPendingRead) {
+                failNextPendingRead = false
+                throw IOException("Pending changes are unreadable.")
+            }
+            return storedPendingChanges.getAll()
+        }
+
+        override suspend fun insert(changes: List<PendingSheetChange>) = storedPendingChanges.insert(changes)
+
+        override suspend fun remove(ids: Collection<Long>) {
+            if (pendingRemovesFail) throw IOException("Pending changes could not be cleared.")
+            storedPendingChanges.remove(ids)
+        }
+    }
     private val userContentFile = File(root, "user-content")
     private val storageDirectory: Path = File(root, "files").apply { mkdirs() }.toOkioPath()
     private var digest = ApiDigest(composers = emptyList(), games = emptyList())
@@ -112,6 +130,21 @@ class RetentionRig(root: File) : Closeable {
             games = listOf(VglsApiGame(game_id = GAME_ID, game_name = GAME_NAME, songs = songs.toList())),
         )
     }
+
+    /** While true, the retention cannot read pending catalog changes. */
+    @Volatile
+    var pendingReadsFail = false
+
+    /** While true, the next pending catalog changes read fails, then clears. */
+    @Volatile
+    var failNextPendingRead = false
+
+    /** While true, applied pending catalog changes cannot be removed. */
+    @Volatile
+    var pendingRemovesFail = false
+
+    /** Every pending catalog change still stored, oldest first. */
+    suspend fun pendingSheetChangeRows(): List<PendingSheetChange> = storedPendingChanges.getAll()
 
     private val refreshes = MutableStateFlow(0)
 
@@ -242,6 +275,11 @@ class RetentionRig(root: File) : Closeable {
 
             override suspend fun deleteIfIdle(file: SheetFile, unwanted: suspend () -> Boolean): Boolean =
                 unlessDeletesFail(file) { store.deleteIfIdle(file, unwanted) }
+
+            override fun deleteAll(fileName: String) {
+                if (deletesFail) throw IOException("$fileName is open in another process.")
+                store.deleteAll(fileName)
+            }
         },
         records = userContent.retainedSheets,
         pendingChanges = pendingChanges,

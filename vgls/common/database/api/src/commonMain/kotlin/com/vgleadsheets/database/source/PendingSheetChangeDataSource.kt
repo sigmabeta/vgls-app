@@ -2,10 +2,12 @@ package com.vgleadsheets.database.source
 
 /**
  * A catalog change recorded in the same transaction as the catalog write, waiting for Sheet
- * retention to apply it. [id] orders changes; rows are inserted with id 0.
+ * retention to apply it. [id] orders changes; rows are inserted with id 0. [committedAt] is when the
+ * catalog commit happened (epoch millis), used to avoid outdating Sheets verified since.
  */
 data class PendingSheetChange(
     val id: Long,
+    val committedAt: Long,
     val songId: Long,
     val beforeFileName: String,
     val beforeHasVocals: Boolean,

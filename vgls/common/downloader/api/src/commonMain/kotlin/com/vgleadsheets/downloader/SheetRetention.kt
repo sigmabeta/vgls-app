@@ -29,11 +29,13 @@ enum class SheetCopy {
 }
 
 /**
- * A Song a catalog refresh changed, as far as Sheet retention needs it: its id and the Sheets
- * (file name, part and alternate) it had before the refresh and has after it.
+ * A Song a catalog refresh changed, as far as Sheet retention needs it: its id, when the refresh
+ * committed, and the Sheets (file name, part and alternate) it had before the refresh and has after
+ * it.
  */
 data class SongChange(
     val songId: Long,
+    val changedAt: Long,
     val beforeFileName: String,
     val beforeHasVocals: Boolean,
     val beforeAltPageCount: Int,
@@ -109,8 +111,9 @@ interface SheetRetention {
     suspend fun keepCurrent(songId: Long, file: SheetFile, kept: Set<Long>? = null): Boolean
 
     /**
-     * A refresh changed these Songs. A kept Song's Sheets stay where they are, recorded as outdated;
-     * a Song nobody keeps loses its Sheets under both names, unless a kept Song's record still names
+     * A refresh that committed at each Song's [SongChange.changedAt] changed these Songs. A kept
+     * Song's Sheets stay where they are, recorded as outdated unless verified after the change; a
+     * Song nobody keeps loses its Sheets under both names, unless a kept Song's record still names
      * the file.
      */
     suspend fun catalogChanged(changes: List<SongChange>)
@@ -121,9 +124,9 @@ interface SheetRetention {
      * longer names a kept Song's old file and its record may not be written yet. A sweep waits for
      * the refreshes under way and looks again at what one made it skip; no refresh waits for a sweep.
      * Before running [block], applies any catalog changes an earlier refresh recorded but did not
-     * finish handing to [catalogChanged], unless another refresh or a sweep is applying them. Once [block] returns, the refresh has completed: the
-     * records of the Songs nobody keeps then are forgotten (no file is deleted). When [block]
-     * throws, nothing is.
+     * finish handing to [catalogChanged], unless another refresh or a sweep is applying them. Once
+     * [block] returns, the refresh has completed: the records of the Songs nobody keeps then are
+     * forgotten (no file is deleted). When [block] throws, nothing is.
      */
     suspend fun <T> catalogChanging(block: suspend () -> T): T
 

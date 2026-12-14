@@ -11,6 +11,7 @@ import com.vgleadsheets.database.android.enitity.PendingSheetChangeEntity.Compan
 @Entity(tableName = TABLE)
 data class PendingSheetChangeEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val committedAt: Long,
     val songId: Long,
     val beforeFileName: String,
     val beforeHasVocals: Boolean,

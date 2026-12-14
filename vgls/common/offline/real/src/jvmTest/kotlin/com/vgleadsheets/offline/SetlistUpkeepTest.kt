@@ -552,8 +552,14 @@ private class InMemoryRecords : RetainedSheetDataSource {
         } + sheet
     }
 
-    override suspend fun markOutdated(songIds: Collection<Long>) = rows.update { all ->
-        all.map { if (it.songId in songIds) it.copy(outdated = true) else it }
+    override suspend fun markOutdated(songIds: Collection<Long>, verifiedBefore: Long?) = rows.update { all ->
+        all.map {
+            if (it.songId in songIds && (verifiedBefore == null || it.verifiedAt < verifiedBefore)) {
+                it.copy(outdated = true)
+            } else {
+                it
+            }
+        }
     }
 
     override suspend fun removeOne(songId: Long, partApiId: String, isAlternate: Boolean) = rows.update { all ->

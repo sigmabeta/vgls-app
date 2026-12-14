@@ -14,6 +14,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
@@ -21,7 +22,9 @@ import kotlinx.coroutines.yield
 import net.sigmabeta.sage.testing.RecordingHatchet
 import net.sigmabeta.sage.time.TimeProvider
 import okio.Path.Companion.toPath
+import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -175,6 +178,133 @@ class RetainingSheetRetentionTest {
 
         assertEquals(listOf(rig.kept), rig.records.value)
         assertTrue(rig.keptReads <= MAX_KEPT_READS, "kept Songs read ${rig.keptReads} times")
+    }
+
+    @Test
+    fun aSweepTakesAnUnrelatedOrphanWhileKeepingFilesAWaitingChangeStillNeeds() = runTest {
+        val orphan = SheetFile(fileName = "Game - Orphan", partApiId = "C", isAlternate = false)
+        val waitingBefore = SheetFile(fileName = "Game - Waiting", partApiId = "C", isAlternate = false)
+        val waitingAfter = SheetFile(fileName = "Game - Waiting (New)", partApiId = "C", isAlternate = false)
+        val pending = PendingSheetChange(
+            id = 1,
+            committedAt = 100,
+            songId = 1,
+            beforeFileName = waitingBefore.fileName,
+            beforeHasVocals = false,
+            beforeAltPageCount = 0,
+            afterFileName = waitingAfter.fileName,
+            afterHasVocals = false,
+            afterAltPageCount = 0,
+        )
+        var failMarkOutdated = true
+        val stored = mutableListOf(orphan, waitingBefore, waitingAfter)
+        val attemptedDeletes = mutableListOf<SheetFile>()
+        val retention = RetainingSheetRetention(
+            store = object : SheetFileStore by stub<SheetFileStore>(
+                "storedFiles" to { stored.toList() },
+                fallback = unused,
+            ) {
+                override fun isReadable(file: SheetFile) = false
+
+                override suspend fun deleteIfIdle(file: SheetFile, unwanted: suspend () -> Boolean): Boolean {
+                    attemptedDeletes += file
+                    if (!unwanted()) return false
+                    stored.remove(file)
+                    return true
+                }
+            },
+            records = object : RetainedSheetDataSource by stub<RetainedSheetDataSource>(fallback = unused) {
+                override fun getAll() = flowOf(emptyList<RetainedSheet>())
+
+                override suspend fun songsNaming(fileName: String, partApiId: String, isAlternate: Boolean) =
+                    emptySet<Long>()
+
+                override suspend fun markOutdated(songIds: Collection<Long>, verifiedBefore: Long?) {
+                    if (failMarkOutdated) throw IOException("database is busy")
+                }
+            },
+            pendingChanges = object : PendingSheetChangeDataSource {
+                var rows = listOf(pending)
+
+                override suspend fun getAll() = rows
+
+                override suspend fun insert(changes: List<PendingSheetChange>) = Unit
+
+                override suspend fun remove(ids: Collection<Long>) {
+                    rows = rows.filterNot { it.id in ids }
+                }
+            },
+            protectedSongs = { setOf(1L) },
+            fileNames = object : CatalogFileNames {
+                override suspend fun all() = setOf("Game - Current")
+
+                override suspend fun songsUsing(fileName: String) = emptySet<Long>()
+            },
+            timeProvider = stub<TimeProvider>(fallback = unused),
+            hatchet = RecordingHatchet(),
+            updates = stub<CoroutineScope>(fallback = unused),
+        )
+
+        retention.sweepOrphans()
+
+        assertEquals(listOf(orphan), attemptedDeletes, "only the orphan is swept while its Song waits")
+
+        failMarkOutdated = false
+        attemptedDeletes.clear()
+        retention.sweepOrphans()
+        assertFalse(orphan in attemptedDeletes, "the orphan is gone")
+    }
+
+    @Test
+    fun aSweepWhileARefreshAppliesPendingChangesAppliesNoneAgainAndDeletesNothing() = runBlocking {
+        val orphan = SheetFile(fileName = "Game - Orphan", partApiId = "C", isAlternate = false)
+        val pendingReads = AtomicInteger()
+        val deleted = CopyOnWriteArrayList<SheetFile>()
+        val retention = RetainingSheetRetention(
+            store = object : SheetFileStore by stub<SheetFileStore>(fallback = unused) {
+                override fun storedFiles() = listOf(orphan).filterNot { it in deleted }
+
+                override suspend fun deleteIfIdle(file: SheetFile, unwanted: suspend () -> Boolean) =
+                    unwanted().also { if (it) deleted += file }
+            },
+            records = object : RetainedSheetDataSource by stub<RetainedSheetDataSource>(fallback = unused) {
+                override fun getAll() = flowOf(emptyList<RetainedSheet>())
+
+                override suspend fun songsNaming(fileName: String, partApiId: String, isAlternate: Boolean) =
+                    emptySet<Long>()
+            },
+            pendingChanges = object : PendingSheetChangeDataSource by NoPendingChanges {
+                override suspend fun getAll() = NoPendingChanges.getAll().also { pendingReads.incrementAndGet() }
+            },
+            protectedSongs = { emptySet() },
+            fileNames = object : CatalogFileNames {
+                override suspend fun all() = setOf("Game - Current")
+
+                override suspend fun songsUsing(fileName: String) = emptySet<Long>()
+            },
+            timeProvider = stub<TimeProvider>(fallback = unused),
+            hatchet = RecordingHatchet(),
+            updates = stub<CoroutineScope>(fallback = unused),
+        )
+        val applying = CompletableDeferred<Unit>()
+        val proceed = CompletableDeferred<Unit>()
+        val refresh = async(Dispatchers.Default) {
+            retention.applyingPendingChanges {
+                applying.complete(Unit)
+                proceed.await()
+            }
+        }
+        applying.awaitPromptly()
+
+        withTimeout(PROMPT_MS) { retention.sweepOrphans() }
+        assertEquals(0, pendingReads.get(), "the sweep leaves the pending changes to the refresh applying them")
+        assertEquals(emptyList(), deleted.toList(), "and judges no file while they are half applied")
+
+        proceed.complete(Unit)
+        refresh.awaitPromptly()
+        retention.sweepOrphans()
+        assertEquals(1, pendingReads.get())
+        assertEquals(listOf(orphan), deleted.toList())
     }
 
     /**

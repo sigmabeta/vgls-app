@@ -14,10 +14,11 @@ class PendingSheetChangeAndroidDataSource(
         changes.map { it.toEntity() }
     )
 
-    override suspend fun remove(ids: Collection<Long>) = roomImpl.remove(ids.toList())
+    override suspend fun remove(ids: Collection<Long>) = ids.chunked(CHUNK).forEach { roomImpl.remove(it) }
 
     private fun PendingSheetChangeEntity.toModel() = PendingSheetChange(
         id = id,
+        committedAt = committedAt,
         songId = songId,
         beforeFileName = beforeFileName,
         beforeHasVocals = beforeHasVocals,
@@ -28,6 +29,7 @@ class PendingSheetChangeAndroidDataSource(
     )
 
     private fun PendingSheetChange.toEntity() = PendingSheetChangeEntity(
+        committedAt = committedAt,
         songId = songId,
         beforeFileName = beforeFileName,
         beforeHasVocals = beforeHasVocals,
@@ -36,4 +38,9 @@ class PendingSheetChangeAndroidDataSource(
         afterHasVocals = afterHasVocals,
         afterAltPageCount = afterAltPageCount,
     )
+
+    private companion object {
+        /** Kept under SQLite's oldest bound-parameter limit (999). */
+        const val CHUNK = 500
+    }
 }
