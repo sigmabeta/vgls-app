@@ -41,7 +41,7 @@ interface JvmVglsGraph : ViewModelGraph {
     // The viewer's whole-Sheet decoder (PDFBox), provided at the Compose root as LocalSheetDecoderSource.
     val sheetDecoderSource: DocumentRegionDecoderSource
 
-    // Fed by the window via WindowFocus.TrackWindowFocus; gates JvmNetworkStatusProvider's polling.
+    // Fed by the window via WindowFocus.TrackWindowFocus; gaining focus checks the network at once.
     val windowFocus: WindowFocus
 
     // Started by main with the process: keeps the kept Setlists offline while the app is open.
