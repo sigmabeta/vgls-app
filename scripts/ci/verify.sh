@@ -69,7 +69,7 @@ VERIFY_TASKS=(
   "host-test|gradle|hostTest --continue"
   # The UI specs again with the app's real-time UI timers scaled to 4% (the viewer's 1.5 s bars-hide
   # becomes 60 ms), so a timing race a slow CI runner would hit fails locally too.
-  "ui-scaled|gradle|:vgls:common:uitest:jvmTest -Pvgls.uitest.timerScale=0.04 --rerun-tasks"
+  "ui-scaled|gradle|:vgls:common:uitest:jvmTest -Pvgls.uitest.timerScale=0.04"
   "shared-build|gradle|:apps:jvm:createDistributable"
   # The benchmark variant's own sources (Fixture bindings, restore receiver); the minified APK is not built.
   "benchmark-compile|gradle|:apps:android:compileBenchmarkKotlin"
