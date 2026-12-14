@@ -41,6 +41,7 @@ import com.vgleadsheets.repository.GameRepository
 import com.vgleadsheets.repository.KeptSongs
 import com.vgleadsheets.repository.OfflineRepository
 import com.vgleadsheets.repository.RandomRepository
+import com.vgleadsheets.repository.RealSetlistRepository
 import com.vgleadsheets.repository.SearchRepository
 import com.vgleadsheets.repository.SetlistOfflineRepository
 import com.vgleadsheets.repository.SetlistRepository
@@ -307,7 +308,7 @@ object RepositoryModule {
         setlistDataSource: SetlistDataSource,
         songDataSource: SongDataSource,
         timeProvider: TimeProvider,
-    ): SetlistRepository = SetlistRepository(
+    ): SetlistRepository = RealSetlistRepository(
         setlistDataSource,
         SongLookup(songDataSource::getOneByIdOrNull),
         timeProvider,

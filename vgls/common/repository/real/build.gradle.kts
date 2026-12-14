@@ -10,6 +10,7 @@ kotlin {
     sourceSets {
         named("commonMain") {
             dependencies {
+                api(projects.vgls.common.repository.api)
                 api(projects.vgls.common.model.api)
                 api(libs.sage.common.settings.general)
 

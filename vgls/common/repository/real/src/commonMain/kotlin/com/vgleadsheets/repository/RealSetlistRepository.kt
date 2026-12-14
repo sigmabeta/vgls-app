@@ -21,29 +21,25 @@ fun interface SongLookup {
 }
 
 /**
+ * Room-backed [SetlistRepository].
+ *
  * @param catalogChanges a flow that emits whenever the catalog's Songs change (the highest Song id
  *   does, on any insert or delete). Entries are re-resolved on each emission, so a refresh that drops
  *   or restores a Song turns its entries Unknown or known without reopening the Setlist.
  */
-class SetlistRepository(
+class RealSetlistRepository(
     private val setlistDataSource: SetlistDataSource,
     private val songLookup: SongLookup,
     private val timeProvider: TimeProvider,
     private val catalogChanges: Flow<Long>,
-) {
+) : SetlistRepository {
     private val creating = Mutex()
 
-    /** Every Setlist, most recently updated first. */
-    fun getAll() = setlistDataSource.getAll()
+    override fun getAll(): Flow<List<Setlist>> = setlistDataSource.getAll()
 
-    /** The Setlist with [id], or null once there is none. */
-    fun getSetlist(id: Long) = setlistDataSource.getSetlist(id)
+    override fun getSetlist(id: Long): Flow<Setlist?> = setlistDataSource.getSetlist(id)
 
-    /**
-     * The entries of the Setlist with [setlistId], in running order, with each Song resolved. They are
-     * resolved again whenever either the entry rows or the catalog change.
-     */
-    fun getEntries(setlistId: Long): Flow<List<SetlistEntry>> = combine(
+    override fun getEntries(setlistId: Long): Flow<List<SetlistEntry>> = combine(
         setlistDataSource.getEntries(setlistId),
         catalogChanges,
     ) { entries, _ -> entries }
@@ -52,47 +48,34 @@ class SetlistRepository(
         }
         .distinctUntilChanged()
 
-    /**
-     * Saves a new, empty Setlist named by [defaultName] with the smallest positive number no
-     * existing Setlist's name already uses, and returns its id.
-     */
-    suspend fun createSetlist(defaultName: (Int) -> String): Long = creating.withLock {
+    override suspend fun createSetlist(defaultName: (Int) -> String): Long = creating.withLock {
         insertSetlist(defaultName, firstSongId = null).id
     }
 
-    /**
-     * Saves a new Setlist named as [createSetlist] names it, with [songId] as its only entry, and
-     * returns it. Used when a musician adds a Song to a Setlist that does not exist yet.
-     */
-    suspend fun createSetlistWithSong(
+    override suspend fun createSetlistWithSong(
         songId: Long,
         defaultName: (Int) -> String,
     ): Setlist = creating.withLock {
         insertSetlist(defaultName, firstSongId = songId)
     }
 
-    /** Appends [songId] to the end of the Setlist's running order and marks it updated. */
-    suspend fun addEntry(setlistId: Long, songId: Long) {
+    override suspend fun addEntry(setlistId: Long, songId: Long) {
         setlistDataSource.addEntry(setlistId, songId, now())
     }
 
-    /** Renames the Setlist with [id] to [name] and marks it updated. */
-    suspend fun rename(id: Long, name: String) {
+    override suspend fun rename(id: Long, name: String) {
         setlistDataSource.renameSetlist(id, name, now())
     }
 
-    /** Rewrites the running order of the Setlist with [setlistId] to [entryIdsInOrder]. */
-    suspend fun reorderEntries(setlistId: Long, entryIdsInOrder: List<Long>) {
+    override suspend fun reorderEntries(setlistId: Long, entryIdsInOrder: List<Long>) {
         setlistDataSource.reorderEntries(setlistId, entryIdsInOrder, now())
     }
 
-    /** Removes the single entry [entryId] from the Setlist with [setlistId] and marks it updated. */
-    suspend fun removeEntry(setlistId: Long, entryId: Long) {
+    override suspend fun removeEntry(setlistId: Long, entryId: Long) {
         setlistDataSource.removeEntry(setlistId, entryId, now())
     }
 
-    /** Deletes the Setlist with [id], entries, offline request and all. No Sheet file is deleted. */
-    suspend fun delete(id: Long) {
+    override suspend fun delete(id: Long) {
         setlistDataSource.deleteSetlist(id)
     }
 
