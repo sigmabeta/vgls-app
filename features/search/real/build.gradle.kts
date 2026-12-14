@@ -28,6 +28,7 @@ kotlin {
                 implementation(libs.metrox.viewmodel)
                 implementation(libs.metrox.viewmodel.compose)
                 implementation(libs.sage.common.di)
+                implementation(projects.vgls.common.timers.api)
             }
         }
         named("androidMain") {

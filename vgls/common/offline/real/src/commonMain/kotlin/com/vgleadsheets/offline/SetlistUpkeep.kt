@@ -7,6 +7,7 @@ import com.vgleadsheets.model.RetainedSheet
 import com.vgleadsheets.model.setlist.KeptSetlist
 import com.vgleadsheets.offline.SetlistOfflineStatus.Phase
 import com.vgleadsheets.repository.SetlistOfflineRepository
+import com.vgleadsheets.timers.TimerScale
 import com.vgleadsheets.downloader.SheetCopy
 import com.vgleadsheets.downloader.SheetRetention
 import kotlinx.coroutines.CancellationException
@@ -70,6 +71,7 @@ class SetlistUpkeep(
     private val dispatchers: SageDispatchers,
     private val hatchet: Hatchet,
     private val retryDelay: Duration = DEFAULT_RETRY_DELAY,
+    private val timerScale: TimerScale = TimerScale.Identity,
 ) : SetlistOfflineKeeper {
     private val state = MutableStateFlow<UpkeepState?>(null)
 
@@ -272,7 +274,7 @@ class SetlistUpkeep(
                 if (e is CancellationException) currentCoroutineContext().ensureActive()
                 hatchet.e("Setlist upkeep failed while $what: ${e.message}")
                 if (!retry) return
-                delay(retryDelay)
+                delay(timerScale.scale(retryDelay))
             }
         }
     }

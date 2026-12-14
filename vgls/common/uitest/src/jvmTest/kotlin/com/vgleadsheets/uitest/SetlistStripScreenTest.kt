@@ -12,7 +12,8 @@ import kotlin.test.assertTrue
  * edge carries on into the neighbouring entry's Sheet in the same gesture, and a zoomed pan stays
  * inside the Sheet. In landscape, the Sheets sit side by side with a small gap, and scrolling and
  * zoomed panning cross from one to the next. A Sheet that can't be opened shows Retry and Skip in its
- * place in the strip.
+ * place in the strip; R and S, and the strip's accessibility actions, reach them without taking the
+ * keys from the strip.
  */
 class SetlistStripScreenTest {
     /** Three uniquely named Songs: the first and last with two Pages, the middle one with three. */
@@ -313,6 +314,89 @@ class SetlistStripScreenTest {
         pressViewerKey(ViewerKey.LEFT)
         assertPageFullyVisible(first, page = 1)
         assertTapShowsTitle(first.name, "from ${first.gameName}")
+    }
+
+    @Test
+    fun theRetryKeyOpensAFailedSheetAndTheTurnKeysStillTurn() = runVglsUiTest {
+        val (first, middle, last) = threeSongs()
+        openSetlistOf(first, middle, last)
+        failNextSheetOpensOf(middle)
+        readEntry(first)
+        // On a Sheet that opened, the shortcuts do nothing.
+        pressViewerKey(ViewerKey.SKIP)
+        pressViewerKey(ViewerKey.RETRY)
+        assertViewerFocusedPage(0)
+        pressViewerKey(ViewerKey.RIGHT)
+        assertPageFullyVisible(first, page = 1)
+        pressViewerKey(ViewerKey.RIGHT)
+        assertExistsWhenShown(RETRY)
+
+        pressViewerKey(ViewerKey.RETRY)
+
+        awaitViewer(middle, page = 0)
+        // The strip kept the keys: they Turn on through the Sheet and back over the boundary.
+        pressViewerKey(ViewerKey.RIGHT)
+        assertPageFullyVisible(middle, page = 1)
+        assertViewerFocusedPage(1)
+        repeat(2) { pressViewerKey(ViewerKey.LEFT) }
+        assertPageFullyVisible(first, page = 1)
+    }
+
+    @Test
+    fun theSkipKeyLeavesAFailedSheetOutAndTheTurnKeysStillTurn() = runVglsUiTest {
+        val (first, middle, last) = threeSongs()
+        openSetlistOf(first, middle, last)
+        failNextSheetOpensOf(middle)
+        readEntry(first)
+        repeat(2) { pressViewerKey(ViewerKey.RIGHT) }
+        assertExistsWhenShown(SKIP)
+
+        pressViewerKey(ViewerKey.SKIP)
+
+        assertPageFullyVisible(last, page = 0)
+        assertViewerFocusedPage(0)
+        pressViewerKey(ViewerKey.PAGE_DOWN)
+        assertPageFullyVisible(last, page = 1)
+        repeat(2) { pressViewerKey(ViewerKey.PAGE_UP) }
+        assertPageFullyVisible(first, page = 1)
+    }
+
+    @Test
+    fun theStripOffersRetryAndSkipToScreenReadersOnlyOnAFailedSheet() = runVglsUiTest {
+        val (first, middle, last) = threeSongs()
+        openSetlistOf(first, middle, last)
+        failNextSheetOpensOf(middle)
+        readEntry(first)
+        assertStripAccessibilityActions()
+
+        repeat(2) { pressViewerKey(ViewerKey.RIGHT) }
+        assertExistsWhenShown(RETRY)
+        assertStripAccessibilityActions(RETRY, SKIP)
+
+        performStripAccessibilityAction(RETRY)
+
+        awaitViewer(middle, page = 0)
+        assertStripAccessibilityActions()
+        pressViewerKey(ViewerKey.RIGHT)
+        assertViewerFocusedPage(1)
+    }
+
+    @Test
+    fun aScreenReadersSkipLeavesTheFailedSheetOut() = runVglsUiTest {
+        val (first, middle, last) = threeSongs()
+        openSetlistOf(first, middle, last)
+        failNextSheetOpensOf(middle)
+        readEntry(first)
+        repeat(2) { pressViewerKey(ViewerKey.RIGHT) }
+        assertStripAccessibilityActions(RETRY, SKIP)
+
+        performStripAccessibilityAction(SKIP)
+
+        assertPageFullyVisible(last, page = 0)
+        assertViewerFocusedPage(0)
+        assertStripAccessibilityActions()
+        pressViewerKey(ViewerKey.LEFT)
+        assertPageFullyVisible(first, page = 1)
     }
 
     @Test

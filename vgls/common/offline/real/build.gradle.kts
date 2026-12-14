@@ -17,6 +17,7 @@ kotlin {
                 implementation(libs.sage.common.time)
                 implementation(libs.sage.common.connectivity)
                 implementation(libs.sage.common.coroutines)
+                implementation(projects.vgls.common.timers.api)
             }
         }
         named("jvmTest") {
