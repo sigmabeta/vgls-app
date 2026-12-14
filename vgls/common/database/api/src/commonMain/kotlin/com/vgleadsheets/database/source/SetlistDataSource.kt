@@ -20,6 +20,12 @@ interface SetlistDataSource {
     suspend fun addSetlist(name: String, timeMs: Long): Long
 
     /**
+     * Saves a new Setlist called [name], created and updated at [timeMs], with [firstSongId] as its
+     * entry at position 0 when non-null, in one transaction; returns its id.
+     */
+    suspend fun addSetlistWithEntry(name: String, firstSongId: Long?, timeMs: Long): Long
+
+    /**
      * Appends [songId] to the Setlist with [setlistId], at the end of its running order, and stamps
      * the Setlist as updated at [timeMs]. Returns the new entry's id.
      */
