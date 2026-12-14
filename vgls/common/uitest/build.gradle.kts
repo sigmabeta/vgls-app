@@ -51,6 +51,7 @@ val harnessDependencies: KotlinDependencyHandler.() -> Unit = {
     implementation(projects.features.navbar.real)
 
     // --- The data layer, over the fake API ---
+    implementation(projects.vgls.common.repository.api)
     implementation(projects.vgls.common.repository.real)
     implementation(projects.vgls.common.repository.di)
     implementation(projects.vgls.common.conversion.di)

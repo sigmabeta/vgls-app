@@ -45,8 +45,8 @@ own id as `dataId`, so a repeated Song stays two distinct rows.
 
 ## Dependencies
 
-- `:vgls:common:repository:real` for `SetlistRepository`, the user-content storage. It resolves each
-  entry's Song through a nullable lookup, so a vanished Song never throws.
+- `:vgls:common:repository:api` for `SetlistRepository`, the user-content storage contract. It resolves
+  each entry's Song through a nullable lookup, so a vanished Song never throws.
 - `:vgls:common:offline:api` for `SetlistOfflineKeeper`, Download Setlist's status and actions.
 - `:vgls:common:nav:api` for the routes, `:vgls:common:strings:api` for the text,
   `:vgls:common:analytics:api` for the screen ids.
