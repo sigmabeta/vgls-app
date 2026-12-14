@@ -65,7 +65,14 @@ in both places.
 ./gradlew :vgls:common:uitest:jvmTest -Pvgls.uitest.timerScale=0.04 --rerun-tasks  # scaled timers
 ./gradlew :vgls:common:uitest:assembleAndroidDeviceTest    # builds the device test APK
 ./gradlew :vgls:common:uitest:connectedAndroidDeviceTest   # on a device; -Psage.uitest.actionDelayMs=1500 to watch
+./gradlew deviceTestCompile                                # compiles every module's device-test classes
 ```
+
+`deviceTestCompile` (part of `scripts/ci/verify.sh` and CI) compiles the `androidDeviceTest` tree of
+every module applying `sage.compose.uitest`, without a device. Test dependencies of a mirrored spec
+must be declared on `androidDeviceTest` as well as `jvmTest`; JVM-only unit tests and stubs belong in
+`src/jvmTest/desktop`, which is added only to `jvmTest` and not mirrored. The same task is also
+available per module as `<module>:compileAndroidDeviceTest` / `:assembleAndroidDeviceTest`.
 
 ### Timer scale
 

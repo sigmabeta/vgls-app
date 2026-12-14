@@ -53,7 +53,10 @@ Android (minSdk 26 / compileSdk 37) and desktop JVM (`:apps:jvm`).
     feature.
   - UI specs (the real shell over a Metro test graph with a fake API) live in
     `:vgls:common:uitest`; they run on desktop (`jvmTest`, part of `hostTest`) and on a
-    device from the same files. See its README.
+    device from the same files. A module applying `sage.compose.uitest` mirrors
+    `src/jvmTest/kotlin` onto `androidDeviceTest`, so test dependencies are declared in
+    both and JVM-only unit tests/stubs go in `src/jvmTest/desktop` (added to `jvmTest`
+    only). See its README.
 
 - **List rows render through SAGE's `:common:ui:composables`**; VGLS's own rows/images are
   registered in `VglsRenderers` (`vgls/common/ui/components/api`, installed with `ProvideVglsRenderers`).
@@ -75,11 +78,12 @@ Android (minSdk 26 / compileSdk 37) and desktop JVM (`:apps:jvm`).
 ./gradlew ktlintCheck                   # lint (ktlint via the Gradle plugin; reports per module)
 ./gradlew ktlintFormat                  # auto-fix ktlint findings
 ./gradlew :vgls:android:ui:previews:real:verifyPaparazziDebug   # screenshot tests
+./gradlew deviceTestCompile             # every module's Android device-test classes (no device)
 scripts/ci/verify.sh                    # the full CI-mirroring suite (see below)
 ```
 
 - **`scripts/ci/verify.sh`** runs the same tasks CI does (ktlint, detekt, Paparazzi, a JVM
-  shared build, android-lint, debug APK, the download-page script test), independently (one failure
+  shared build, android-lint, debug APK, the Android device-test compiles, the download-page script test), independently (one failure
   doesn't stop the rest), and collates logs/reports/APK under `build/verification/` with a pass/fail
   summary. Run it before any `git push`, and only push if it reports `OVERALL: PASS`.
   `scripts/ci/verify.sh --list` / `--skip-apps` / `--rerun` / `<task-name>…` scope it.

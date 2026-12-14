@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+
 buildscript {
     repositories {
         google()
@@ -36,4 +38,16 @@ tasks.register("hostTest") {
             // every registered task, including android ones that fail to create outside a real build.
             dependsOn(sub.tasks.withType<Test>().matching { it.name in hostTestTaskNames })
         }
+}
+
+// Android device-test classes for every module that compiles them (`sage.compose.uitest` mirrors its
+// specs onto `androidDeviceTest`). Compile-only: no device or emulator is needed.
+val deviceTestCompileTaskNames = setOf("compileAndroidDeviceTest")
+tasks.register("deviceTestCompile") {
+    group = "verification"
+    description = "Compiles every module's Android device tests (no device needed)."
+    subprojects.forEach { sub ->
+        // Name-based lookup via withType keeps this lazy, as for hostTest above.
+        dependsOn(sub.tasks.withType<KotlinCompile>().matching { it.name in deviceTestCompileTaskNames })
+    }
 }
