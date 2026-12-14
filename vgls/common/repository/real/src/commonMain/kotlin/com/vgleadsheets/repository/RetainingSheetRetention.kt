@@ -41,7 +41,9 @@ import okio.Path
  *   its Song is kept.
  * - [download] and [keepCurrent] fetch through the store, which replaces a file only once the new one
  *   is whole; then they record it and delete the copy it superseded under another name, logging a
- *   delete that fails. When that replaces the copy [open] served, [updatesLanded] says so.
+ *   delete that fails. When that replaces the copy [open] served, [updatesLanded] says so. A copy a
+ *   reader has open (on Windows) is not replaced: the store lands the update beside it as a newer
+ *   version, which its [SheetFileStore.pathOf] then names, and deletes the open copy once released.
  * - [catalogChanged] keeps a kept Song's Sheets through a refresh, marking them outdated, and deletes
  *   the changed Sheets of Songs nobody keeps, as refreshes always did.
  * - [discardUnrenderable] and [sweepOrphans] delete only files no record and no kept or current Song
