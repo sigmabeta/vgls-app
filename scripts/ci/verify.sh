@@ -76,6 +76,9 @@ VERIFY_TASKS=(
   # The :benchmark test module (Scenarios and the device driver glue). Its ktlint and detekt run in the two
   # tasks above, like every module. The minified benchmark APK is not built here.
   "benchmark-module|gradle|:benchmark:compileBenchmarkKotlin"
+  # Every sage.compose.uitest module's Android device-test classes (the specs mirrored onto the device).
+  # Compile-only: no device or emulator needed.
+  "device-test-compile|gradle|deviceTestCompile --continue"
   "apk|gradle|:apps:android:assembleDebug"
   "apk-release|gradle|:apps:android:assembleRelease"
 )

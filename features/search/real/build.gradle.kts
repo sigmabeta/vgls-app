@@ -40,6 +40,9 @@ kotlin {
             }
         }
         named("jvmTest") {
+            // JVM-only unit tests (SearchViewModelTest and its stubs), added to jvmTest only and not
+            // mirrored onto the device by sage.compose.uitest.
+            kotlin.srcDir("src/jvmTest/desktop")
             dependencies {
                 implementation(kotlin("test"))
                 implementation(libs.kotlinx.coroutines.test)
@@ -49,6 +52,13 @@ kotlin {
                 implementation(projects.vgls.common.database.api)
                 implementation(projects.vgls.common.model.api)
                 implementation(projects.vgls.common.repository.real)
+            }
+        }
+        // The plugin mirrors src/jvmTest/kotlin (SearchScreenTest) onto androidDeviceTest, which
+        // declares the spec's shared test fakes again rather than inheriting jvmTest's dependencies.
+        named("androidDeviceTest") {
+            dependencies {
+                implementation(libs.sage.testing.testSupport)
             }
         }
     }
