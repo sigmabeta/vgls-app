@@ -23,13 +23,17 @@ data class SheetVariant(
  * Every part and alternate a Song is kept offline with: each part (Vocals only when the Song has
  * vocals), plain and, when the Song has alternate Pages, alternate.
  */
-fun Song.offlineVariants(): List<SheetVariant> {
+fun Song.offlineVariants(): List<SheetVariant> = offlineVariants(hasVocals, altPageCount)
+
+/** The store files for [offlineVariants]. */
+fun Song.offlineSheetFiles(): List<SheetFile> = offlineSheetFiles(filename, hasVocals, altPageCount)
+
+/** The store files for a Song with this [fileName], [hasVocals] and [altPageCount]. */
+fun offlineSheetFiles(fileName: String, hasVocals: Boolean, altPageCount: Int): List<SheetFile> =
+    offlineVariants(hasVocals, altPageCount).map { SheetFile(fileName, it.part.apiId, it.isAlternate) }
+
+private fun offlineVariants(hasVocals: Boolean, altPageCount: Int): List<SheetVariant> {
     val parts = if (hasVocals) Part.entries else Part.entries.minus(Part.VOCAL)
     val alternates = if (altPageCount > 0) listOf(true, false) else listOf(false)
     return parts.flatMap { part -> alternates.map { SheetVariant(part, it) } }
-}
-
-/** The store files for [offlineVariants]. */
-fun Song.offlineSheetFiles(): List<SheetFile> = offlineVariants().map {
-    SheetFile(fileName = filename, partApiId = it.part.apiId, isAlternate = it.isAlternate)
 }

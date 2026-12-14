@@ -37,6 +37,7 @@ import com.vgleadsheets.conversion.android.datasource.OfflineComposerAndroidData
 import com.vgleadsheets.conversion.android.datasource.OfflineGameAndroidDataSource
 import com.vgleadsheets.conversion.android.datasource.OfflineSongAndroidDataSource
 import com.vgleadsheets.conversion.android.datasource.OfflineUpdateResultAndroidDataSource
+import com.vgleadsheets.conversion.android.datasource.PendingSheetChangeAndroidDataSource
 import com.vgleadsheets.conversion.android.datasource.RetainedSheetAndroidDataSource
 import com.vgleadsheets.conversion.android.datasource.SearchHistoryAndroidDataSource
 import com.vgleadsheets.conversion.android.datasource.SetlistAndroidDataSource
@@ -63,6 +64,7 @@ import com.vgleadsheets.database.android.dao.OfflineComposerRoomDao
 import com.vgleadsheets.database.android.dao.OfflineGameRoomDao
 import com.vgleadsheets.database.android.dao.OfflineSongRoomDao
 import com.vgleadsheets.database.android.dao.OfflineUpdateRoomDao
+import com.vgleadsheets.database.android.dao.PendingSheetChangeRoomDao
 import com.vgleadsheets.database.android.dao.RetainedSheetRoomDao
 import com.vgleadsheets.database.android.dao.SearchHistoryEntryRoomDao
 import com.vgleadsheets.database.android.dao.SetlistRoomDao
@@ -93,6 +95,7 @@ import com.vgleadsheets.database.source.OfflineComposerDataSource
 import com.vgleadsheets.database.source.OfflineGameDataSource
 import com.vgleadsheets.database.source.OfflineSongDataSource
 import com.vgleadsheets.database.source.OfflineUpdateResultDataSource
+import com.vgleadsheets.database.source.PendingSheetChangeDataSource
 import com.vgleadsheets.database.source.RetainedSheetDataSource
 import com.vgleadsheets.database.source.SearchHistoryDataSource
 import com.vgleadsheets.database.source.SetlistDataSource
@@ -356,4 +359,10 @@ object DataSourceModule {
     fun retainedSheetDataSource(
         roomImpl: RetainedSheetRoomDao,
     ): RetainedSheetDataSource = RetainedSheetAndroidDataSource(roomImpl)
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun pendingSheetChangeDataSource(
+        roomImpl: PendingSheetChangeRoomDao,
+    ): PendingSheetChangeDataSource = PendingSheetChangeAndroidDataSource(roomImpl)
 }

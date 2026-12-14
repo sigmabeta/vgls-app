@@ -49,6 +49,26 @@ interface SetlistRoomDao {
     suspend fun delete(id: Long)
 
     /**
+     * Saves a new Setlist called [name] and, when [firstSongId] is non-null, its entry at position 0,
+     * in one transaction, so a failed entry write leaves no empty Setlist behind.
+     */
+    @Transaction
+    suspend fun insertWithEntry(name: String, firstSongId: Long?, timeMs: Long): Long {
+        val id = insert(SetlistEntity(name = name, createdAt = timeMs, updatedAt = timeMs))
+        if (firstSongId != null) {
+            insertEntry(
+                SetlistEntryEntity(
+                    setlistId = id,
+                    songId = firstSongId,
+                    position = 0,
+                )
+            )
+            touch(id, timeMs)
+        }
+        return id
+    }
+
+    /**
      * Appends [songId] at the end of the Setlist's running order and stamps the Setlist updated, in
      * one transaction, so a reader never sees the entry without the bumped [SetlistEntity.updatedAt].
      */

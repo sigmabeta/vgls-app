@@ -32,7 +32,7 @@ object JvmDatabaseModule {
     fun provideVglsDatabase(@Named("workDir") workDir: File): VglsDatabase = Room
         .databaseBuilder<VglsDatabase>(name = File(workDir, "vgls-database").absolutePath)
         .setDriver(BundledSQLiteDriver())
-        .addMigrations(AddIgdbImageIds, AddComposerPhotos)
+        .addMigrations(AddIgdbImageIds, AddComposerPhotos, AddPendingSheetChanges)
         .setQueryCoroutineContext(Dispatchers.IO)
         .build()
 
@@ -51,6 +51,15 @@ object JvmDatabaseModule {
     ) {
         override fun migrate(connection: SQLiteConnection) {
             DatabaseVersions.ADD_COMPOSER_PHOTO_SQL.forEach(connection::execSQL)
+        }
+    }
+
+    private object AddPendingSheetChanges : Migration(
+        DatabaseVersions.ADDED_COMPOSER_PHOTOS,
+        DatabaseVersions.ADDED_PENDING_SHEET_CHANGES,
+    ) {
+        override fun migrate(connection: SQLiteConnection) {
+            DatabaseVersions.ADD_PENDING_SHEET_CHANGES_SQL.forEach(connection::execSQL)
         }
     }
 

@@ -17,8 +17,11 @@ interface RetainedSheetDataSource {
     /** Records [sheet] as its Song's part's last verified copy, replacing the one before. */
     suspend fun record(sheet: RetainedSheet)
 
-    /** Marks every row of these Songs outdated: a newer version of their Sheets is wanted. */
-    suspend fun markOutdated(songIds: Collection<Long>)
+    /**
+     * Marks the rows of these Songs outdated: a newer version of their Sheets is wanted. When
+     * [verifiedBefore] is given, rows verified at or after it are left as they are.
+     */
+    suspend fun markOutdated(songIds: Collection<Long>, verifiedBefore: Long? = null)
 
     /** Forgets the row for this Song's part and alternate. Its file stays where it is. */
     suspend fun removeOne(songId: Long, partApiId: String, isAlternate: Boolean)

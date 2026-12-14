@@ -131,6 +131,23 @@ class UserContentPersistenceTest {
     }
 
     @Test
+    fun aFailedFirstEntryLeavesNoOrphanSetlist() = runBlocking {
+        UserContentStore.open(file).use { it.setlists.getAll().first() }
+        withConnection(file) { connection ->
+            connection.execSQL(
+                "CREATE TRIGGER fail_setlist_entry BEFORE INSERT ON setlist_entry " +
+                    "BEGIN SELECT RAISE(ABORT, 'entry write failed'); END",
+            )
+        }
+
+        UserContentStore.open(file).use { store ->
+            val result = runCatching { store.setlists.createSetlistWithSong(REPEATED_SONG_ID, ::defaultName) }
+            assertTrue("the first entry write should fail", result.isFailure)
+            assertEquals(emptySet<String>(), store.setlists.getAll().first().map { it.name }.toSet())
+        }
+    }
+
+    @Test
     fun renamedReorderedAndRemovedEntriesSurviveARestartAndMarkTheSetlistUpdated() = runBlocking {
         val clock = StepClock()
         val id = UserContentStore.open(file, clock).use { store -> store.setlists.createSetlist(::defaultName) }

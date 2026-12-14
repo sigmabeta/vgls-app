@@ -6,6 +6,8 @@ import com.vgleadsheets.downloader.SheetFileStore
 import com.vgleadsheets.downloader.offlineSheetFiles
 import com.vgleadsheets.model.Song
 import com.vgleadsheets.offline.SetlistOfflineStatus.Phase
+import com.vgleadsheets.database.source.PendingSheetChange
+import com.vgleadsheets.database.source.PendingSheetChangeDataSource
 import com.vgleadsheets.database.source.RetainedSheetDataSource
 import com.vgleadsheets.model.RetainedSheet
 import com.vgleadsheets.repository.SetlistOfflineRepository
@@ -71,6 +73,7 @@ class SetlistUpkeepTest {
         retention = RetainingSheetRetention(
             store = store,
             records = records,
+            pendingChanges = NoPendingChanges,
             protectedSongs = {
                 protectedReads.incrementAndGet()
                 kept.value.flatMapTo(HashSet()) { it.songIds }
@@ -359,6 +362,14 @@ class SetlistUpkeepTest {
         while (store.active.get() > 0) kotlinx.coroutines.delay(5)
     }
 
+    private object NoPendingChanges : PendingSheetChangeDataSource {
+        override suspend fun getAll(): List<PendingSheetChange> = emptyList()
+
+        override suspend fun insert(changes: List<PendingSheetChange>) = Unit
+
+        override suspend fun remove(ids: Collection<Long>) = Unit
+    }
+
     private fun song(id: Long) = Song(
         id = id,
         name = "Song $id",
@@ -541,8 +552,14 @@ private class InMemoryRecords : RetainedSheetDataSource {
         } + sheet
     }
 
-    override suspend fun markOutdated(songIds: Collection<Long>) = rows.update { all ->
-        all.map { if (it.songId in songIds) it.copy(outdated = true) else it }
+    override suspend fun markOutdated(songIds: Collection<Long>, verifiedBefore: Long?) = rows.update { all ->
+        all.map {
+            if (it.songId in songIds && (verifiedBefore == null || it.verifiedAt < verifiedBefore)) {
+                it.copy(outdated = true)
+            } else {
+                it
+            }
+        }
     }
 
     override suspend fun removeOne(songId: Long, partApiId: String, isAlternate: Boolean) = rows.update { all ->

@@ -8,6 +8,7 @@ import com.vgleadsheets.database.android.dao.DbStatisticsRoomDao
 import com.vgleadsheets.database.android.dao.GameAliasRoomDao
 import com.vgleadsheets.database.android.dao.GameRoomDao
 import com.vgleadsheets.database.android.dao.OfflineUpdateRoomDao
+import com.vgleadsheets.database.android.dao.PendingSheetChangeRoomDao
 import com.vgleadsheets.database.android.dao.SongAliasRoomDao
 import com.vgleadsheets.database.android.dao.SongRoomDao
 import com.vgleadsheets.database.android.dao.TagKeyRoomDao
@@ -18,6 +19,7 @@ import com.vgleadsheets.database.android.enitity.ComposerEntity
 import com.vgleadsheets.database.android.enitity.GameAliasEntity
 import com.vgleadsheets.database.android.enitity.GameEntity
 import com.vgleadsheets.database.android.enitity.OfflineUpdateResultEntity
+import com.vgleadsheets.database.android.enitity.PendingSheetChangeEntity
 import com.vgleadsheets.database.android.enitity.SongAliasEntity
 import com.vgleadsheets.database.android.enitity.SongEntity
 import com.vgleadsheets.database.android.enitity.TagKeyEntity
@@ -39,9 +41,10 @@ import com.vgleadsheets.database.android.join.SongTagValueJoin
         GameAliasEntity::class,
         TagKeyEntity::class,
         TagValueEntity::class,
-        ComposerAliasEntity::class
+        ComposerAliasEntity::class,
+        PendingSheetChangeEntity::class
     ],
-    version = DatabaseVersions.ADDED_COMPOSER_PHOTOS,
+    version = DatabaseVersions.ADDED_PENDING_SHEET_CHANGES,
 )
 abstract class VglsDatabase : RoomDatabase() {
     abstract fun composerAliasDao(): ComposerAliasRoomDao
@@ -50,6 +53,7 @@ abstract class VglsDatabase : RoomDatabase() {
     abstract fun gameAliasDao(): GameAliasRoomDao
     abstract fun gameDao(): GameRoomDao
     abstract fun offlineUpdateDao(): OfflineUpdateRoomDao
+    abstract fun pendingSheetChangeDao(): PendingSheetChangeRoomDao
     abstract fun songDao(): SongRoomDao
     abstract fun songAliasDao(): SongAliasRoomDao
     abstract fun tagKeyDao(): TagKeyRoomDao

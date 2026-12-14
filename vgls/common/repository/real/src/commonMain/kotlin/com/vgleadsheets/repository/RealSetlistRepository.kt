@@ -87,8 +87,7 @@ class RealSetlistRepository(
     ): Setlist {
         val name = uniqueDefaultName(setlistDataSource.getAllNames().toSet(), defaultName)
         val now = timeProvider.now().toEpochMilliseconds()
-        val id = setlistDataSource.addSetlist(name, now)
-        firstSongId?.let { setlistDataSource.addEntry(id, it, now) }
+        val id = setlistDataSource.addSetlistWithEntry(name, firstSongId, now)
         return Setlist(id = id, name = name, createdAt = now, updatedAt = now)
     }
 }

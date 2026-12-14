@@ -69,6 +69,25 @@ object DatabaseVersions {
         "ALTER TABLE composer ADD COLUMN metadataPhotoSourceUrl TEXT",
     )
 
+    /**
+     *  - Added the "pending_sheet_change" table: catalog changes waiting for Sheet retention.
+     */
+    const val ADDED_PENDING_SHEET_CHANGES = 20
+
+    /** The table added in [ADDED_PENDING_SHEET_CHANGES], shared by the android and desktop migrations. */
+    val ADD_PENDING_SHEET_CHANGES_SQL = listOf(
+        "CREATE TABLE IF NOT EXISTS `pending_sheet_change` (" +
+            "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+            "`committedAt` INTEGER NOT NULL, " +
+            "`songId` INTEGER NOT NULL, " +
+            "`beforeFileName` TEXT NOT NULL, " +
+            "`beforeHasVocals` INTEGER NOT NULL, " +
+            "`beforeAltPageCount` INTEGER NOT NULL, " +
+            "`afterFileName` TEXT NOT NULL, " +
+            "`afterHasVocals` INTEGER NOT NULL, " +
+            "`afterAltPageCount` INTEGER NOT NULL)",
+    )
+
     // Doesn't need to be changed.
     val WITHOUT_MIGRATION = (1 until ADDED_PLAY_COUNTS).toList().toIntArray()
 }

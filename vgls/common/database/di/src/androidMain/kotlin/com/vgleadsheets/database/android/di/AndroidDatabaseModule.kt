@@ -55,6 +55,7 @@ object AndroidDatabaseModule {
             Migrations.AddSongModifiedTimes,
             Migrations.AddIgdbImageIds,
             Migrations.AddComposerPhotos,
+            Migrations.AddPendingSheetChanges,
         )
         .fallbackToDestructiveMigrationFrom(dropAllTables = true, *DatabaseVersions.WITHOUT_MIGRATION)
         .build()

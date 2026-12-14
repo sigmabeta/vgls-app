@@ -35,7 +35,7 @@ import java.io.File
  * left as a single clean database: rollback-journal mode, closed, no -wal/-shm/-journal beside it.
  */
 object FixtureDatabaseWriter {
-    const val CATALOG_SCHEMA_VERSION = DatabaseVersions.ADDED_COMPOSER_PHOTOS
+    const val CATALOG_SCHEMA_VERSION = DatabaseVersions.ADDED_PENDING_SHEET_CHANGES
     const val USER_CONTENT_SCHEMA_VERSION = UserContentDatabaseVersions.ADDED_RETAINED_SHEETS
 
     fun write(catalog: FixtureCatalog, directory: File) {

@@ -31,6 +31,9 @@ class SetlistAndroidDataSource(
         SetlistEntity(name = name, createdAt = timeMs, updatedAt = timeMs)
     )
 
+    override suspend fun addSetlistWithEntry(name: String, firstSongId: Long?, timeMs: Long) =
+        roomImpl.insertWithEntry(name, firstSongId, timeMs)
+
     override suspend fun addEntry(setlistId: Long, songId: Long, timeMs: Long) =
         roomImpl.appendEntry(setlistId, songId, timeMs)
 
