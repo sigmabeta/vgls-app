@@ -20,6 +20,7 @@ import com.vgleadsheets.database.source.PendingSheetChangeDataSource
 import com.vgleadsheets.downloader.SheetFetcher
 import com.vgleadsheets.downloader.SheetFile
 import com.vgleadsheets.downloader.SheetFileStore
+import com.vgleadsheets.downloader.SongChange
 import com.vgleadsheets.downloader.StorageDirectoryProvider
 import com.vgleadsheets.downloader.VerifiedSheetFileStore
 import com.vgleadsheets.model.Part
@@ -38,21 +39,25 @@ import com.vgleadsheets.offline.SetlistUpkeep
 import com.vgleadsheets.repository.SetlistOfflineRepository
 import com.vgleadsheets.repository.SongFileNames
 import com.vgleadsheets.repository.SongLookup
+import com.vgleadsheets.testing.OpenFilesFileSystem
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withTimeout
 import net.sigmabeta.sage.connectivity.NetworkStatus
 import net.sigmabeta.sage.connectivity.NetworkStatusProvider
 import net.sigmabeta.sage.coroutines.SageDispatchers
 import net.sigmabeta.sage.logging.BasicHatchet
 import okio.BufferedSink
 import okio.FileSystem
-import okio.ForwardingFileSystem
 import okio.Path
 import okio.Path.Companion.toOkioPath
 import java.io.Closeable
@@ -157,6 +162,28 @@ class RetentionRig(root: File) : Closeable {
     suspend fun refresh(retention: SheetRetention = this.retention) {
         check(updater(retention).refresh().first()) { "The catalog refresh did not complete." }
         refreshes.update { it + 1 }
+    }
+
+    /**
+     * Starts a catalog refresh against the [publish]ed digest and cancels it once it has committed,
+     * before it hands the Songs it changed to [retention]: the changes are left recorded as pending.
+     */
+    suspend fun cancelRefreshAfterCommit() {
+        val committed = CompletableDeferred<Unit>()
+        val held = CompletableDeferred<Unit>()
+        val retention = retention
+        val heldRetention = object : SheetRetention by retention {
+            override suspend fun catalogChanged(changes: List<SongChange>) {
+                committed.complete(Unit)
+                held.await()
+                retention.catalogChanged(changes)
+            }
+        }
+        coroutineScope {
+            val refresh = async(Dispatchers.IO) { refresh(heldRetention) }
+            withTimeout(COMMIT_AWAIT_MS) { committed.await() }
+            refresh.cancelAndJoin()
+        }
     }
 
     /** The kept Setlists' upkeep as the apps build it, always online and gated by [foreground]. */
@@ -374,24 +401,12 @@ class RetentionRig(root: File) : Closeable {
         }
     }
 
-    /** Refuses, as Windows does, to move a file onto or from a path in [open], or to delete one. */
-    class OpenFilesFileSystem(delegate: FileSystem) : ForwardingFileSystem(delegate) {
-        val open: MutableSet<Path> = ConcurrentHashMap.newKeySet()
-
-        override fun atomicMove(source: Path, target: Path) {
-            if (source in open || target in open) throw IOException("$target is open in another process.")
-            super.atomicMove(source, target)
-        }
-
-        override fun delete(path: Path, mustExist: Boolean) {
-            if (path in open) throw IOException("$path is open in another process.")
-            super.delete(path, mustExist)
-        }
-    }
-
     companion object {
         const val GAME_ID = 2L
         const val GAME_NAME = "Game"
+
+        /** How long [cancelRefreshAfterCommit] waits for the refresh to commit. */
+        const val COMMIT_AWAIT_MS = 10_000L
 
         /**
          * A Song with no vocals: kept offline as one Sheet per instrument part, and one more for each

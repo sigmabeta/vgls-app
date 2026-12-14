@@ -243,4 +243,5 @@ dependencies {
 
     testImplementation(libs.junit4)
     testImplementation(libs.sage.testing.testSupport)
+    testImplementation(projects.vgls.common.testing)
 }

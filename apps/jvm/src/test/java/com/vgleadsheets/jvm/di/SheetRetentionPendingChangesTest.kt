@@ -1,17 +1,9 @@
 package com.vgleadsheets.jvm.di
 
-import com.vgleadsheets.downloader.SheetRetention
-import com.vgleadsheets.downloader.SongChange
 import com.vgleadsheets.jvm.di.RetentionRig.Companion.apiSong
 import com.vgleadsheets.jvm.di.RetentionRig.Companion.partC
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -35,11 +27,11 @@ class SheetRetentionPendingChangesTest {
             rig.retention.keepCurrent(SONG_ID, sheet)
             rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 3, lastModified = V2))
             rig.server.pages[OLD_FILE] = 3
-            cancelRefreshAfterCommit(rig)
+            rig.cancelRefreshAfterCommit()
             rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 4, lastModified = V3))
             rig.server.pages[OLD_FILE] = 4
             rig.failNextPendingRead = true
-            cancelRefreshAfterCommit(rig)
+            rig.cancelRefreshAfterCommit()
 
             val pending = rig.pendingSheetChangeRows()
             assertEquals(2, pending.size)
@@ -122,27 +114,7 @@ class SheetRetentionPendingChangesTest {
         }
     }
 
-    /** Runs a refresh until its catalog commit has happened, then cancels it before bookkeeping ends. */
-    private suspend fun cancelRefreshAfterCommit(rig: RetentionRig) {
-        val committed = CompletableDeferred<Unit>()
-        val held = CompletableDeferred<Unit>()
-        val retention = rig.retention
-        val heldRetention = object : SheetRetention by retention {
-            override suspend fun catalogChanged(changes: List<SongChange>) {
-                committed.complete(Unit)
-                held.await()
-                retention.catalogChanged(changes)
-            }
-        }
-        coroutineScope {
-            val refresh = async(Dispatchers.IO) { rig.refresh(heldRetention) }
-            withTimeout(AWAIT_MS) { committed.await() }
-            refresh.cancelAndJoin()
-        }
-    }
-
     private companion object {
-        const val AWAIT_MS = 10_000L
         const val SONG_ID = 7L
         const val OLD_FILE = "Game - Tune"
         const val NEW_FILE = "Game - Tune (Revised)"
