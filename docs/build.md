@@ -53,7 +53,8 @@ Run the desktop app (Compose Multiplatform, JVM):
 ## Checks
 
 `scripts/ci/verify.sh` runs the same checks CI does (ktlint, detekt, Paparazzi screenshot tests, the
-desktop build, Android lint and a debug APK) and prints a pass/fail summary.
+desktop build, Android lint, the Android device-test compiles and a debug APK) and prints a
+pass/fail summary.
 
 ```sh
 scripts/ci/verify.sh

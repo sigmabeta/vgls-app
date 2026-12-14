@@ -163,13 +163,14 @@ jobs:
           lfs: 'false'
       # Debug build only — no signing/google-services secrets needed; the signed release APK/bundle is
       # built and published to Google Play by the release workflow (release.yml). One Gradle invocation
-      # for all three: assembleDebug, plus compile-only builds of the benchmark variant (its own Fixture
-      # bindings and restore receiver) and of the :benchmark test module (Scenarios, driver glue) —
-      # sources no other job compiles. A second `./gradlew` would pay the configuration again. Nothing
-      # assembles the minified benchmark APK or runs on a device in CI, and both modules' ktlint and
-      # detekt run in the static-analysis job with every module's.
-      - name: Assemble debug APK and compile benchmark sources
-        run: ./gradlew :apps:android:assembleDebug :apps:android:compileBenchmarkKotlin :benchmark:compileBenchmarkKotlin --build-cache --no-daemon --max-workers=4
+      # for all four: assembleDebug, compile-only builds of the benchmark variant (its own Fixture
+      # bindings and restore receiver), the :benchmark test module (Scenarios, driver glue), and every
+      # sage.compose.uitest module's Android device-test classes (root `deviceTestCompile`) — sources no
+      # other job compiles. A second `./gradlew` would pay the configuration again. Nothing assembles the
+      # minified benchmark APK or runs on a device in CI, and both modules' ktlint and detekt run in the
+      # static-analysis job with every module's.
+      - name: Assemble debug APK and compile benchmark and device-test sources
+        run: ./gradlew :apps:android:assembleDebug :apps:android:compileBenchmarkKotlin :benchmark:compileBenchmarkKotlin deviceTestCompile --build-cache --no-daemon --max-workers=4
       - uses: actions/upload-artifact@v4
         with:
           name: debug-apk
