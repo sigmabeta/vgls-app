@@ -207,7 +207,7 @@ class DbUpdater(
             dbSongMap[song.id]?.takeIf { it != song }?.let { SongChange(before = it, after = song) }
         }
 
-        // No sweep may run between the commit and the retention recording the old Sheets it keeps.
+        // No sweep may delete a file between the commit and the retention recording the old Sheets it keeps.
         sheetRetention.catalogChanging {
             transactionRunner.inTransaction {
                 songDataSource.remove(removedSongs.toList())

@@ -15,15 +15,15 @@ import com.vgleadsheets.downloader.offlineSheetFiles
 import com.vgleadsheets.model.RetainedSheet
 import com.vgleadsheets.model.Song
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.time.TimeProvider
@@ -51,8 +51,13 @@ import okio.Path
  * they serve and protect its copies again if it is kept again. Readability is
  * the store's [SheetFileStore.isReadable], blocking file IO, so call from a disk dispatcher.
  *
+ * Nothing here takes a lock. Its bookkeeping (the Sheets being downloaded or kept, the background
+ * updates and their backoff, the refreshes under way) is touched only on [confined], and holds only
+ * the work under way and the failures still backing off.
+ *
  * @param updates runs the updates [open] starts in the background; it must outlive the screens that
  *   open Sheets and run on a disk dispatcher.
+ * @param confined runs the bookkeeping, one coroutine at a time (`limitedParallelism(1)`).
  */
 class RetainingSheetRetention(
     private val store: SheetFileStore,
@@ -62,17 +67,16 @@ class RetainingSheetRetention(
     private val timeProvider: TimeProvider,
     private val hatchet: Hatchet,
     private val updates: CoroutineScope,
+    private val confined: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
 ) : SheetRetention {
-    /** Held by a refresh between its commit and [catalogChanged], and by [sweepOrphans]. */
-    private val catalogLock = Mutex()
-    private val lockGuard = Mutex()
-    private val sheetLocks = HashMap<RetainedSheet, Mutex>()
+    /** Each Sheet's downloads and keeps, one at a time, whatever its file name. */
+    private val sheetTurns = Turns<RetainedSheet>(confined)
 
-    /** The Sheets [open] is updating in the background, guarded by [lockGuard]. */
-    private val updating = HashSet<RetainedSheet>()
+    /** The Sheets [open] is updating in the background, and those whose update failed lately. */
+    private val claims = UpdateClaims<RetainedSheet>(UPDATE_BACKOFF_MS)
 
-    /** When each Sheet's last background download failed (epoch millis), guarded by [lockGuard]. */
-    private val failedUpdates = HashMap<RetainedSheet, Long>()
+    /** The refreshes between their commit and [catalogChanged] returning. */
+    private val refreshes = CatalogRefreshes()
 
     private val landed = MutableSharedFlow<Long>(
         extraBufferCapacity = LANDED_BUFFER,
@@ -132,19 +136,14 @@ class RetainingSheetRetention(
     private fun updateInBackground(songId: Long, file: SheetFile, beforeDownload: () -> Unit) {
         val key = sheetKey(songId, file)
         updates.launch {
-            if (!claimUpdate(key)) return@launch
+            val owner = Any()
             try {
-                update(songId, file, key, beforeDownload)
+                val now = now()
+                if (bookkeeping { claims.claim(key, owner, now) }) update(songId, file, key, beforeDownload)
             } finally {
-                withContext(NonCancellable) { lockGuard.withLock { updating.remove(key) } }
+                bookkeeping { claims.finish(key, owner) }
             }
         }
-    }
-
-    private suspend fun claimUpdate(key: RetainedSheet): Boolean = lockGuard.withLock {
-        val failed = failedUpdates[key]
-        val backingOff = failed != null && now() - failed < UPDATE_BACKOFF_MS
-        !backingOff && updating.add(key)
     }
 
     /**
@@ -157,10 +156,11 @@ class RetainingSheetRetention(
         if (!allowed) return
         try {
             keepCurrent(songId, file)
-            lockGuard.withLock { failedUpdates.remove(key) }
+            bookkeeping { claims.succeeded(key) }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            lockGuard.withLock { failedUpdates[key] = now() }
+            val now = now()
+            bookkeeping { claims.failed(key, now) }
             hatchet.w("Couldn't update $file, so its older copy stays: ${e.message}")
         }
     }
@@ -183,7 +183,7 @@ class RetainingSheetRetention(
      */
     override suspend fun keptSongIds(): Set<Long> = protectedSongs.songIds()
 
-    override suspend fun download(songId: Long, file: SheetFile, kept: Set<Long>?) = lockedSheet(songId, file) {
+    override suspend fun download(songId: Long, file: SheetFile, kept: Set<Long>?) = inTurn(songId, file) {
         val before = recordOf(songId, file)
         store.download(file)
         verified(songId, file, before, kept)
@@ -194,7 +194,7 @@ class RetainingSheetRetention(
      * missing or outdated; returns true when it downloaded. A current copy downloaded before it was
      * recorded is recorded now. Throws, keeping the old copy, when the download fails.
      */
-    override suspend fun keepCurrent(songId: Long, file: SheetFile, kept: Set<Long>?): Boolean = lockedSheet(
+    override suspend fun keepCurrent(songId: Long, file: SheetFile, kept: Set<Long>?): Boolean = inTurn(
         songId,
         file,
     ) {
@@ -241,7 +241,7 @@ class RetainingSheetRetention(
      * document's end (the renderer's [IllegalArgumentException]) says nothing about the file: a
      * retained copy can have fewer Pages than the catalog. A kept Song's current Sheet, or a file a
      * kept Song's record names, stays: the store replaces an unreadable one when it next downloads
-     * it, and deleting it could lose the only copy. That is decided under the file's lock in the
+     * it, and deleting it could lose the only copy. That is decided in the file's turn in the
      * store; while a download of it is under way, nothing is deleted and the next failure decides.
      */
     override suspend fun discardUnrenderable(path: Path, cause: Throwable): Boolean {
@@ -254,27 +254,40 @@ class RetainingSheetRetention(
 
     private suspend fun SheetFile.isCurrentFor(kept: Set<Long>) = fileNames.songsUsing(fileName).any { it in kept }
 
-    /**
-     * Holds the catalog lock, so no refresh is between its commit and [catalogChanged]. Lists the
-     * store before reading the catalog and the records, so a file that lands meanwhile under a name
-     * just added is either not listed or named by then; and checks each orphan again under its lock
-     * in the store, so one that its Song, kept again meanwhile, names is not deleted. An orphan a
-     * download holds is left for the next sweep, so no refresh waits behind that download.
-     */
-    override suspend fun <T> catalogChanging(block: suspend () -> T): T = catalogLock.withLock { block() }
-
-    override suspend fun sweepOrphans() {
-        catalogLock.withLock {
-            val stored = store.storedFiles()
-            val current = fileNames.all()
-            if (current.isEmpty()) return
-            // A released Song's records keep nothing: it may be kept again, but its copies may go.
-            val kept = protectedSongs.songIds()
-            val named = records.getAll().first().filter { it.songId in kept }.mapTo(HashSet()) { it.fileName }
-            stored.filterNot { it.fileName in current || it.fileName in named }.forEach { orphan ->
-                deleteOrLog(orphan, waiting = false) { orphan.isOrphan() }
-            }
+    /** Notes the refresh as under way while [block] runs, so [sweepOrphans] deletes nothing meanwhile. */
+    override suspend fun <T> catalogChanging(block: suspend () -> T): T {
+        try {
+            bookkeeping { refreshes.begin() }
+            return block()
+        } finally {
+            bookkeeping { refreshes.end() }
         }
+    }
+
+    /**
+     * Lists the store before reading the catalog and the records, so a file that lands meanwhile
+     * under a name just added is either not listed or named by then; and checks each orphan again in
+     * its turn in the store, so one that its Song, kept again meanwhile, names is not deleted. That
+     * check deletes nothing while a refresh is between its commit and [catalogChanged], or when one
+     * began during it, since the catalog may no longer name a file whose record is not written yet.
+     * An orphan a download holds is left for the next sweep, and no refresh waits for a sweep.
+     */
+    override suspend fun sweepOrphans() {
+        val stored = store.storedFiles()
+        val current = fileNames.all()
+        if (current.isEmpty()) return
+        // A released Song's records keep nothing: it may be kept again, but its copies may go.
+        val kept = protectedSongs.songIds()
+        val named = records.getAll().first().filter { it.songId in kept }.mapTo(HashSet()) { it.fileName }
+        stored.filterNot { it.fileName in current || it.fileName in named }.forEach { orphan ->
+            deleteOrLog(orphan, waiting = false) { orphan.isOrphanWithNoRefresh() }
+        }
+    }
+
+    /** [isOrphan], asked while no refresh is under way, and with none beginning until it answers. */
+    private suspend fun SheetFile.isOrphanWithNoRefresh(): Boolean {
+        val before = bookkeeping { refreshes.quiet() } ?: return false
+        return isOrphan() && bookkeeping { refreshes.quiet() } == before
     }
 
     /** Forgets the records of the parts and alternates [change] took from its Song. */
@@ -329,10 +342,14 @@ class RetainingSheetRetention(
      * alternate runs, so the record it reads first is still the record when it writes its own and
      * deletes the copy that one superseded.
      */
-    private suspend fun <T> lockedSheet(songId: Long, file: SheetFile, block: suspend () -> T): T {
-        val lock = lockGuard.withLock { sheetLocks.getOrPut(sheetKey(songId, file)) { Mutex() } }
-        return lock.withLock { block() }
-    }
+    private suspend fun <T> inTurn(songId: Long, file: SheetFile, block: suspend () -> T): T =
+        sheetTurns.take(sheetKey(songId, file), block)
+
+    /**
+     * Runs [action] on [confined] to the end even when the caller is cancelled, so the bookkeeping
+     * never stops half-way. The caller may still see a [CancellationException] afterwards.
+     */
+    private suspend fun <T> bookkeeping(action: () -> T): T = withContext(NonCancellable + confined) { action() }
 
     /** Names [songId]'s Sheet for [file]'s part and alternate, whatever its file name. */
     private fun sheetKey(songId: Long, file: SheetFile) =
