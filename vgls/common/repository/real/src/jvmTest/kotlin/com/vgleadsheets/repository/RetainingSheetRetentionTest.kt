@@ -1,5 +1,7 @@
 package com.vgleadsheets.repository
 
+import com.vgleadsheets.database.source.PendingSheetChange
+import com.vgleadsheets.database.source.PendingSheetChangeDataSource
 import com.vgleadsheets.database.source.RetainedSheetDataSource
 import com.vgleadsheets.downloader.SheetFile
 import com.vgleadsheets.downloader.SheetFileStore
@@ -43,6 +45,7 @@ class RetainingSheetRetentionTest {
                 override suspend fun songsNaming(fileName: String, partApiId: String, isAlternate: Boolean) =
                     emptySet<Long>()
             },
+            pendingChanges = stub<PendingSheetChangeDataSource>(fallback = unused),
             protectedSongs = { (1L..KEPT_SONGS).toSet() },
             fileNames = object : CatalogFileNames {
                 override suspend fun all(): Set<String> = emptySet<String>().also { catalogReads += "all" }
@@ -218,6 +221,7 @@ class RetainingSheetRetentionTest {
                     records.value -= gone.toSet()
                 }
             },
+            pendingChanges = NoPendingChanges,
             protectedSongs = {
                 keptReads++
                 if (answers.size > 1) answers.removeFirst() else answers.first()
@@ -274,6 +278,7 @@ class RetainingSheetRetentionTest {
                 override suspend fun songsNaming(fileName: String, partApiId: String, isAlternate: Boolean) =
                     records.value.filter { it.fileName == fileName }.mapTo(HashSet()) { it.songId }
             },
+            pendingChanges = NoPendingChanges,
             protectedSongs = { setOf(KEPT_SONGS) },
             fileNames = object : CatalogFileNames {
                 override suspend fun all() = setOf("Game - New")
@@ -332,6 +337,15 @@ class RetainingSheetRetentionTest {
     }
 
     private suspend fun <T> Deferred<T>.awaitPromptly(): T = withTimeout(PROMPT_MS) { await() }
+
+    /** No catalog change waiting to be applied. */
+    private object NoPendingChanges : PendingSheetChangeDataSource {
+        override suspend fun getAll() = emptyList<PendingSheetChange>()
+
+        override suspend fun insert(changes: List<PendingSheetChange>) = Unit
+
+        override suspend fun remove(ids: Collection<Long>) = Unit
+    }
 
     private companion object {
         const val KEPT_SONGS = 20L

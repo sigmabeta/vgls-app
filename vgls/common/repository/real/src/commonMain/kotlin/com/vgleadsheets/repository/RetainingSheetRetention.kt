@@ -1,5 +1,6 @@
 package com.vgleadsheets.repository
 
+import com.vgleadsheets.database.source.PendingSheetChangeDataSource
 import com.vgleadsheets.database.source.RetainedSheetDataSource
 import com.vgleadsheets.downloader.ProtectedSongs
 import com.vgleadsheets.downloader.SheetCopy
@@ -11,9 +12,7 @@ import com.vgleadsheets.downloader.SheetSourceType
 import com.vgleadsheets.downloader.SongChange
 import com.vgleadsheets.downloader.file
 import com.vgleadsheets.downloader.sameSheetAs
-import com.vgleadsheets.downloader.offlineSheetFiles
 import com.vgleadsheets.model.RetainedSheet
-import com.vgleadsheets.model.Song
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -66,6 +65,7 @@ import okio.Path
 class RetainingSheetRetention(
     private val store: SheetFileStore,
     private val records: RetainedSheetDataSource,
+    private val pendingChanges: PendingSheetChangeDataSource,
     private val protectedSongs: ProtectedSongs,
     private val fileNames: CatalogFileNames,
     private val timeProvider: TimeProvider,
@@ -81,6 +81,9 @@ class RetainingSheetRetention(
 
     /** The refreshes between their commit and [catalogChanged] returning. */
     private val refreshes = CatalogRefreshes()
+
+    /** Applying [pendingChanges], one refresh or sweep at a time, so none applies a change twice. */
+    private val pendingTurn = Turns<Unit>(confined)
 
     private val landed = MutableSharedFlow<Long>(
         extraBufferCapacity = LANDED_BUFFER,
@@ -215,27 +218,27 @@ class RetainingSheetRetention(
     }
 
     /**
-     * A refresh changed these Songs ([SongChange.before] as they were, [SongChange.after] as they
-     * are). A kept Song's Sheets stay where they are, recorded as outdated (adopting any readable one
-     * not yet recorded), and the records of parts or alternates it no longer has are forgotten; a
-     * Song nobody keeps loses its Sheets under both names, unless a kept Song's record still names
-     * the file.
+     * A refresh changed these Songs ([SongChange.beforeFileName] and its variants as they were,
+     * [SongChange.afterFileName] and its variants as they are). A kept Song's Sheets stay where they
+     * are, recorded as outdated (adopting any readable one not yet recorded), and the records of
+     * parts or alternates it no longer has are forgotten; a Song nobody keeps loses its Sheets under
+     * both names, unless a kept Song's record still names the file.
      */
     override suspend fun catalogChanged(changes: List<SongChange>) {
         if (changes.isEmpty()) return
         val kept = protectedSongs.songIds()
         val all = records.getAll().first()
-        val (keptChanges, unkeptChanges) = changes.partition { it.after.id in kept }
+        val (keptChanges, unkeptChanges) = changes.partition { it.songId in kept }
 
-        keptChanges.forEach { change -> adoptUnrecorded(change.before, all) }
-        records.markOutdated(keptChanges.map { it.after.id })
+        keptChanges.forEach { change -> adoptUnrecorded(change.songId, change.beforeFiles, all) }
+        records.markOutdated(keptChanges.map { it.songId })
         keptChanges.forEach { change -> forgetDroppedVariants(change, all) }
 
-        val unkeptIds = unkeptChanges.mapTo(HashSet()) { it.after.id }
+        val unkeptIds = unkeptChanges.mapTo(HashSet()) { it.songId }
         records.remove(unkeptIds)
         val stillNamed = all.filter { it.songId in kept }.mapTo(HashSet()) { it.fileName }
         unkeptChanges
-            .flatMapTo(LinkedHashSet()) { listOf(it.before.filename, it.after.filename) }
+            .flatMapTo(LinkedHashSet()) { listOf(it.beforeFileName, it.afterFileName) }
             .minus(stillNamed)
             .forEach(store::deleteAll)
     }
@@ -260,12 +263,16 @@ class RetainingSheetRetention(
 
     /**
      * Notes the refresh as under way while [block] runs, so [sweepOrphans] deletes nothing meanwhile,
-     * and tells [protectedSongs] the catalog is changing. Once [block] returns, the refresh has
-     * completed: [forgetReleased] forgets the records of the Songs nobody keeps then.
+     * and tells [protectedSongs] the catalog is changing. First it applies the changes earlier
+     * refreshes committed but did not finish, unless another refresh or a sweep is applying them
+     * (the changes [block] commits are applied in [applyingPendingChanges] then, after those). Once
+     * [block] returns, the refresh has completed: [forgetReleased] forgets the records of the Songs
+     * nobody keeps then. No refresh waits for another.
      */
     override suspend fun <T> catalogChanging(block: suspend () -> T): T {
         try {
             bookkeeping { refreshes.begin() }
+            pendingTurn.takeIfFree(Unit) { applyPendingChanges() }
             val result = protectedSongs.catalogChanging(block)
             forgetReleased()
             return result
@@ -273,6 +280,13 @@ class RetainingSheetRetention(
             bookkeeping { refreshes.end() }
         }
     }
+
+    /**
+     * Runs [block] in the pending changes' turn, after any refresh or sweep applying them, so each
+     * pending change is applied once and in the order it was committed. The turn guards only that
+     * bookkeeping: no catalog write or network call runs in it.
+     */
+    override suspend fun <T> applyingPendingChanges(block: suspend () -> T): T = pendingTurn.take(Unit, block)
 
     /**
      * Forgets the records of the Songs nobody keeps now. It holds the turns of a batch of their
@@ -325,12 +339,22 @@ class RetainingSheetRetention(
      *
      * So the sweep first waits for the refreshes under way to end, and once more for those that
      * made it skip a file, then sweeps again; a file skipped twice is left for the next sweep. An
-     * orphan a download holds is left for the next sweep too, and no refresh waits for a sweep.
+     * orphan a download holds is left for the next sweep too, and no refresh waits for a sweep's
+     * look at the files.
+     *
+     * Each pass first applies the pending changes an earlier refresh committed but did not finish,
+     * in their turn ([applyingPendingChanges]); a refresh applying its own then waits for that
+     * bookkeeping only. When a refresh holds the turn, the pass counts as skipped. When a change
+     * cannot be applied, the sweep stops, deleting nothing.
      */
     override suspend fun sweepOrphans() {
         repeat(SWEEP_PASSES) {
             refreshes.underWay.first { it == 0 }
-            if (!sweepOnce()) return
+            when (pendingTurn.takeIfFree(Unit) { applyPendingChanges() }) {
+                null -> Unit
+                false -> return
+                true -> if (!sweepOnce()) return
+            }
         }
     }
 
@@ -371,20 +395,43 @@ class RetainingSheetRetention(
 
     private enum class Orphaned { YES, NO, UNKNOWN }
 
+    /**
+     * Applies pending catalog changes recorded with earlier catalog commits, oldest first, clearing
+     * each batch once applied; call it holding [pendingTurn]. Returns false when a batch could not
+     * be applied.
+     */
+    @Suppress("TooGenericExceptionCaught") // a failed bookkeeping pass is retried on the next resume
+    private suspend fun applyPendingChanges(): Boolean {
+        val pending = pendingChanges.getAll()
+        for (batch in pending.distinctSongBatches()) {
+            val applied = try {
+                catalogChanged(batch.map { it.toSongChange() })
+                true
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                hatchet.e("Failed to update cached PDFs: ${e.message}")
+                false
+            }
+            if (!applied) return false
+            pendingChanges.remove(batch.map { it.id })
+        }
+        return true
+    }
+
     /** Forgets the records of the parts and alternates [change] took from its Song. */
     private suspend fun forgetDroppedVariants(change: SongChange, all: List<RetainedSheet>) {
-        val songId = change.after.id
-        val wanted = change.after.offlineSheetFiles().mapTo(HashSet()) { it.partApiId to it.isAlternate }
-        val had = change.before.offlineSheetFiles().map { it.partApiId to it.isAlternate } +
+        val songId = change.songId
+        val wanted = change.afterFiles.mapTo(HashSet()) { it.partApiId to it.isAlternate }
+        val had = change.beforeFiles.map { it.partApiId to it.isAlternate } +
             all.filter { it.songId == songId }.map { it.partApiId to it.isAlternate }
         had.toSet().minus(wanted).forEach { (part, isAlternate) -> records.removeOne(songId, part, isAlternate) }
     }
 
-    private suspend fun adoptUnrecorded(song: Song, all: List<RetainedSheet>) {
-        song.offlineSheetFiles()
-            .filter { file -> all.none { it.songId == song.id && it.sameSheetAs(file) } }
+    private suspend fun adoptUnrecorded(songId: Long, files: List<SheetFile>, all: List<RetainedSheet>) {
+        files
+            .filter { file -> all.none { it.songId == songId && it.sameSheetAs(file) } }
             .filter(store::isReadable)
-            .forEach { file -> records.record(file.recordFor(song.id, outdated = true)) }
+            .forEach { file -> records.record(file.recordFor(songId, outdated = true)) }
     }
 
     /**

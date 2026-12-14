@@ -73,6 +73,7 @@ class RetentionRig(root: File) : Closeable {
     private val clock = StepClock()
     private val dispatchers = Dispatchers.IO.let { SageDispatchers(it, it, it, it) }
     private val catalog: VglsDatabase = JvmDatabaseModule.provideVglsDatabase(File(root, "catalog").apply { mkdirs() })
+    private val pendingChanges = DataSourceModule.pendingSheetChangeDataSource(catalog.pendingSheetChangeDao())
     private val userContentFile = File(root, "user-content")
     private val storageDirectory: Path = File(root, "files").apply { mkdirs() }.toOkioPath()
     private var digest = ApiDigest(composers = emptyList(), games = emptyList())
@@ -243,6 +244,7 @@ class RetentionRig(root: File) : Closeable {
                 unlessDeletesFail(file) { store.deleteIfIdle(file, unwanted) }
         },
         records = userContent.retainedSheets,
+        pendingChanges = pendingChanges,
         protectedSongs = KeptSongs(
             DataSourceModule.offlineSongDataSource(userContent.database.offlineSongDao(), OfflineSongConverter()),
             DataSourceModule.offlineGameDataSource(userContent.database.offlineGameDao(), OfflineGameConverter()),
@@ -288,6 +290,7 @@ class RetentionRig(root: File) : Closeable {
         tagValueDataSource = DataSourceModule.tagValueDataSource(TagValueConverter(), catalog.tagValueDao()),
         songAliasDataSource = DataSourceModule.songAliasDataSource(SongAliasConverter(), catalog.songAliasDao()),
         sheetRetention = retention,
+        pendingSheetChangeDataSource = pendingChanges,
     )
 
     /**

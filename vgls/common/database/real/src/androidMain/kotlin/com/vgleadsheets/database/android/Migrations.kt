@@ -99,6 +99,15 @@ object Migrations {
         }
     }
 
+    object AddPendingSheetChanges : Migration(
+        DatabaseVersions.ADDED_COMPOSER_PHOTOS,
+        DatabaseVersions.ADDED_PENDING_SHEET_CHANGES,
+    ) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            DatabaseVersions.ADD_PENDING_SHEET_CHANGES_SQL.forEach(db::execSQL)
+        }
+    }
+
     const val DELETE_JAMS = "${RoomDao.DROP} jam"
     const val DELETE_SETLIST = "${RoomDao.DROP} setlist_entry"
     const val DELETE_SONG_HISTORY = "${RoomDao.DROP} song_history_entry"

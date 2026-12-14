@@ -1,7 +1,6 @@
 package com.vgleadsheets.downloader
 
 import com.vgleadsheets.model.RetainedSheet
-import com.vgleadsheets.model.Song
 import kotlinx.coroutines.flow.Flow
 import okio.Path
 
@@ -29,8 +28,25 @@ enum class SheetCopy {
     MISSING,
 }
 
-/** A Song a catalog refresh changed: as it was [before] and as it is [after]. */
-data class SongChange(val before: Song, val after: Song)
+/**
+ * A Song a catalog refresh changed, as far as Sheet retention needs it: its id and the Sheets
+ * (file name, part and alternate) it had before the refresh and has after it.
+ */
+data class SongChange(
+    val songId: Long,
+    val beforeFileName: String,
+    val beforeHasVocals: Boolean,
+    val beforeAltPageCount: Int,
+    val afterFileName: String,
+    val afterHasVocals: Boolean,
+    val afterAltPageCount: Int,
+) {
+    val beforeFiles: List<SheetFile>
+        get() = offlineSheetFiles(beforeFileName, beforeHasVocals, beforeAltPageCount)
+
+    val afterFiles: List<SheetFile>
+        get() = offlineSheetFiles(afterFileName, afterHasVocals, afterAltPageCount)
+}
 
 /**
  * Keeps the last readable copy of every kept Song's Sheets until a verified replacement is ready
@@ -104,10 +120,19 @@ interface SheetRetention {
      * returns, while no [sweepOrphans] judges a file orphaned: between the two, the catalog no
      * longer names a kept Song's old file and its record may not be written yet. A sweep waits for
      * the refreshes under way and looks again at what one made it skip; no refresh waits for a sweep.
-     * Once [block] returns, the refresh has completed: the records of the Songs nobody keeps then are
-     * forgotten (no file is deleted). When [block] throws, nothing is.
+     * Before running [block], applies any catalog changes an earlier refresh recorded but did not
+     * finish handing to [catalogChanged], unless another refresh or a sweep is applying them. Once [block] returns, the refresh has completed: the
+     * records of the Songs nobody keeps then are forgotten (no file is deleted). When [block]
+     * throws, nothing is.
      */
     suspend fun <T> catalogChanging(block: suspend () -> T): T
+
+    /**
+     * Runs [block], which hands recorded catalog changes to [catalogChanged] and clears them, while
+     * no other refresh or [sweepOrphans] applies recorded changes, so none is applied twice or out
+     * of order. With no record of changes to guard, it just runs [block].
+     */
+    suspend fun <T> applyingPendingChanges(block: suspend () -> T): T = block()
 
     /**
      * The store's file at [path] failed to render (with [cause]). Deletes it, so the next request
@@ -117,10 +142,12 @@ interface SheetRetention {
     suspend fun discardUnrenderable(path: Path, cause: Throwable): Boolean
 
     /**
-     * Deletes the Sheets in the store that no kept Song's record and no Song in the catalog names any
-     * more, left by a delete that failed, a released Song or a process that stopped half-way. Leaves
-     * downloads in flight alone, and does nothing until the catalog has Songs. A file it cannot
-     * delete is logged and left.
+     * Applies any catalog changes an earlier refresh recorded but did not finish handing to
+     * [catalogChanged] (for example after the process stopped), then deletes the Sheets in the
+     * store that no kept Song's record and no Song in the catalog names any more, left by a delete
+     * that failed, a released Song or a process that stopped half-way. Leaves downloads in flight
+     * alone, and does nothing until the catalog has Songs. A file it cannot delete is logged and
+     * left.
      */
     suspend fun sweepOrphans()
 }

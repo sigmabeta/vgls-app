@@ -6,6 +6,8 @@ import com.vgleadsheets.downloader.SheetFileStore
 import com.vgleadsheets.downloader.offlineSheetFiles
 import com.vgleadsheets.model.Song
 import com.vgleadsheets.offline.SetlistOfflineStatus.Phase
+import com.vgleadsheets.database.source.PendingSheetChange
+import com.vgleadsheets.database.source.PendingSheetChangeDataSource
 import com.vgleadsheets.database.source.RetainedSheetDataSource
 import com.vgleadsheets.model.RetainedSheet
 import com.vgleadsheets.repository.SetlistOfflineRepository
@@ -71,6 +73,7 @@ class SetlistUpkeepTest {
         retention = RetainingSheetRetention(
             store = store,
             records = records,
+            pendingChanges = NoPendingChanges,
             protectedSongs = {
                 protectedReads.incrementAndGet()
                 kept.value.flatMapTo(HashSet()) { it.songIds }
@@ -357,6 +360,14 @@ class SetlistUpkeepTest {
 
     private suspend fun awaitNoneActive() = withTimeout(WAIT) {
         while (store.active.get() > 0) kotlinx.coroutines.delay(5)
+    }
+
+    private object NoPendingChanges : PendingSheetChangeDataSource {
+        override suspend fun getAll(): List<PendingSheetChange> = emptyList()
+
+        override suspend fun insert(changes: List<PendingSheetChange>) = Unit
+
+        override suspend fun remove(ids: Collection<Long>) = Unit
     }
 
     private fun song(id: Long) = Song(

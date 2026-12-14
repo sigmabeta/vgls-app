@@ -22,6 +22,7 @@ import com.vgleadsheets.database.source.OfflineComposerDataSource
 import com.vgleadsheets.database.source.OfflineGameDataSource
 import com.vgleadsheets.database.source.OfflineSongDataSource
 import com.vgleadsheets.database.source.OfflineUpdateResultDataSource
+import com.vgleadsheets.database.source.PendingSheetChangeDataSource
 import com.vgleadsheets.database.source.SearchHistoryDataSource
 import com.vgleadsheets.database.source.SetlistDataSource
 import com.vgleadsheets.database.source.SetlistUpkeepDataSource
@@ -204,6 +205,7 @@ object RepositoryModule {
         tagValueDataSource: TagValueDataSource,
         songAliasDataSource: SongAliasDataSource,
         sheetRetention: SheetRetention,
+        pendingSheetChangeDataSource: PendingSheetChangeDataSource,
     ): DbUpdater = DbUpdater(
         vglsApi,
         transactionDao,
@@ -220,6 +222,7 @@ object RepositoryModule {
         tagValueDataSource,
         dbStatisticsDataSource,
         sheetRetention,
+        pendingSheetChangeDataSource,
     )
 
     /** Keeps the last readable copy of each kept Song's Sheets until its replacement downloads whole. */
@@ -228,6 +231,7 @@ object RepositoryModule {
     fun provideSheetRetention(
         store: SheetFileStore,
         retainedSheetDataSource: RetainedSheetDataSource,
+        pendingSheetChangeDataSource: PendingSheetChangeDataSource,
         offlineSongDataSource: OfflineSongDataSource,
         offlineGameDataSource: OfflineGameDataSource,
         offlineComposerDataSource: OfflineComposerDataSource,
@@ -240,6 +244,7 @@ object RepositoryModule {
     ): SheetRetention = RetainingSheetRetention(
         store = store,
         records = retainedSheetDataSource,
+        pendingChanges = pendingSheetChangeDataSource,
         protectedSongs = KeptSongs(
             offlineSongDataSource,
             offlineGameDataSource,

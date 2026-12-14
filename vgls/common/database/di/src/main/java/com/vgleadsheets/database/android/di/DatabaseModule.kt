@@ -17,6 +17,7 @@ import com.vgleadsheets.database.android.dao.OfflineComposerRoomDao
 import com.vgleadsheets.database.android.dao.OfflineGameRoomDao
 import com.vgleadsheets.database.android.dao.OfflineSongRoomDao
 import com.vgleadsheets.database.android.dao.OfflineUpdateRoomDao
+import com.vgleadsheets.database.android.dao.PendingSheetChangeRoomDao
 import com.vgleadsheets.database.android.dao.RetainedSheetRoomDao
 import com.vgleadsheets.database.android.dao.SearchHistoryEntryRoomDao
 import com.vgleadsheets.database.android.dao.SetlistRoomDao
@@ -80,6 +81,12 @@ object DatabaseModule {
     fun offlineUpdateDao(
         database: VglsDatabase
     ): OfflineUpdateRoomDao = database.offlineUpdateDao()
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun pendingSheetChangeDao(
+        database: VglsDatabase
+    ): PendingSheetChangeRoomDao = database.pendingSheetChangeDao()
 
     @Provides
     @SingleIn(AppScope::class)

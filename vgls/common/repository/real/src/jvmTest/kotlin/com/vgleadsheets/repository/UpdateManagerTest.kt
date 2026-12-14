@@ -11,6 +11,8 @@ import com.vgleadsheets.database.dao.SongAliasDataSource
 import com.vgleadsheets.database.dao.SongDataSource
 import com.vgleadsheets.database.dao.TagKeyDataSource
 import com.vgleadsheets.database.dao.TagValueDataSource
+import com.vgleadsheets.database.source.PendingSheetChange
+import com.vgleadsheets.database.source.PendingSheetChangeDataSource
 import com.vgleadsheets.database.source.RetainedSheetDataSource
 import com.vgleadsheets.downloader.SheetFileStore
 import com.vgleadsheets.model.time.Time
@@ -154,11 +156,19 @@ class UpdateManagerTest {
         sheetRetention = RetainingSheetRetention(
             store = stub<SheetFileStore>(fallback = unused),
             records = stub<RetainedSheetDataSource>(fallback = unused),
+            pendingChanges = stub<PendingSheetChangeDataSource>(
+                "getAll" to { emptyList<PendingSheetChange>() },
+                fallback = noOp,
+            ),
             protectedSongs = { error("unexpected call to songIds") },
-                fileNames = stub<CatalogFileNames>(fallback = unused),
+            fileNames = stub<CatalogFileNames>(fallback = unused),
             timeProvider = stub<TimeProvider>(fallback = unused),
             hatchet = RecordingHatchet(),
             updates = stub<CoroutineScope>(fallback = unused),
+        ),
+        pendingSheetChanges = stub<PendingSheetChangeDataSource>(
+            "getAll" to { emptyList<PendingSheetChange>() },
+            fallback = noOp,
         ),
     )
 

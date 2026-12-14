@@ -30,6 +30,13 @@ fun Song.offlineVariants(): List<SheetVariant> {
 }
 
 /** The store files for [offlineVariants]. */
-fun Song.offlineSheetFiles(): List<SheetFile> = offlineVariants().map {
-    SheetFile(fileName = filename, partApiId = it.part.apiId, isAlternate = it.isAlternate)
+fun Song.offlineSheetFiles(): List<SheetFile> = offlineSheetFiles(filename, hasVocals, altPageCount)
+
+/** The store files for a Song with this [fileName], [hasVocals] and [altPageCount]. */
+fun offlineSheetFiles(fileName: String, hasVocals: Boolean, altPageCount: Int): List<SheetFile> {
+    val parts = if (hasVocals) Part.entries else Part.entries.minus(Part.VOCAL)
+    val alternates = if (altPageCount > 0) listOf(true, false) else listOf(false)
+    return parts.flatMap { part ->
+        alternates.map { isAlternate -> SheetFile(fileName, part.apiId, isAlternate) }
+    }
 }

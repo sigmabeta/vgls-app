@@ -19,6 +19,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -660,6 +662,76 @@ class SheetRetentionTest {
     }
 
     private suspend fun retainedSongs(rig: RetentionRig) = rig.retention.retained.first().mapTo(HashSet()) { it.songId }
+
+    @Test
+    fun aRefreshCancelledAfterItsCommitResumesOnTheNextRefreshAndUpdatesASetlistOnlySongWithTheSameFileName() =
+        runBlocking {
+            RetentionRig(temp.root).use { rig ->
+                val sheet = partC(OLD_FILE)
+                rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1))
+                rig.server.pages[OLD_FILE] = 2
+                rig.refresh()
+                rig.keepInSetlist(SONG_ID)
+                rig.retention.keepCurrent(SONG_ID, sheet)
+                rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 3, lastModified = V2))
+                rig.server.pages[OLD_FILE] = 3
+
+                cancelRefreshAfterCommit(rig)
+
+                rig.refresh()
+                assertTrue(rig.retention.retained.first().single().outdated)
+                assertTrue(rig.retention.keepCurrent(SONG_ID, sheet))
+                assertEquals(3, rig.pagesOf(sheet))
+            }
+        }
+
+    @Test
+    fun aRefreshCancelledAfterItsCommitResumesOnStartupAfterARestartAndUpdatesASetlistOnlySongWithTheSameFileName() =
+        runBlocking {
+            val sheet = partC(OLD_FILE)
+            RetentionRig(temp.root).use { rig ->
+                rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1))
+                rig.server.pages[OLD_FILE] = 2
+                rig.refresh()
+                rig.keepInSetlist(SONG_ID)
+                rig.retention.keepCurrent(SONG_ID, sheet)
+                rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 3, lastModified = V2))
+                rig.server.pages[OLD_FILE] = 3
+
+                cancelRefreshAfterCommit(rig)
+            }
+
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            try {
+                RetentionRig(temp.root).use { rig ->
+                    rig.server.pages[OLD_FILE] = 3
+                    rig.upkeep(scope).start()
+
+                    withTimeout(AWAIT_MS) { while (rig.pagesOf(sheet) != 3) delay(POLL_MS) }
+                }
+            } finally {
+                scope.cancel()
+            }
+        }
+
+    /** Runs a refresh until its catalog commit has happened, then cancels it before bookkeeping ends. */
+    private suspend fun cancelRefreshAfterCommit(rig: RetentionRig) {
+        val committed = CompletableDeferred<Unit>()
+        val held = CompletableDeferred<Unit>()
+        val retention = rig.retention
+        val heldRetention = object : SheetRetention by retention {
+            override suspend fun catalogChanged(changes: List<SongChange>) {
+                committed.complete(Unit)
+                held.await()
+                retention.catalogChanged(changes)
+            }
+        }
+        coroutineScope {
+            val refresh = async(Dispatchers.IO) { rig.refresh(heldRetention) }
+            withTimeout(AWAIT_MS) { committed.await() }
+            refresh.cancelAndJoin()
+        }
+    }
 
     private fun disk(rig: RetentionRig, file: SheetFile) = SheetFileResult(rig.store.pathOf(file), SheetSourceType.DISK)
 
