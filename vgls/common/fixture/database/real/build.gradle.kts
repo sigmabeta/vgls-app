@@ -2,6 +2,11 @@ plugins {
     alias(libs.plugins.sage.jvm)
 }
 
+sageJvm {
+    // Host build tool: generates the benchmark Fixture's files with AWT and ImageIO on the build JVM. apps:android takes only its generated outputs, never its classes.
+    androidApiCheck = false
+}
+
 dependencies {
     api(projects.vgls.common.fixture.api)
     api(projects.vgls.common.fixture.real)

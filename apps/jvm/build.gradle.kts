@@ -12,6 +12,11 @@ plugins {
     alias(libs.plugins.sage.desktop.app)
 }
 
+sageJvm {
+    // Desktop only: the Compose Desktop app, which no Android module depends on.
+    androidApiCheck = false
+}
+
 sageDesktopApp {
     buildInfoPackage.set("com.vgleadsheets.jvm")
     // A build without git or a tag (a source archive) says so, rather than reading as version 0.0.0.
