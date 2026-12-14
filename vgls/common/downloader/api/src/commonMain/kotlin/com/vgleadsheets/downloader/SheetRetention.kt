@@ -93,8 +93,8 @@ interface SheetRetention {
     /**
      * Runs [block], a catalog refresh from before it writes the catalog until [catalogChanged]
      * returns, while no [sweepOrphans] judges a file orphaned: between the two, the catalog no
-     * longer names a kept Song's old file and its record may not be written yet. A sweep that
-     * overlaps [block] leaves its orphans to the next sweep; neither waits for the other.
+     * longer names a kept Song's old file and its record may not be written yet. A sweep waits for
+     * the refreshes under way and looks again at what one made it skip; no refresh waits for a sweep.
      */
     suspend fun <T> catalogChanging(block: suspend () -> T): T
 

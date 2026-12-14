@@ -59,13 +59,24 @@ class RetentionBookkeepingTest {
     }
 
     @Test
+    fun aFailureForgetsTheFailuresWhoseBackoffIsOver() {
+        repeat(MANY) { index -> claims.failed("sheet $index", now = 0) }
+
+        claims.failed(SHEET, now = BACKOFF_MS)
+
+        assertEquals(1, claims.size, "only the failure still backing off")
+    }
+
+    @Test
     fun aRefreshUnderWayOrBegunSinceIsSeen() {
         val refreshes = CatalogRefreshes()
         val before = refreshes.quiet()
 
         refreshes.begin()
         assertNull(refreshes.quiet())
+        assertEquals(1, refreshes.underWay.value)
         refreshes.end()
+        assertEquals(0, refreshes.underWay.value)
 
         assertNotEquals(before, refreshes.quiet())
         assertEquals(refreshes.quiet(), refreshes.quiet())

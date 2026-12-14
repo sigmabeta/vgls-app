@@ -52,8 +52,9 @@ import okio.Path
  * the store's [SheetFileStore.isReadable], blocking file IO, so call from a disk dispatcher.
  *
  * Nothing here takes a lock. Its bookkeeping (the Sheets being downloaded or kept, the background
- * updates and their backoff, the refreshes under way) is touched only on [confined], and holds only
- * the work under way and the failures still backing off.
+ * updates and their backoff, the refreshes under way) is touched only on [confined]. It holds the
+ * work under way and the failed updates of the last backoff period, which it forgets as later
+ * updates are claimed or fail.
  *
  * @param updates runs the updates [open] starts in the background; it must outlive the screens that
  *   open Sheets and run on a disk dispatcher.
@@ -270,25 +271,54 @@ class RetainingSheetRetention(
      * its turn in the store, so one that its Song, kept again meanwhile, names is not deleted. That
      * check deletes nothing while a refresh is between its commit and [catalogChanged], or when one
      * began during it, since the catalog may no longer name a file whose record is not written yet.
-     * An orphan a download holds is left for the next sweep, and no refresh waits for a sweep.
+     *
+     * So the sweep first waits for the refreshes under way to end, and once more for those that
+     * made it skip a file, then sweeps again; a file skipped twice is left for the next sweep. An
+     * orphan a download holds is left for the next sweep too, and no refresh waits for a sweep.
      */
     override suspend fun sweepOrphans() {
-        val stored = store.storedFiles()
-        val current = fileNames.all()
-        if (current.isEmpty()) return
-        // A released Song's records keep nothing: it may be kept again, but its copies may go.
-        val kept = protectedSongs.songIds()
-        val named = records.getAll().first().filter { it.songId in kept }.mapTo(HashSet()) { it.fileName }
-        stored.filterNot { it.fileName in current || it.fileName in named }.forEach { orphan ->
-            deleteOrLog(orphan, waiting = false) { orphan.isOrphanWithNoRefresh() }
+        repeat(SWEEP_PASSES) {
+            refreshes.underWay.first { it == 0 }
+            if (!sweepOnce()) return
         }
     }
 
-    /** [isOrphan], asked while no refresh is under way, and with none beginning until it answers. */
-    private suspend fun SheetFile.isOrphanWithNoRefresh(): Boolean {
-        val before = bookkeeping { refreshes.quiet() } ?: return false
-        return isOrphan() && bookkeeping { refreshes.quiet() } == before
+    /** Sweeps the orphans once; true when a refresh made it skip one. */
+    private suspend fun sweepOnce(): Boolean {
+        val stored = store.storedFiles()
+        val current = fileNames.all()
+        if (current.isEmpty()) return false
+        // A released Song's records keep nothing: it may be kept again, but its copies may go.
+        val kept = protectedSongs.songIds()
+        val named = records.getAll().first().filter { it.songId in kept }.mapTo(HashSet()) { it.fileName }
+        var skipped = false
+        stored.filterNot { it.fileName in current || it.fileName in named }.forEach { orphan ->
+            deleteOrLog(orphan, waiting = false) {
+                when (orphan.orphanedWithNoRefresh()) {
+                    Orphaned.YES -> true
+                    Orphaned.NO -> false
+                    Orphaned.UNKNOWN -> false.also { skipped = true }
+                }
+            }
+        }
+        return skipped
     }
+
+    /**
+     * [isOrphan], asked while no refresh is under way and with none beginning until it answers;
+     * [Orphaned.UNKNOWN] when a refresh was under way or began meanwhile.
+     */
+    private suspend fun SheetFile.orphanedWithNoRefresh(): Orphaned {
+        val before = bookkeeping { refreshes.quiet() } ?: return Orphaned.UNKNOWN
+        val orphaned = isOrphan()
+        return when {
+            bookkeeping { refreshes.quiet() } != before -> Orphaned.UNKNOWN
+            orphaned -> Orphaned.YES
+            else -> Orphaned.NO
+        }
+    }
+
+    private enum class Orphaned { YES, NO, UNKNOWN }
 
     /** Forgets the records of the parts and alternates [change] took from its Song. */
     private suspend fun forgetDroppedVariants(change: SongChange, all: List<RetainedSheet>) {
@@ -374,6 +404,9 @@ class RetainingSheetRetention(
     private companion object {
         /** How long a failed background update waits before an open tries it again. */
         const val UPDATE_BACKOFF_MS = 60_000L
+
+        /** How many times a sweep looks at the orphans: again once, if a refresh made it skip one. */
+        const val SWEEP_PASSES = 2
 
         /** How many landed updates wait for a slow collector before the oldest is dropped. */
         const val LANDED_BUFFER = 64
