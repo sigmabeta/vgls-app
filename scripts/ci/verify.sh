@@ -94,6 +94,13 @@ verify_device_tasks ui startup
 verify_collect() {
   # Paparazzi failure / diff images live under build/paparazzi, not build/reports.
   if verify_ran screenshot; then verify_collect_tree build/paparazzi paparazzi; fi
+  # A failed UI spec's screenshot and semantics dump. The scaled run keeps its own results, as the
+  # generic JUnit XML sweep would mix them with the unscaled run's (the HTML report is under build/reports).
+  if verify_ran host-test; then verify_collect_tree build/uitest-failures uitest-failures; fi
+  if verify_ran ui-scaled; then
+    verify_collect_tree build/uitest-failures-scaled uitest-failures-scaled
+    verify_collect_tree build/test-results-scaled test-results-scaled
+  fi
   # Debug APK.
   if verify_ran apk && [ -d apps/android/build/outputs/apk/debug ]; then
     mkdir -p "$VERIFY_OUT_DIR/apk"; cp -r apps/android/build/outputs/apk/debug/. "$VERIFY_OUT_DIR/apk/"
@@ -105,6 +112,9 @@ verify_collect() {
 }
 verify_describe() {
   verify_desc paparazzi "screenshot diff/failure images (per module)"
+  verify_desc uitest-failures "failed UI specs' screenshots and semantics dumps (per module)"
+  verify_desc uitest-failures-scaled "the same, from the scaled-timer run (ui-scaled)"
+  verify_desc test-results-scaled "JUnit XML from the scaled-timer run (ui-scaled)"
   verify_desc apk "debug APK (apps/android)"
   verify_desc apk-release "release APK (apps/android, dev-signed)"
 }

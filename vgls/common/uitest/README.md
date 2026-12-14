@@ -40,7 +40,7 @@ in both places.
   Song's Sheet, and counts the Sheets open at once, so a spec can check that the Setlist reader keeps
   only a few open. One graph per test. `runVglsUiTest` starts the Setlist upkeep, as
   each app does once its UI is up, and the test app always counts as in the foreground so both the
-upkeep and background Sheet updates may download. Its `setUp`
+  upkeep and background Sheet updates may download. Its `setUp`
   runs on the graph before the shell opens, for what must be in place first (holding Home's section).
 - `HomeVerbs.kt`: waiting for Home's state to hold and be drawn (read from Home's ViewModel, which
   `VglsUiTest` records as it is created), and checking that a section header is on screen whole.
@@ -64,7 +64,7 @@ upkeep and background Sheet updates may download. Its `setUp`
 
 ```sh
 ./gradlew :vgls:common:uitest:jvmTest                      # desktop; also part of hostTest
-./gradlew :vgls:common:uitest:jvmTest -Pvgls.uitest.timerScale=0.04 --rerun-tasks  # scaled timers
+./gradlew :vgls:common:uitest:jvmTest -Pvgls.uitest.timerScale=0.04   # scaled timers
 ./gradlew :vgls:common:uitest:assembleAndroidDeviceTest    # builds the device test APK
 ./gradlew :vgls:common:uitest:connectedAndroidDeviceTest   # on a device; -Psage.uitest.actionDelayMs=1500 to watch
 ./gradlew deviceTestCompile                                # compiles every module's device-test classes
@@ -87,6 +87,11 @@ the Sheet resize debounce and the Setlist upkeep's retry delay all scale togethe
 (`ui-scaled`) and CI's `host-test` job run the specs a second time with the factor at `0.04`, so the
 viewer's 1.5 s bars-hide becomes 60 ms and timing races surface locally as they do on a slow runner.
 SAGE-owned timers (for example the search field's echo limit) are outside this seam.
+
+The timer scale is an input of `jvmTest`, so a scaled run is never served the unscaled run's result.
+A scaled run writes its JUnit XML to `build/test-results-scaled/jvmTest`, its report to
+`build/reports/tests/jvmTestScaled` and its failures to `build/uitest-failures-scaled`, so it leaves
+the unscaled run's in place; `scripts/ci/verify.sh` collects both.
 
 On the desktop, a failed spec leaves a screenshot and a semantics dump in `build/uitest-failures`.
 The desktop run is capped at 15 minutes, so a spec that never settles fails instead of hanging.

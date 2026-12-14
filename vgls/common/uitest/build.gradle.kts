@@ -187,4 +187,14 @@ timerScale?.let(timerScaleArgument.timerScale::set)
 tasks.withType<Test>().named { it == "jvmTest" }.configureEach {
     timeout.set(Duration.ofMinutes(15))
     jvmArgumentProviders.add(timerScaleArgument)
+    // A scaled run is the same task as the unscaled one (CI and verify.sh run both, one after the other),
+    // so it writes its results, report and failure screenshots beside the unscaled run's, not over them.
+    if (timerScale != null) {
+        reports.html.outputLocation.set(layout.buildDirectory.dir("reports/tests/jvmTestScaled"))
+        reports.junitXml.outputLocation.set(layout.buildDirectory.dir("test-results-scaled/jvmTest"))
+        binaryResultsDirectory.set(layout.buildDirectory.dir("test-results-scaled/jvmTest/binary"))
+        jvmArgumentProviders.filterIsInstance<SageUiTestArguments>().forEach {
+            it.artifactDir.set(layout.buildDirectory.dir("uitest-failures-scaled"))
+        }
+    }
 }
