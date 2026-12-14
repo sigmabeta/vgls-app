@@ -108,6 +108,7 @@ include(
     ":vgls:common:offline:di",
     ":vgls:common:pdf:api",
     ":vgls:common:pdf:real",
+    ":vgls:common:repository:api",
     ":vgls:common:repository:real",
     ":vgls:common:repository:di",
     ":vgls:common:scaffold:real",
