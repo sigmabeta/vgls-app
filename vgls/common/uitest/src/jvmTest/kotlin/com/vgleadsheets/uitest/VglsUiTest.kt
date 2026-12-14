@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeTimeoutException
@@ -27,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
@@ -449,6 +451,28 @@ class VglsUiTest internal constructor(
         pauseForObservation()
     }
 
+    /** The labels of the accessibility actions the viewer's page strip offers now, in order. */
+    fun stripAccessibilityActions(): List<String> =
+        compose.onAllNodes(stripMatcher()).fetchSemanticsNodes().singleOrNull()
+            ?.config?.getOrNull(SemanticsActions.CustomActions)?.map { it.label }.orEmpty()
+
+    /** Waits for the viewer's page strip to offer exactly the accessibility actions [labels], in order. */
+    fun assertStripAccessibilityActions(vararg labels: String) {
+        val expected = labels.toList()
+        try {
+            compose.waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) { stripAccessibilityActions() == expected }
+        } catch (timeout: ComposeTimeoutException) {
+            throw AssertionError("The strip offers ${stripAccessibilityActions()}, not $expected", timeout)
+        }
+    }
+
+    /** Performs the viewer's page strip's accessibility action labelled [label], as a screen reader would. */
+    fun performStripAccessibilityAction(label: String) {
+        strip().performCustomAccessibilityActionWithLabel(label)
+        compose.waitForIdle()
+        pauseForObservation()
+    }
+
     /**
      * Taps the Sheet, which shows the app bars for a moment, and asserts that the top bar shows [title]
      * over [subtitle], now or soon. That moment is timed in real time, and on a slow machine it can run
@@ -744,13 +768,18 @@ class VglsUiTest internal constructor(
     }
 }
 
-/** The keys that Turn the viewer (a page-turn pedal sends the page keys), and Escape, which leaves it. */
+/**
+ * The keys that Turn the viewer (a page-turn pedal sends the page keys), Escape, which leaves it, and
+ * the Setlist reader's Retry and Skip for a failed Sheet.
+ */
 enum class ViewerKey(val key: Key) {
     LEFT(Key.DirectionLeft),
     RIGHT(Key.DirectionRight),
     PAGE_UP(Key.PageUp),
     PAGE_DOWN(Key.PageDown),
     ESCAPE(Key.Escape),
+    RETRY(Key.R),
+    SKIP(Key.S),
 }
 
 /** Which way a swipe moves through the Pages: forward drags them leftwards. */
