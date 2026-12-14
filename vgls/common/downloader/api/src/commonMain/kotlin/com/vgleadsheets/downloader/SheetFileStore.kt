@@ -8,9 +8,16 @@ import okio.Path
  * use. A file only ever appears at its path whole and readable: a download goes to a temporary file
  * beside it, is checked, and is then moved into place in one step. A failed or cancelled download
  * deletes its temporary file and leaves whatever was at the path before untouched.
+ *
+ * Where the old copy cannot be replaced because something has it open (on Windows), the new one
+ * lands beside it as a newer version, which [pathOf] names from then on; the store deletes the copy
+ * it superseded once nothing holds it.
  */
 interface SheetFileStore {
-    /** Where [file] lives in the store. */
+    /**
+     * Where [file]'s copy to read lives in the store: its newest version, or where its first copy goes
+     * when it has none. Blocking file IO.
+     */
     fun pathOf(file: SheetFile): Path
 
     /** The file that lives at [path] in the store, or null when [path] is not where a Sheet lives. */
@@ -53,7 +60,10 @@ interface SheetFileStore {
     /** Deletes every file of the Song whose Sheets are stored under [fileName]. Blocking file IO. */
     fun deleteAll(fileName: String)
 
-    /** Deletes what downloads cut short (by a crash or a killed process) left behind. Blocking file IO. */
+    /**
+     * Deletes what downloads cut short (by a crash or a killed process) left behind, and the older
+     * copies newer versions superseded that nothing holds any more. Blocking file IO.
+     */
     fun clearInterruptedDownloads()
 }
 

@@ -13,6 +13,7 @@ import okio.fakefilesystem.FakeFileSystem
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -150,6 +151,42 @@ class SheetStoreRobustnessTest {
         assertTrue(temps.all { it.startsWith("C.pdf") && it.endsWith(VerifiedSheetFileStore.TEMP_SUFFIX) })
     }
 
+    @Test
+    fun deletingIfIdleLeavesASheetBeingDownloadedAtOnce() = runBlocking {
+        val writing = CompletableDeferred<Unit>()
+        val finish = CompletableDeferred<Unit>()
+        respond = { sink ->
+            writing.complete(Unit)
+            finish.await()
+            sink.write(PDF)
+        }
+
+        val download = async { store.download(file) }
+        writing.await()
+        var asked = false
+        val deleted = store.deleteIfIdle(file) { true.also { asked = true } }
+        finish.complete(Unit)
+        download.await()
+
+        assertFalse(deleted)
+        assertFalse(asked, "nothing is decided while the download holds the Sheet")
+        assertTrue(store.isReadable(file))
+    }
+
+    @Test
+    fun theStoreKeepsNothingForSheetsNobodyIsWorkingOn() = runBlocking {
+        repeat(MANY_SHEETS) { index ->
+            val sheet = SheetFile(fileName = "Game - Song $index", partApiId = "C", isAlternate = false)
+            store.ensure(sheet)
+            store.deleteIfIdle(sheet) { false }
+            store.deleteIf(sheet) { true }
+        }
+        respond = { throw okio.IOException("offline") }
+        assertFailsWith<okio.IOException> { store.download(file) }
+
+        assertEquals(0, store.busyTargets())
+    }
+
     private fun writeTarget(bytes: ByteArray) = writeAt(target, bytes)
 
     private fun writeAt(path: Path, bytes: ByteArray) {
@@ -187,5 +224,6 @@ class SheetStoreRobustnessTest {
         const val EOF_LINE = 6
         const val PARTIAL = 12
         const val TRAILING_BYTES = 200
+        const val MANY_SHEETS = 200
     }
 }

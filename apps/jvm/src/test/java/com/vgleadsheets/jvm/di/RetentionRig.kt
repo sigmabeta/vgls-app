@@ -51,6 +51,7 @@ import net.sigmabeta.sage.coroutines.SageDispatchers
 import net.sigmabeta.sage.logging.BasicHatchet
 import okio.BufferedSink
 import okio.FileSystem
+import okio.ForwardingFileSystem
 import okio.Path
 import okio.Path.Companion.toOkioPath
 import java.io.Closeable
@@ -64,7 +65,8 @@ import java.util.concurrent.CopyOnWriteArrayList
  * disk, the verified Sheet store over a temporary directory, a catalog refresh fed by a [publish]ed
  * digest, and a PDF server whose Sheets have as many Pages as a spec says. [restart] closes the
  * user-content database and builds the store and its keepers again over the same files, as a new
- * process would.
+ * process would. A file a spec [holdOpen]s can be neither replaced nor deleted, as on Windows while a
+ * reader shows it.
  */
 class RetentionRig(root: File) : Closeable {
     val server = PdfServer()
@@ -74,6 +76,9 @@ class RetentionRig(root: File) : Closeable {
     private val userContentFile = File(root, "user-content")
     private val storageDirectory: Path = File(root, "files").apply { mkdirs() }.toOkioPath()
     private var digest = ApiDigest(composers = emptyList(), games = emptyList())
+
+    /** The store's file system: the real one, refusing what Windows refuses for a file a reader has open. */
+    private val files = OpenFilesFileSystem(FileSystem.SYSTEM)
 
     val songs = DataSourceModule.songDataSource(SongConverter(), catalog.songDao())
 
@@ -192,8 +197,16 @@ class RetentionRig(root: File) : Closeable {
         catalog.close()
     }
 
+    /** Opens [path] as a reader would on Windows: until [closeAll], it can be neither replaced nor deleted. */
+    fun holdOpen(path: Path) {
+        files.open += path
+    }
+
+    /** Closes every file [holdOpen] opened. */
+    fun closeAll() = files.open.clear()
+
     private fun newStore() = VerifiedSheetFileStore(
-        FileSystem.SYSTEM,
+        files,
         object : StorageDirectoryProvider {
             override fun getStorageDirectory() = storageDirectory
         },
@@ -314,6 +327,21 @@ class RetentionRig(root: File) : Closeable {
             if (failing) throw IOException("The PDF server failed $file.")
             val pdf = pdfWithPages(pages[file.fileName] ?: 1)
             sink.writeUtf8(if (cutShort) pdf.take(pdf.length / 2) else pdf)
+        }
+    }
+
+    /** Refuses, as Windows does, to move a file onto or from a path in [open], or to delete one. */
+    class OpenFilesFileSystem(delegate: FileSystem) : ForwardingFileSystem(delegate) {
+        val open: MutableSet<Path> = ConcurrentHashMap.newKeySet()
+
+        override fun atomicMove(source: Path, target: Path) {
+            if (source in open || target in open) throw IOException("$target is open in another process.")
+            super.atomicMove(source, target)
+        }
+
+        override fun delete(path: Path, mustExist: Boolean) {
+            if (path in open) throw IOException("$path is open in another process.")
+            super.delete(path, mustExist)
         }
     }
 
