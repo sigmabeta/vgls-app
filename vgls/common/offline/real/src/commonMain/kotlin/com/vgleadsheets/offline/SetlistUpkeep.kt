@@ -57,7 +57,8 @@ import kotlin.time.Duration.Companion.seconds
  *   downloading carries on as long as it is still wanted and downloads are still allowed; otherwise
  *   it is cut off.
  *
- * A failed Sheet is logged and tried again when something changes. Anything else that goes wrong is
+ * A failed Sheet is logged and retried after [retryDelay] while downloads are still allowed; a change
+ * in the plan, the connection or the foreground also tries it again. Anything else that goes wrong is
  * logged and the loop starts again after [retryDelay], so the upkeep outlives it.
  */
 @Suppress("TooManyFunctions")
@@ -197,20 +198,27 @@ class SetlistUpkeep(
                     if (job.isActive && canDownload && file in order.wanted) awaitDownload(job) else job.cancelAndJoin()
                     inFlight = null
                 }
-                if (canDownload) {
-                    state.update { it?.copy(failed = emptySet()) }
-                    // The kept Songs, read once per pass, when it first downloads.
-                    var kept: Set<Long>? = null
-                    for ((file, songId) in order.wanted) {
-                        if (file in state.value?.present.orEmpty()) continue
-                        val keptNow = kept ?: retention.keptSongIds().also { kept = it }
-                        val job = async(start = CoroutineStart.UNDISPATCHED) { fetch(file, songId, keptNow) }
-                        inFlight = file to job
-                        awaitDownload(job)
-                        inFlight = null
+                while (true) {
+                    if (canDownload) {
+                        state.update { it?.copy(failed = emptySet()) }
+                        // The kept Songs, read once per pass, when it first downloads.
+                        var kept: Set<Long>? = null
+                        for ((file, songId) in order.wanted) {
+                            if (file in state.value?.present.orEmpty()) continue
+                            val keptNow = kept ?: retention.keptSongIds().also { kept = it }
+                            val job = async(start = CoroutineStart.UNDISPATCHED) { fetch(file, songId, keptNow) }
+                            inFlight = file to job
+                            awaitDownload(job)
+                            inFlight = null
+                        }
                     }
+                    runs.update { UpkeepRun((it?.number ?: 0) + 1, canDownload, order.wanted.size) }
+                    val failed = state.value?.let { current ->
+                        current.failed.any { it in order.wanted && it !in current.present }
+                    } == true
+                    if (!canDownload || !failed) break
+                    delay(retryDelay)
                 }
-                runs.update { UpkeepRun((it?.number ?: 0) + 1, canDownload, order.wanted.size) }
             }
         }
     }

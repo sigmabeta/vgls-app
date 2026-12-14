@@ -92,7 +92,7 @@ class SetlistUpkeepTest {
         scope = scope,
         dispatchers = Dispatchers.Default.let { SageDispatchers(it, it, it, it) },
         hatchet = BasicHatchet(),
-        retryDelay = 10.milliseconds,
+        retryDelay = 100.milliseconds,
     )
 
     @AfterTest
@@ -285,6 +285,22 @@ class SetlistUpkeepTest {
 
         val ready = awaitPhase(1, Phase.DOWNLOADED)
         assertEquals(emptySet(), ready.missingSongIds)
+    }
+
+    @Test
+    fun aFailedSheetIsRetriedOnATimerWithoutAnyOtherChange() = runBlocking<Unit> {
+        val song = song(1)
+        val sheets = song.offlineSheetFiles()
+        store.failOnce += sheets
+        keep(1, song)
+        upkeep.start()
+
+        val failed = awaitPhase(1, Phase.INCOMPLETE)
+        assertEquals(setOf(song.id), failed.missingSongIds)
+
+        val ready = awaitPhase(1, Phase.DOWNLOADED)
+        assertEquals(emptySet(), ready.missingSongIds)
+        assertEquals(2 * sheets.size, store.requests.size)
     }
 
     @Test
