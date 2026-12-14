@@ -18,8 +18,11 @@ graph that has this module on its compile classpath.
 ## What a graph supplies
 
 - an `AppForegroundSignal` (`:vgls:common:offline:api`): Android's `AppForeground`, which follows the
-  Activities; `AlwaysInForeground` on the desktop and in the UI specs;
+  Activities; `AlwaysInForeground` on the desktop and in the UI specs. It gates the Setlist upkeep
+  and the Sheet retention's background updates;
 - a `StorageDirectoryProvider`, where the Sheets are stored;
+- a `TimerScale` (`:vgls:common:timers:api`), which production binds to identity and the UI specs bind
+  to their scaled instance; the upkeep's retry delay runs through it;
 - what the bindings read from the shared repository and SAGE modules (repositories, the Sheet
   retention, dispatchers, the network status, the app scope).
 
@@ -27,8 +30,8 @@ graph that has this module on its compile classpath.
 
 `:vgls:common:offline:real` (api; the upkeep and downloader), `:vgls:common:downloader:real` (the
 store and fetcher), `:vgls:common:repository:real` (the repositories and `UpdateManager`),
-`:vgls:common:network:api` (`SheetDownloadApi`), okio, and SAGE's connectivity, coroutines, logging,
-time and DI modules.
+`:vgls:common:network:api` (`SheetDownloadApi`), `:vgls:common:timers:api` (`TimerScale`), okio, and
+SAGE's connectivity, coroutines, logging, time and DI modules.
 
 ## Tests
 

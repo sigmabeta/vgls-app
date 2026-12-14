@@ -2,10 +2,11 @@ package com.vgleadsheets.remaster.home
 
 /**
  * Breaks ties between Home sections of equal [Priority]. Modules load concurrently, so without a policy
- * the order of equal-priority sections is whichever module happened to report first.
+ * the order of equal-priority sections is whichever module happened to report first. The leading section
+ * stays first; ranks order the sections after it.
  */
 interface HomeSectionOrder {
-    /** Lower ranks come first among sections of the same priority; equal ranks keep their arrival order. */
+    /** Lower ranks come first among later sections of the same priority; equal ranks keep their arrival order. */
     fun rankOf(module: ModuleDetails): Int
 }
 

@@ -449,6 +449,7 @@ dependencies {
     implementation(projects.vgls.common.ui.components.api)
     implementation(projects.vgls.common.ui.theme.api)
     implementation(projects.vgls.common.strings.api)
+    implementation(projects.vgls.common.timers.api)
     implementation(libs.sage.android.ui.strings)
     // SAGE's global perf-measurement flag; VglsApplication sets it for debug builds only.
     implementation(libs.sage.common.ui.perfCompose)

@@ -1,5 +1,6 @@
 package com.vgleadsheets.remaster.setlists
 
+import com.vgleadsheets.analytics.VglsAnalytics
 import com.vgleadsheets.analytics.VglsAnalyticsScreen
 import com.vgleadsheets.model.setlist.Setlist
 import com.vgleadsheets.model.setlist.SetlistEntry
@@ -15,7 +16,6 @@ import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.appcomm.SageAction
@@ -32,7 +32,7 @@ import net.sigmabeta.sage.ui.StringProvider
 class SetlistViewModel(
     @Assisted private val idArg: Long,
     override val stringProvider: StringProvider,
-    override val analytics: Analytics,
+    override val analytics: VglsAnalytics,
     override val hatchet: Hatchet,
     override val dispatchers: SageDispatchers,
     override val delayManager: DelayManager,
@@ -75,11 +75,15 @@ class SetlistViewModel(
             when (command) {
                 is SetlistEditCommand.Rename -> setlistRepository.rename(idArg, command.name)
 
-                is SetlistEditCommand.Reorder ->
+                is SetlistEditCommand.Reorder -> {
                     setlistRepository.reorderEntries(idArg, command.entryIdsInOrder)
+                    analytics.logSetlistReorder()
+                }
 
-                is SetlistEditCommand.RemoveEntry ->
+                is SetlistEditCommand.RemoveEntry -> {
                     setlistRepository.removeEntry(idArg, command.entryId)
+                    analytics.logSetlistRemoveEntry()
+                }
 
                 SetlistEditCommand.Delete -> {
                     setlistRepository.delete(idArg)
@@ -104,10 +108,25 @@ class SetlistViewModel(
     private fun onOfflineAction(action: SetlistOfflineAction) {
         scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
             when (action) {
-                SetlistOfflineAction.DownloadClicked -> setlistOfflineKeeper.keep(idArg)
-                SetlistOfflineAction.CancelClicked -> setlistOfflineKeeper.cancel(idArg)
-                SetlistOfflineAction.ResumeClicked -> setlistOfflineKeeper.resume(idArg)
-                SetlistOfflineAction.StopKeepingClicked -> setlistOfflineKeeper.stopKeeping(idArg)
+                SetlistOfflineAction.DownloadClicked -> {
+                    setlistOfflineKeeper.keep(idArg)
+                    analytics.logSetlistDownload()
+                }
+
+                SetlistOfflineAction.CancelClicked -> {
+                    setlistOfflineKeeper.cancel(idArg)
+                    analytics.logSetlistDownloadCancel()
+                }
+
+                SetlistOfflineAction.ResumeClicked -> {
+                    setlistOfflineKeeper.resume(idArg)
+                    analytics.logSetlistDownloadResume()
+                }
+
+                SetlistOfflineAction.StopKeepingClicked -> {
+                    setlistOfflineKeeper.stopKeeping(idArg)
+                    analytics.logSetlistStopKeeping()
+                }
             }
         }
     }
@@ -130,6 +149,7 @@ class SetlistViewModel(
 
     /** Opens the reader on the entry, on its Page 1, reading on through this Setlist. */
     private fun openEntry(entryId: Long) {
+        analytics.logSetlistRead()
         emitEvent(
             SageEvent.NavigateTo(
                 Destination.SETLIST_READER.forTwoArgs(idArg, entryId),

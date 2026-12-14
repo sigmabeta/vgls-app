@@ -17,12 +17,14 @@ kotlin {
                 implementation(libs.sage.common.time)
                 implementation(libs.sage.common.connectivity)
                 implementation(libs.sage.common.coroutines)
+                implementation(projects.vgls.common.timers.api)
             }
         }
         named("jvmTest") {
             dependencies {
                 implementation(kotlin("test"))
                 implementation(libs.kotlinx.coroutines.core)
+                implementation(libs.kotlinx.coroutines.test)
                 implementation(projects.vgls.common.database.api)
                 implementation(libs.okio)
             }

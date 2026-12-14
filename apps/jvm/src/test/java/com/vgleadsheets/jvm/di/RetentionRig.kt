@@ -15,9 +15,12 @@ import com.vgleadsheets.conversion.android.converter.TagKeyConverter
 import com.vgleadsheets.conversion.android.converter.TagValueConverter
 import com.vgleadsheets.conversion.android.di.DataSourceModule
 import com.vgleadsheets.database.android.VglsDatabase
+import com.vgleadsheets.database.source.PendingSheetChange
+import com.vgleadsheets.database.source.PendingSheetChangeDataSource
 import com.vgleadsheets.downloader.SheetFetcher
 import com.vgleadsheets.downloader.SheetFile
 import com.vgleadsheets.downloader.SheetFileStore
+import com.vgleadsheets.downloader.SongChange
 import com.vgleadsheets.downloader.StorageDirectoryProvider
 import com.vgleadsheets.downloader.VerifiedSheetFileStore
 import com.vgleadsheets.model.Part
@@ -36,15 +39,19 @@ import com.vgleadsheets.offline.SetlistUpkeep
 import com.vgleadsheets.repository.SetlistOfflineRepository
 import com.vgleadsheets.repository.SongFileNames
 import com.vgleadsheets.repository.SongLookup
+import com.vgleadsheets.testing.OpenFilesFileSystem
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withTimeout
 import net.sigmabeta.sage.connectivity.NetworkStatus
 import net.sigmabeta.sage.connectivity.NetworkStatusProvider
 import net.sigmabeta.sage.coroutines.SageDispatchers
@@ -64,16 +71,37 @@ import java.util.concurrent.CopyOnWriteArrayList
  * disk, the verified Sheet store over a temporary directory, a catalog refresh fed by a [publish]ed
  * digest, and a PDF server whose Sheets have as many Pages as a spec says. [restart] closes the
  * user-content database and builds the store and its keepers again over the same files, as a new
- * process would.
+ * process would. A file a spec [holdOpen]s can be neither replaced nor deleted, as on Windows while a
+ * reader shows it.
  */
 class RetentionRig(root: File) : Closeable {
     val server = PdfServer()
     private val clock = StepClock()
     private val dispatchers = Dispatchers.IO.let { SageDispatchers(it, it, it, it) }
     private val catalog: VglsDatabase = JvmDatabaseModule.provideVglsDatabase(File(root, "catalog").apply { mkdirs() })
+    private val storedPendingChanges = DataSourceModule.pendingSheetChangeDataSource(catalog.pendingSheetChangeDao())
+    private val pendingChanges = object : PendingSheetChangeDataSource {
+        override suspend fun getAll(): List<PendingSheetChange> {
+            if (pendingReadsFail || failNextPendingRead) {
+                failNextPendingRead = false
+                throw IOException("Pending changes are unreadable.")
+            }
+            return storedPendingChanges.getAll()
+        }
+
+        override suspend fun insert(changes: List<PendingSheetChange>) = storedPendingChanges.insert(changes)
+
+        override suspend fun remove(ids: Collection<Long>) {
+            if (pendingRemovesFail) throw IOException("Pending changes could not be cleared.")
+            storedPendingChanges.remove(ids)
+        }
+    }
     private val userContentFile = File(root, "user-content")
     private val storageDirectory: Path = File(root, "files").apply { mkdirs() }.toOkioPath()
     private var digest = ApiDigest(composers = emptyList(), games = emptyList())
+
+    /** The store's file system: the real one, refusing what Windows refuses for a file a reader has open. */
+    private val files = OpenFilesFileSystem(FileSystem.SYSTEM)
 
     val songs = DataSourceModule.songDataSource(SongConverter(), catalog.songDao())
 
@@ -88,6 +116,9 @@ class RetentionRig(root: File) : Closeable {
 
     /** Runs the updates the retention starts in the background; cancelled on [close]. */
     private val updates = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Whether the app is in the foreground; background Sheet updates and the upkeep only run while it is. */
+    val foreground = MutableStateFlow(true)
 
     var retention: SheetRetention = newRetention()
         private set
@@ -107,6 +138,21 @@ class RetentionRig(root: File) : Closeable {
         )
     }
 
+    /** While true, the retention cannot read pending catalog changes. */
+    @Volatile
+    var pendingReadsFail = false
+
+    /** While true, the next pending catalog changes read fails, then clears. */
+    @Volatile
+    var failNextPendingRead = false
+
+    /** While true, applied pending catalog changes cannot be removed. */
+    @Volatile
+    var pendingRemovesFail = false
+
+    /** Every pending catalog change still stored, oldest first. */
+    suspend fun pendingSheetChangeRows(): List<PendingSheetChange> = storedPendingChanges.getAll()
+
     private val refreshes = MutableStateFlow(0)
 
     /**
@@ -118,7 +164,29 @@ class RetentionRig(root: File) : Closeable {
         refreshes.update { it + 1 }
     }
 
-    /** The kept Setlists' upkeep as the apps build it, always online and in the foreground. */
+    /**
+     * Starts a catalog refresh against the [publish]ed digest and cancels it once it has committed,
+     * before it hands the Songs it changed to [retention]: the changes are left recorded as pending.
+     */
+    suspend fun cancelRefreshAfterCommit() {
+        val committed = CompletableDeferred<Unit>()
+        val held = CompletableDeferred<Unit>()
+        val retention = retention
+        val heldRetention = object : SheetRetention by retention {
+            override suspend fun catalogChanged(changes: List<SongChange>) {
+                committed.complete(Unit)
+                held.await()
+                retention.catalogChanged(changes)
+            }
+        }
+        coroutineScope {
+            val refresh = async(Dispatchers.IO) { refresh(heldRetention) }
+            withTimeout(COMMIT_AWAIT_MS) { committed.await() }
+            refresh.cancelAndJoin()
+        }
+    }
+
+    /** The kept Setlists' upkeep as the apps build it, always online and gated by [foreground]. */
     fun upkeep(scope: CoroutineScope) = SetlistUpkeep(
         repository = SetlistOfflineRepository(
             userContent.setlistUpkeep,
@@ -134,7 +202,7 @@ class RetentionRig(root: File) : Closeable {
 
             override suspend fun checkApiAvailability() = Unit
         },
-        foreground = flowOf(true),
+        foreground = foreground,
         scope = scope,
         dispatchers = dispatchers,
         hatchet = BasicHatchet(),
@@ -192,8 +260,16 @@ class RetentionRig(root: File) : Closeable {
         catalog.close()
     }
 
+    /** Opens [path] as a reader would on Windows: until [closeAll], it can be neither replaced nor deleted. */
+    fun holdOpen(path: Path) {
+        files.open += path
+    }
+
+    /** Closes every file [holdOpen] opened. */
+    fun closeAll() = files.open.clear()
+
     private fun newStore() = VerifiedSheetFileStore(
-        FileSystem.SYSTEM,
+        files,
         object : StorageDirectoryProvider {
             override fun getStorageDirectory() = storageDirectory
         },
@@ -228,8 +304,14 @@ class RetentionRig(root: File) : Closeable {
 
             override suspend fun deleteIfIdle(file: SheetFile, unwanted: suspend () -> Boolean): Boolean =
                 unlessDeletesFail(file) { store.deleteIfIdle(file, unwanted) }
+
+            override fun deleteAll(fileName: String) {
+                if (deletesFail) throw IOException("$fileName is open in another process.")
+                store.deleteAll(fileName)
+            }
         },
         records = userContent.retainedSheets,
+        pendingChanges = pendingChanges,
         protectedSongs = KeptSongs(
             DataSourceModule.offlineSongDataSource(userContent.database.offlineSongDao(), OfflineSongConverter()),
             DataSourceModule.offlineGameDataSource(userContent.database.offlineGameDao(), OfflineGameConverter()),
@@ -244,6 +326,7 @@ class RetentionRig(root: File) : Closeable {
         timeProvider = clock,
         hatchet = BasicHatchet(),
         updates = updates,
+        foreground = foreground,
     )
 
     /** Runs the store's delete [block], or fails as it would while [deletesFail]. */
@@ -275,6 +358,7 @@ class RetentionRig(root: File) : Closeable {
         tagValueDataSource = DataSourceModule.tagValueDataSource(TagValueConverter(), catalog.tagValueDao()),
         songAliasDataSource = DataSourceModule.songAliasDataSource(SongAliasConverter(), catalog.songAliasDao()),
         sheetRetention = retention,
+        pendingSheetChangeDataSource = pendingChanges,
     )
 
     /**
@@ -320,6 +404,9 @@ class RetentionRig(root: File) : Closeable {
     companion object {
         const val GAME_ID = 2L
         const val GAME_NAME = "Game"
+
+        /** How long [cancelRefreshAfterCommit] waits for the refresh to commit. */
+        const val COMMIT_AWAIT_MS = 10_000L
 
         /**
          * A Song with no vocals: kept offline as one Sheet per instrument part, and one more for each

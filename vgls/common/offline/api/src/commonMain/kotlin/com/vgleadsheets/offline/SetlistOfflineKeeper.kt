@@ -62,7 +62,11 @@ sealed interface SetlistOfflineStatus {
         /** It has no Sheets to keep: no entries, or only Songs the catalog no longer has. */
         NOTHING_TO_DOWNLOAD,
 
-        /** Sheets are missing because their downloads failed; they are tried again on the next change. */
+        /**
+         * Sheets are missing because their downloads failed. They are retried with a backoff while
+         * online and in the foreground, and at once on a change to the plan, connection or
+         * foreground; the Setlist stays INCOMPLETE while they are being retried until they succeed.
+         */
         INCOMPLETE,
     }
 }

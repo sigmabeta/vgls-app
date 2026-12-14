@@ -14,4 +14,14 @@ class NoopVglsAnalytics : VglsAnalytics {
     override fun logComposerView(composerName: String) = Unit
     override fun logSongView(id: Long, songName: String, gameName: String, transposition: String?) = Unit
     override fun logRandomSongView(songName: String, gameName: String, transposition: String) = Unit
+    override fun logSetlistCreate(withSong: Boolean) = Unit
+    override fun logSetlistAddSong() = Unit
+    override fun logSetlistReorder() = Unit
+    override fun logSetlistRemoveEntry() = Unit
+    override fun logSetlistRead() = Unit
+    override fun logSetlistDownload() = Unit
+    override fun logSetlistDownloadCancel() = Unit
+    override fun logSetlistDownloadResume() = Unit
+    override fun logSetlistStopKeeping() = Unit
+    override fun logSetlistSkip() = Unit
 }

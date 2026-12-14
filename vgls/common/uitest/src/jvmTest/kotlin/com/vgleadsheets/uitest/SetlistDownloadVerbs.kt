@@ -190,12 +190,13 @@ internal fun VglsUiTest.assertSheetsRequested(count: Int) {
     check(requested == count) { "Expected $count Sheet requests, but there were $requested." }
 }
 
-/** The number of the upkeep's last finished pass, to wait for the next one with [awaitUpkeepSettled]. */
+/** The number of the upkeep's last settled pass, to wait for the next one with [awaitUpkeepSettled]. */
 internal fun VglsUiTest.upkeepPasses(): Int = graph.setlistUpkeep.lastRun.value?.number ?: 0
 
 /**
- * Waits until the upkeep has finished a pass after pass [after] in which downloads were [allowed] and
- * the un-paused kept Setlists wanted [wanted] Sheets: by then it has downloaded all it is going to.
+ * Waits until the upkeep has finished a settled pass after pass [after] (no retry pending) in which
+ * downloads were [allowed] and the un-paused kept Setlists wanted [wanted] Sheets: by then it has
+ * downloaded all it is going to.
  */
 @OptIn(ExperimentalTestApi::class)
 internal fun VglsUiTest.awaitUpkeepSettled(after: Int, allowed: Boolean, wanted: Int) =

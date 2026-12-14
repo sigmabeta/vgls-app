@@ -48,6 +48,7 @@ import net.sigmabeta.sage.pdf.PdfConfigById
 import net.sigmabeta.sage.ui.composables.subs.TraceSection
 import net.sigmabeta.sage.ui.composables.text
 import com.vgleadsheets.strings.imageLoadErrorStringId
+import com.vgleadsheets.timers.LocalTimerScale
 import com.vgleadsheets.ui.theme.AppTheme
 import com.vgleadsheets.ui.theme.LocalSheetColorMode
 import com.vgleadsheets.ui.theme.contentColorFilter
@@ -141,7 +142,8 @@ private fun BoxScope.Content(
     // A dynamic viewport (e.g. a resizing desktop window) emits a flurry of new sizes. Debounce them
     // so we only render the size that survives a brief quiet period; the previous size keeps being
     // requested until then, so the already-rendered sheet stays put.
-    val pdfConfigByIdWithSize = rememberDebounced(rawPdfConfigByIdWithSize, RESIZE_DEBOUNCE_MS)
+    val resizeDebounceMs = LocalTimerScale.current.scale(RESIZE_DEBOUNCE_MS)
+    val pdfConfigByIdWithSize = rememberDebounced(rawPdfConfigByIdWithSize, resizeDebounceMs)
 
     val loadingIndicatorConfigWithSize = withSize(
         loadingIndicatorConfig,

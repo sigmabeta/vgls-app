@@ -15,6 +15,7 @@ import com.vgleadsheets.model.alias.GameAlias
 import com.vgleadsheets.model.alias.SongAlias
 import com.vgleadsheets.model.history.SearchHistoryEntry
 import com.vgleadsheets.repository.SearchRepository
+import com.vgleadsheets.timers.TimerScale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -88,6 +89,7 @@ class SearchViewModelTest {
     /** [games] answers a game search for the query as typed; songs and composers find nothing. */
     private fun TestScope.fixture(
         history: FakeHistory = FakeHistory(),
+        timerScale: TimerScale = TimerScale.Identity,
         games: (String) -> Flow<List<Game>>,
     ): Fixture {
         val dispatchers = SageDispatchers(dispatcher, dispatcher, dispatcher, dispatcher)
@@ -128,6 +130,7 @@ class SearchViewModelTest {
             },
             stringProvider = FakeStringProvider.ids(),
             searchRepository = repository,
+            timerScale = timerScale,
             showDebugProvider = ShowDebugProvider(DebugSettingsManager(FakeStorage()), backgroundScope, dispatchers),
             textUpdater = {},
         )
@@ -227,6 +230,24 @@ class SearchViewModelTest {
             advanceUntilIdle()
             assertEquals(LCE.Content(listOf(game(1, "zeld"))), f.viewModel.uiState.value.gameResults)
         }
+
+    @Test
+    fun `a scaled timer scale shortens the search debounce and history delay`() = runTest(dispatcher) {
+        val f = fixture(timerScale = TimerScale.of(0.04)) { flowOf(listOf(game(1, it))) }
+        advanceUntilIdle()
+
+        f.viewModel.type("zelda")
+        // Unscaled the debounce is 300 ms; at 0.04 it is 12 ms, so the results have landed.
+        advanceTimeBy(20)
+        runCurrent()
+        assertEquals(LCE.Content(listOf(game(1, "zelda"))), f.viewModel.uiState.value.gameResults)
+
+        // Unscaled the history delay is 3 s; at 0.04 it is 120 ms after the submission.
+        assertEquals(emptyList(), f.history.added)
+        advanceTimeBy(120)
+        runCurrent()
+        assertEquals(listOf("zelda"), f.history.added)
+    }
 
     @Test
     fun `clearing the box drops the results`() = runTest(dispatcher) {

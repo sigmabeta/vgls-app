@@ -92,6 +92,10 @@ jobs:
       # Every module's JVM unit tests (root `hostTest` aggregates them); Paparazzi has its own job.
       - name: Run host tests
         run: ./gradlew hostTest --continue --build-cache --no-daemon --max-workers=4
+      # The UI specs again with the app's real-time UI timers scaled to 4% (the viewer's 1.5 s
+      # bars-hide becomes 60 ms), so a timing race a slow runner would hit fails locally too.
+      - name: Run UI specs with scaled timers
+        run: ./gradlew :vgls:common:uitest:jvmTest -Pvgls.uitest.timerScale=0.04 --build-cache --no-daemon --max-workers=4
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -103,7 +107,9 @@ jobs:
         if: failure()
         with:
           name: host-test-failures
-          path: '**/build/uitest-failures/**'
+          path: |
+            **/build/uitest-failures/**
+            **/build/uitest-failures-scaled/**
           if-no-files-found: ignore
 
   screenshot:
@@ -159,13 +165,14 @@ jobs:
           lfs: 'false'
       # Debug build only — no signing/google-services secrets needed; the signed release APK/bundle is
       # built and published to Google Play by the release workflow (release.yml). One Gradle invocation
-      # for all three: assembleDebug, plus compile-only builds of the benchmark variant (its own Fixture
-      # bindings and restore receiver) and of the :benchmark test module (Scenarios, driver glue) —
-      # sources no other job compiles. A second `./gradlew` would pay the configuration again. Nothing
-      # assembles the minified benchmark APK or runs on a device in CI, and both modules' ktlint and
-      # detekt run in the static-analysis job with every module's.
-      - name: Assemble debug APK and compile benchmark sources
-        run: ./gradlew :apps:android:assembleDebug :apps:android:compileBenchmarkKotlin :benchmark:compileBenchmarkKotlin --build-cache --no-daemon --max-workers=4
+      # for all four: assembleDebug, compile-only builds of the benchmark variant (its own Fixture
+      # bindings and restore receiver), the :benchmark test module (Scenarios, driver glue), and every
+      # sage.compose.uitest module's Android device-test classes (root `deviceTestCompile`) — sources no
+      # other job compiles. A second `./gradlew` would pay the configuration again. Nothing assembles the
+      # minified benchmark APK or runs on a device in CI, and both modules' ktlint and detekt run in the
+      # static-analysis job with every module's.
+      - name: Assemble debug APK and compile benchmark and device-test sources
+        run: ./gradlew :apps:android:assembleDebug :apps:android:compileBenchmarkKotlin :benchmark:compileBenchmarkKotlin deviceTestCompile --build-cache --no-daemon --max-workers=4
       - uses: actions/upload-artifact@v4
         with:
           name: debug-apk

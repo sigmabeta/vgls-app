@@ -22,6 +22,7 @@ import com.vgleadsheets.database.source.OfflineComposerDataSource
 import com.vgleadsheets.database.source.OfflineGameDataSource
 import com.vgleadsheets.database.source.OfflineSongDataSource
 import com.vgleadsheets.database.source.OfflineUpdateResultDataSource
+import com.vgleadsheets.database.source.PendingSheetChangeDataSource
 import com.vgleadsheets.database.source.SearchHistoryDataSource
 import com.vgleadsheets.database.source.SetlistDataSource
 import com.vgleadsheets.database.source.SetlistUpkeepDataSource
@@ -32,6 +33,7 @@ import com.vgleadsheets.database.source.RetainedSheetDataSource
 import com.vgleadsheets.downloader.SheetFileStore
 import com.vgleadsheets.network.VglsApi
 import com.vgleadsheets.network.VgmMetadataApi
+import com.vgleadsheets.offline.AppForegroundSignal
 import com.vgleadsheets.notif.NotifManager
 import com.vgleadsheets.repository.ComposerPhotoUpdater
 import com.vgleadsheets.repository.ComposerRepository
@@ -41,6 +43,7 @@ import com.vgleadsheets.repository.GameRepository
 import com.vgleadsheets.repository.KeptSongs
 import com.vgleadsheets.repository.OfflineRepository
 import com.vgleadsheets.repository.RandomRepository
+import com.vgleadsheets.repository.RealSetlistRepository
 import com.vgleadsheets.repository.SearchRepository
 import com.vgleadsheets.repository.SetlistOfflineRepository
 import com.vgleadsheets.repository.SetlistRepository
@@ -203,6 +206,7 @@ object RepositoryModule {
         tagValueDataSource: TagValueDataSource,
         songAliasDataSource: SongAliasDataSource,
         sheetRetention: SheetRetention,
+        pendingSheetChangeDataSource: PendingSheetChangeDataSource,
     ): DbUpdater = DbUpdater(
         vglsApi,
         transactionDao,
@@ -219,6 +223,7 @@ object RepositoryModule {
         tagValueDataSource,
         dbStatisticsDataSource,
         sheetRetention,
+        pendingSheetChangeDataSource,
     )
 
     /** Keeps the last readable copy of each kept Song's Sheets until its replacement downloads whole. */
@@ -227,6 +232,7 @@ object RepositoryModule {
     fun provideSheetRetention(
         store: SheetFileStore,
         retainedSheetDataSource: RetainedSheetDataSource,
+        pendingSheetChangeDataSource: PendingSheetChangeDataSource,
         offlineSongDataSource: OfflineSongDataSource,
         offlineGameDataSource: OfflineGameDataSource,
         offlineComposerDataSource: OfflineComposerDataSource,
@@ -236,20 +242,25 @@ object RepositoryModule {
         hatchet: Hatchet,
         dispatchers: SageDispatchers,
         coroutineScope: CoroutineScope,
+        foreground: AppForegroundSignal,
     ): SheetRetention = RetainingSheetRetention(
         store = store,
         records = retainedSheetDataSource,
+        pendingChanges = pendingSheetChangeDataSource,
         protectedSongs = KeptSongs(
             offlineSongDataSource,
             offlineGameDataSource,
             offlineComposerDataSource,
             songDataSource,
             setlistUpkeepDataSource,
+            confined = dispatchers.disk.limitedParallelism(1),
         ),
         fileNames = SongFileNames(songDataSource),
         timeProvider = timeProvider,
         hatchet = hatchet,
         updates = CoroutineScope(coroutineScope.coroutineContext + dispatchers.disk),
+        confined = dispatchers.disk.limitedParallelism(1),
+        foreground = foreground.isForeground,
     )
 
     @Provides
@@ -307,7 +318,7 @@ object RepositoryModule {
         setlistDataSource: SetlistDataSource,
         songDataSource: SongDataSource,
         timeProvider: TimeProvider,
-    ): SetlistRepository = SetlistRepository(
+    ): SetlistRepository = RealSetlistRepository(
         setlistDataSource,
         SongLookup(songDataSource::getOneByIdOrNull),
         timeProvider,

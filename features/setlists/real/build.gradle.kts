@@ -17,7 +17,7 @@ kotlin {
                 api(projects.vgls.common.nav.api)
                 api(projects.vgls.common.offline.api)
                 api(libs.sage.common.pdf)
-                api(projects.vgls.common.repository.real)
+                api(projects.vgls.common.repository.api)
                 api(libs.sage.common.ui.components)
                 api(libs.sage.common.ui.composables)
                 api(projects.vgls.common.viewmodel.real)
@@ -29,6 +29,15 @@ kotlin {
         named("commonTest") {
             dependencies {
                 implementation(kotlin("test"))
+            }
+        }
+        named("jvmTest") {
+            dependencies {
+                implementation(libs.kotlinx.coroutines.test)
+                implementation(libs.sage.testing.testSupport)
+                implementation(libs.sage.common.settings.general)
+                implementation(libs.sage.common.debug)
+                implementation(projects.vgls.common.analytics.fake)
             }
         }
     }

@@ -81,14 +81,16 @@ class JvmNetworkStatusProviderTest {
     }
 
     @Test
-    fun doesNotPollWhileTheWindowIsUnfocused() {
+    fun pollsWhileTheWindowIsUnfocused() {
         val provider = provider()
         runCurrent()
         reachable = false
 
-        advanceTimeBy(60_000)
-
+        advanceTimeBy(9_999)
         assertEquals(NetworkStatus.ONLINE, provider.status.value)
+        advanceTimeBy(1)
+
+        assertEquals(NetworkStatus.OFFLINE, provider.status.value)
     }
 
     @Test
@@ -128,7 +130,7 @@ class JvmNetworkStatusProviderTest {
     }
 
     @Test
-    fun losingFocusStopsPolling() {
+    fun losingFocusDoesNotStopPolling() {
         val provider = provider()
         focused.value = true
         runCurrent()
@@ -138,7 +140,7 @@ class JvmNetworkStatusProviderTest {
         reachable = false
         advanceTimeBy(60_000)
 
-        assertEquals(NetworkStatus.ONLINE, provider.status.value)
+        assertEquals(NetworkStatus.OFFLINE, provider.status.value)
     }
 
     @Test

@@ -21,6 +21,7 @@ kotlin {
                 implementation(libs.sage.common.logging)
                 implementation(libs.sage.common.time)
                 implementation(libs.sage.common.di)
+                implementation(projects.vgls.common.timers.api)
             }
         }
     }

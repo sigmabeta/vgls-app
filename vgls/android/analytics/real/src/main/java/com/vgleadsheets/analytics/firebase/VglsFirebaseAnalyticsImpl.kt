@@ -45,11 +45,45 @@ class VglsFirebaseAnalyticsImpl(
         logEventInBackground(EVENT_RANDOM_VIEW, details)
     }
 
+    override fun logSetlistCreate(withSong: Boolean) {
+        val details = Bundle()
+        details.putString(PARAM_WITH_SONG, withSong.toString())
+        logEventInBackground(EVENT_SETLIST_CREATE, details)
+    }
+
+    override fun logSetlistAddSong() = logEventInBackground(EVENT_SETLIST_ADD_SONG)
+
+    override fun logSetlistReorder() = logEventInBackground(EVENT_SETLIST_REORDER)
+
+    override fun logSetlistRemoveEntry() = logEventInBackground(EVENT_SETLIST_REMOVE_ENTRY)
+
+    override fun logSetlistRead() = logEventInBackground(EVENT_SETLIST_READ)
+
+    override fun logSetlistDownload() = logEventInBackground(EVENT_SETLIST_DOWNLOAD)
+
+    override fun logSetlistDownloadCancel() = logEventInBackground(EVENT_SETLIST_DOWNLOAD_CANCEL)
+
+    override fun logSetlistDownloadResume() = logEventInBackground(EVENT_SETLIST_DOWNLOAD_RESUME)
+
+    override fun logSetlistStopKeeping() = logEventInBackground(EVENT_SETLIST_STOP_KEEPING)
+
+    override fun logSetlistSkip() = logEventInBackground(EVENT_SETLIST_SKIP)
+
     companion object {
         const val EVENT_SONG_VIEW = "song_view"
         const val EVENT_GAME_VIEW = "game_view"
         const val EVENT_COMPOSER_VIEW = "composer_view"
         const val EVENT_RANDOM_VIEW = "song_view_random"
+        const val EVENT_SETLIST_CREATE = "setlist_create"
+        const val EVENT_SETLIST_ADD_SONG = "setlist_add_song"
+        const val EVENT_SETLIST_REORDER = "setlist_reorder"
+        const val EVENT_SETLIST_REMOVE_ENTRY = "setlist_remove_entry"
+        const val EVENT_SETLIST_READ = "setlist_read"
+        const val EVENT_SETLIST_DOWNLOAD = "setlist_download"
+        const val EVENT_SETLIST_DOWNLOAD_CANCEL = "setlist_download_cancel"
+        const val EVENT_SETLIST_DOWNLOAD_RESUME = "setlist_download_resume"
+        const val EVENT_SETLIST_STOP_KEEPING = "setlist_stop_keeping"
+        const val EVENT_SETLIST_SKIP = "setlist_skip"
 
         const val PARAM_GAME_NAME = "game_name"
         const val PARAM_SHEET_TITLE = "sheet_title"
@@ -57,5 +91,6 @@ class VglsFirebaseAnalyticsImpl(
         const val PARAM_SONG_NAME = "song_name"
         const val PARAM_COMPOSER_NAME = "composer_name"
         const val PARAM_TRANSPOSITION = "transposition"
+        const val PARAM_WITH_SONG = "with_song"
     }
 }

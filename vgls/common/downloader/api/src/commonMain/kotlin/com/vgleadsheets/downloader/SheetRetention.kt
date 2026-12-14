@@ -1,13 +1,19 @@
 package com.vgleadsheets.downloader
 
 import com.vgleadsheets.model.RetainedSheet
-import com.vgleadsheets.model.Song
 import kotlinx.coroutines.flow.Flow
 import okio.Path
 
 /** The Songs whose Sheets are kept offline, by an ordinary Offline mark or a kept Setlist. */
 fun interface ProtectedSongs {
+    /** The Songs kept now: a mark or a kept Setlist added or removed before the call counts. */
     suspend fun songIds(): Set<Long>
+
+    /**
+     * Runs [block], a catalog refresh writing the catalog, which may change the Songs an Offline Game
+     * or Composer keeps: what [songIds] remembers of the catalog doesn't count meanwhile or after.
+     */
+    suspend fun <T> catalogChanging(block: suspend () -> T): T = block()
 }
 
 /** Where a kept Sheet's readable copy is, as [SheetRetention.copyOf] finds it. */
@@ -22,8 +28,27 @@ enum class SheetCopy {
     MISSING,
 }
 
-/** A Song a catalog refresh changed: as it was [before] and as it is [after]. */
-data class SongChange(val before: Song, val after: Song)
+/**
+ * A Song a catalog refresh changed, as far as Sheet retention needs it: its id, when the refresh
+ * committed, and the Sheets (file name, part and alternate) it had before the refresh and has after
+ * it.
+ */
+data class SongChange(
+    val songId: Long,
+    val changedAt: Long,
+    val beforeFileName: String,
+    val beforeHasVocals: Boolean,
+    val beforeAltPageCount: Int,
+    val afterFileName: String,
+    val afterHasVocals: Boolean,
+    val afterAltPageCount: Int,
+) {
+    val beforeFiles: List<SheetFile>
+        get() = offlineSheetFiles(beforeFileName, beforeHasVocals, beforeAltPageCount)
+
+    val afterFiles: List<SheetFile>
+        get() = offlineSheetFiles(afterFileName, afterHasVocals, afterAltPageCount)
+}
 
 /**
  * Keeps the last readable copy of every kept Song's Sheets until a verified replacement is ready
@@ -32,7 +57,9 @@ data class SongChange(val before: Song, val after: Song)
  * catalog refresh renames the Song's Sheets or changes their Pages.
  *
  * Releasing a Song deletes nothing and keeps its records, which count again once it is kept again:
- * a record counts (is served, or keeps its file from the sweep) only while its Song is kept. Readability is
+ * a record counts (is served, or keeps its file from the sweep) only while its Song is kept. Each
+ * completed catalog refresh forgets the records of the Songs nobody keeps then, so a Song released
+ * past a refresh has none left; its file stays until the sweep takes it. Readability is
  * the store's [SheetFileStore.isReadable], blocking file IO, so call from a disk dispatcher.
  */
 interface SheetRetention {
@@ -84,18 +111,37 @@ interface SheetRetention {
     suspend fun keepCurrent(songId: Long, file: SheetFile, kept: Set<Long>? = null): Boolean
 
     /**
-     * A refresh changed these Songs. A kept Song's Sheets stay where they are, recorded as outdated;
-     * a Song nobody keeps loses its Sheets under both names, unless a kept Song's record still names
+     * A refresh that committed at each Song's [SongChange.changedAt] changed these Songs. A kept
+     * Song's Sheets stay where they are, recorded as outdated unless verified after the change; a
+     * Song nobody keeps loses its Sheets under both names, unless a kept Song's record still names
      * the file.
      */
     suspend fun catalogChanged(changes: List<SongChange>)
 
     /**
      * Runs [block], a catalog refresh from before it writes the catalog until [catalogChanged]
-     * returns, while no [sweepOrphans] runs: between the two, the catalog no longer names a kept
-     * Song's old file and its record may not be written yet.
+     * returns, while no [sweepOrphans] judges a file orphaned: between the two, the catalog no
+     * longer names a kept Song's old file and its record may not be written yet. A sweep waits for
+     * the refreshes under way and looks again at what one made it skip.
+     *
+     * Before running [block], applies any catalog changes an earlier refresh recorded but did not
+     * finish handing to [catalogChanged], unless another refresh or a sweep is applying them. The
+     * changes [block] commits are applied in [applyingPendingChanges], so a refresh may wait there
+     * for another refresh or a sweep to finish applying recorded changes: short local work on the
+     * records and the store's files, never the network. A refresh never waits for a sweep's look at
+     * the files or for a download. Once [block] returns, the refresh has completed: the records of
+     * the Songs nobody keeps then are forgotten (no file is deleted). When [block] throws, nothing is.
      */
     suspend fun <T> catalogChanging(block: suspend () -> T): T
+
+    /**
+     * Runs [block], which hands recorded catalog changes to [catalogChanged] and clears them, while
+     * no other refresh or [sweepOrphans] applies recorded changes, so none is applied twice or out
+     * of order. It waits only for that bookkeeping (local work, never the network); a sweep that
+     * finds the changes being applied skips its pass. With no record of changes to guard, it just
+     * runs [block].
+     */
+    suspend fun <T> applyingPendingChanges(block: suspend () -> T): T = block()
 
     /**
      * The store's file at [path] failed to render (with [cause]). Deletes it, so the next request
@@ -105,10 +151,12 @@ interface SheetRetention {
     suspend fun discardUnrenderable(path: Path, cause: Throwable): Boolean
 
     /**
-     * Deletes the Sheets in the store that no kept Song's record and no Song in the catalog names any
-     * more, left by a delete that failed, a released Song or a process that stopped half-way. Leaves
-     * downloads in flight alone, and does nothing until the catalog has Songs. A file it cannot
-     * delete is logged and left.
+     * Applies any catalog changes an earlier refresh recorded but did not finish handing to
+     * [catalogChanged] (for example after the process stopped), then deletes the Sheets in the
+     * store that no kept Song's record and no Song in the catalog names any more, left by a delete
+     * that failed, a released Song or a process that stopped half-way. Leaves downloads in flight
+     * alone, and does nothing until the catalog has Songs. A file it cannot delete is logged and
+     * left.
      */
     suspend fun sweepOrphans()
 }

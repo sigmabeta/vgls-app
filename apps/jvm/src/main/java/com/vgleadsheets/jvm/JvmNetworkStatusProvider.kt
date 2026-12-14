@@ -7,7 +7,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.sigmabeta.sage.connectivity.NetworkStatus
@@ -23,13 +23,13 @@ import kotlin.coroutines.CoroutineContext
 /**
  * Desktop [NetworkStatusProvider]: the reachability signal over SAGE's [ProbingNetworkStatusProvider]
  * state machine (API probe on going online, demotion, re-probe on demand). The JVM has no OS
- * connectivity callbacks, so the signal is polled — but only while the window is focused
- * ([windowFocused]): on gaining focus it checks immediately, then every [POLL_INTERVAL_MS] while
- * focus is held, and stops when focus is lost. Each check "pings" a few well-known public DNS
- * resolvers — a TCP connect to port 53, since real ICMP needs root on the JVM
- * (`InetAddress.isReachable` silently falls back to TCP port 7, which these hosts don't answer).
- * Any host reachable → internet is up; none → [NetworkStatus.OFFLINE]. There's no desktop analog of
- * [NetworkStatus.ONLINE_NO_INTERNET] (a captive portal just reads as OFFLINE).
+ * connectivity callbacks, so the signal is polled every [POLL_INTERVAL_MS] while the process runs,
+ * whether or not the window is focused; gaining focus ([windowFocused]) also checks immediately.
+ * Each check "pings" a few well-known public DNS resolvers — a TCP connect to port 53, since real
+ * ICMP needs root on the JVM (`InetAddress.isReachable` silently falls back to TCP port 7, which
+ * these hosts don't answer). Any host reachable → internet is up; none → [NetworkStatus.OFFLINE].
+ * There's no desktop analog of [NetworkStatus.ONLINE_NO_INTERNET] (a captive portal just reads as
+ * OFFLINE).
  *
  * Optimistic until the first check lands: nothing retries a request the offline fail-fast plugin
  * rejects, so a pessimistic OFFLINE start would fail startup requests (update check, sheet loads).
@@ -53,22 +53,20 @@ class JvmNetworkStatusProvider(
     private val pollScope = CoroutineScope(SupervisorJob() + dispatchers.network)
 
     init {
-        // Initial check, off the calling thread (this is constructed lazily, often on the UI thread).
-        // The status already reads ONLINE, so a reachable result wouldn't transition — probe the API
-        // explicitly instead.
         pollScope.launch {
+            // Initial check, off the calling thread (this is constructed lazily, often on the UI
+            // thread). The status already reads ONLINE, so a reachable result wouldn't transition —
+            // probe the API explicitly instead.
             if (internetReachable()) launchProbe() else setStatus(NetworkStatus.OFFLINE)
+            while (true) {
+                delay(POLL_INTERVAL_MS)
+                updateStatus(internetReachable())
+            }
         }
 
         pollScope.launch {
-            // collectLatest cancels the running poll loop as soon as focus is lost.
-            windowFocused.collectLatest { focused ->
-                if (!focused) return@collectLatest
-                while (true) {
-                    updateStatus(internetReachable())
-                    delay(POLL_INTERVAL_MS)
-                }
-            }
+            // Polling runs whether or not the window is focused; gaining focus just checks sooner.
+            windowFocused.filter { it }.collect { updateStatus(internetReachable()) }
         }
     }
 

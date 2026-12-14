@@ -20,6 +20,7 @@ kotlin {
                 implementation(projects.vgls.common.ui.list.api)
                 implementation(projects.vgls.common.nav.api)
                 implementation(projects.vgls.common.viewmodel.base.real)
+                implementation(projects.vgls.common.repository.real)
                 implementation(projects.vgls.common.pdf.real)
                 implementation(projects.vgls.common.urlinfo.real)
                 implementation(libs.sage.common.appcomm)
@@ -28,6 +29,7 @@ kotlin {
                 implementation(libs.metrox.viewmodel)
                 implementation(libs.metrox.viewmodel.compose)
                 implementation(libs.sage.common.di)
+                implementation(projects.vgls.common.timers.api)
             }
         }
         named("androidMain") {
@@ -38,6 +40,9 @@ kotlin {
             }
         }
         named("jvmTest") {
+            // JVM-only unit tests (SearchViewModelTest and its stubs), added to jvmTest only and not
+            // mirrored onto the device by sage.compose.uitest.
+            kotlin.srcDir("src/jvmTest/desktop")
             dependencies {
                 implementation(kotlin("test"))
                 implementation(libs.kotlinx.coroutines.test)
@@ -46,7 +51,13 @@ kotlin {
                 implementation(libs.sage.common.debug)
                 implementation(projects.vgls.common.database.api)
                 implementation(projects.vgls.common.model.api)
-                implementation(projects.vgls.common.repository.real)
+            }
+        }
+        // The plugin mirrors src/jvmTest/kotlin (SearchScreenTest) onto androidDeviceTest, which
+        // declares the spec's shared test fakes again rather than inheriting jvmTest's dependencies.
+        named("androidDeviceTest") {
+            dependencies {
+                implementation(libs.sage.testing.testSupport)
             }
         }
     }

@@ -23,6 +23,9 @@ interface RetainedSheetRoomDao {
     @Query(QUERY_MARK_OUTDATED)
     suspend fun markOutdated(songIds: List<Long>)
 
+    @Query(QUERY_MARK_OUTDATED_BEFORE)
+    suspend fun markOutdatedBefore(songIds: List<Long>, verifiedBefore: Long)
+
     @Query(QUERY_REMOVE_ONE)
     suspend fun removeOne(songId: Long, partApiId: String, isAlternate: Boolean)
 
@@ -38,6 +41,8 @@ interface RetainedSheetRoomDao {
         const val QUERY_SONGS_NAMING = "SELECT songId FROM $TABLE WHERE fileName = :fileName " +
             "AND partApiId = :partApiId AND isAlternate = :isAlternate"
         const val QUERY_MARK_OUTDATED = "UPDATE $TABLE SET outdated = 1 WHERE songId IN (:songIds)"
+        const val QUERY_MARK_OUTDATED_BEFORE =
+            "UPDATE $TABLE SET outdated = 1 WHERE songId IN (:songIds) AND verifiedAt < :verifiedBefore"
         const val QUERY_REMOVE_ONE =
             "DELETE FROM $TABLE WHERE songId = :songId AND partApiId = :partApiId AND isAlternate = :isAlternate"
         const val QUERY_REMOVE = "DELETE FROM $TABLE WHERE songId IN (:songIds)"

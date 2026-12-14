@@ -53,7 +53,9 @@ Run the desktop app (Compose Multiplatform, JVM):
 ## Checks
 
 `scripts/ci/verify.sh` runs the same checks CI does (ktlint, detekt, Paparazzi screenshot tests, the
-desktop build, Android lint and a debug APK) and prints a pass/fail summary.
+JVM unit tests, the UI specs a second time with the app's UI timers scaled to 4% (`ui-scaled`,
+`-Pvgls.uitest.timerScale=0.04`), the desktop build, Android lint, the Android device-test compiles
+and a debug APK) and prints a pass/fail summary.
 
 ```sh
 scripts/ci/verify.sh

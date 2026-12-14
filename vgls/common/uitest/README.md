@@ -17,13 +17,15 @@ in both places.
   it so a spec can turn the app between portrait and landscape. It fills the scene until a spec sets a
   size; `openViewer`/`awaitViewer` measure "fills the window" against it.
 - `SetlistVerbs.kt`: building a Setlist straight through the repository, opening it, and reading an
-  entry. The viewer's verbs (Turns, swipes, zoom, where a Page is) are in `VglsUiTest.kt`; a repeated
+  entry. The viewer's verbs (Turns and other keys, swipes, zoom, where a Page is, the strip's
+  accessibility actions) are in `VglsUiTest.kt`; a repeated
   Song's Pages share their descriptions, so they ask whether any Page so described is in view.
 - `harness/TestAppGraph.kt`: the Metro graph. It holds what the apps' graphs hold, with fakes where
   those would leave the test: `FakeVglsApi` over the seeded `FakeModelGenerator` (the apps' seed, so
   the catalogue has the names the specs use), an event bus that can hold off hiding the app bars
   while a spec reads them (`harness/ChromeHoldingEventDispatcher.kt`: the viewer hides them on a
-  real-time timer, which a slow machine can outrun), fake sheet downloads, SAGE's `FakeStorage`, a network
+  real-time timer, which a slow machine can outrun, and the harness switch that scales that timer and
+  the app's other real-time UI timers), fake sheet downloads, SAGE's `FakeStorage`, a network
   that is online until a spec switches it off (`harness/ControllableNetworkStatusProvider.kt`), the
   apps' own offline wiring (`:vgls:common:offline:di`: the real Sheet store, the Offline downloader
   and the Setlist upkeep) over a PDF server a spec can hold, release and fail
@@ -37,7 +39,8 @@ in both places.
   offline), with the Pages of the file opened. It can fail the next opens, or the next opens of one
   Song's Sheet, and counts the Sheets open at once, so a spec can check that the Setlist reader keeps
   only a few open. One graph per test. `runVglsUiTest` starts the Setlist upkeep, as
-  each app does once its UI is up, and the test app always counts as in the foreground. Its `setUp`
+  each app does once its UI is up, and the test app always counts as in the foreground so both the
+  upkeep and background Sheet updates may download. Its `setUp`
   runs on the graph before the shell opens, for what must be in place first (holding Home's section).
 - `HomeVerbs.kt`: waiting for Home's state to hold and be drawn (read from Home's ViewModel, which
   `VglsUiTest` records as it is created), and checking that a section header is on screen whole.
@@ -45,7 +48,7 @@ in both places.
   network switch, catalog refreshes, holding and counting downloads, waiting for a Song's kept Sheets
   to be current, putting Sheets on the device
   without keeping a Setlist, removing one entry, opening the index). A spec that checks nothing more
-  downloads waits for the upkeep's next finished pass (`awaitUpkeepSettled`), never for a fixed time.
+  downloads waits for the upkeep's next settled pass (`awaitUpkeepSettled`), never for a fixed time.
 - `src/jvmTest/desktop` (desktop only, not mirrored): in-memory databases on the bundled SQLite driver,
   and Coil's desktop platform context.
 - `src/androidDeviceTest` (device only): the instrumentation's target `Context`, and in-memory
@@ -61,9 +64,34 @@ in both places.
 
 ```sh
 ./gradlew :vgls:common:uitest:jvmTest                      # desktop; also part of hostTest
+./gradlew :vgls:common:uitest:jvmTest -Pvgls.uitest.timerScale=0.04   # scaled timers
 ./gradlew :vgls:common:uitest:assembleAndroidDeviceTest    # builds the device test APK
 ./gradlew :vgls:common:uitest:connectedAndroidDeviceTest   # on a device; -Psage.uitest.actionDelayMs=1500 to watch
+./gradlew deviceTestCompile                                # compiles every module's device-test classes
 ```
+
+`deviceTestCompile` (part of `scripts/ci/verify.sh` and CI) compiles the `androidDeviceTest` tree of
+every module applying `sage.compose.uitest`, without a device. Test dependencies of a mirrored spec
+must be declared on `androidDeviceTest` as well as `jvmTest`; JVM-only unit tests and stubs belong in
+`src/jvmTest/desktop`, which is added only to `jvmTest` and not mirrored. The same task is also
+available per module as `<module>:compileAndroidDeviceTest` / `:assembleAndroidDeviceTest`.
+
+### Timer scale
+
+`-Pvgls.uitest.timerScale=<factor>` scales the app's real-time UI timers for the UI specs; unset
+means 1.0. The value reaches the desktop JVM as the `vgls.uitest.timerScale` system property and a
+device run as the instrumentation argument of the same name. `TestAppGraph` binds the scaled
+`:vgls:common:timers:api` `TimerScale` for the ViewModels and provides it as `LocalTimerScale` for the
+composables, so the viewer's bars-hide/buttons/history delays, Search's debounce/history/debug delays,
+the Sheet resize debounce and the Setlist upkeep's retry delay all scale together. `scripts/ci/verify.sh`
+(`ui-scaled`) and CI's `host-test` job run the specs a second time with the factor at `0.04`, so the
+viewer's 1.5 s bars-hide becomes 60 ms and timing races surface locally as they do on a slow runner.
+SAGE-owned timers (for example the search field's echo limit) are outside this seam.
+
+The timer scale is an input of `jvmTest`, so a scaled run is never served the unscaled run's result.
+A scaled run writes its JUnit XML to `build/test-results-scaled/jvmTest`, its report to
+`build/reports/tests/jvmTestScaled` and its failures to `build/uitest-failures-scaled`, so it leaves
+the unscaled run's in place; `scripts/ci/verify.sh` collects both.
 
 On the desktop, a failed spec leaves a screenshot and a semantics dump in `build/uitest-failures`.
 The desktop run is capped at 15 minutes, so a spec that never settles fails instead of hanging.

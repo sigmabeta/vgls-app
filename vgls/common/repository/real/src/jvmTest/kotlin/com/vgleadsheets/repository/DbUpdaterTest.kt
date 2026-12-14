@@ -10,6 +10,7 @@ import com.vgleadsheets.database.dao.SongAliasDataSource
 import com.vgleadsheets.database.dao.SongDataSource
 import com.vgleadsheets.database.dao.TagKeyDataSource
 import com.vgleadsheets.database.dao.TagValueDataSource
+import com.vgleadsheets.database.source.PendingSheetChangeDataSource
 import com.vgleadsheets.database.source.RetainedSheetDataSource
 import com.vgleadsheets.downloader.SheetFileStore
 import com.vgleadsheets.network.VglsApi
@@ -54,12 +55,15 @@ class DbUpdaterTest {
             sheetRetention = RetainingSheetRetention(
                 store = stub<SheetFileStore>(fallback = unused),
                 records = stub<RetainedSheetDataSource>(fallback = unused),
+                pendingChanges = stub<PendingSheetChangeDataSource>(fallback = unused),
                 protectedSongs = { error("unexpected call to songIds") },
                 fileNames = stub<CatalogFileNames>(fallback = unused),
                 timeProvider = stub<TimeProvider>(fallback = unused),
                 hatchet = RecordingHatchet(),
                 updates = stub<CoroutineScope>(fallback = unused),
+                foreground = flowOf(true),
             ),
+            pendingSheetChanges = stub<PendingSheetChangeDataSource>(fallback = unused),
         )
     }
 

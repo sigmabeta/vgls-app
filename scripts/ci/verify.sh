@@ -67,12 +67,18 @@ VERIFY_TASKS=(
   "android-api|gradle|androidApiCheck --continue"
   "screenshot|gradle|:vgls:android:ui:previews:real:verifyPaparazziDebug --continue"
   "host-test|gradle|hostTest --continue"
+  # The UI specs again with the app's real-time UI timers scaled to 4% (the viewer's 1.5 s bars-hide
+  # becomes 60 ms), so a timing race a slow CI runner would hit fails locally too.
+  "ui-scaled|gradle|:vgls:common:uitest:jvmTest -Pvgls.uitest.timerScale=0.04"
   "shared-build|gradle|:apps:jvm:createDistributable"
   # The benchmark variant's own sources (Fixture bindings, restore receiver); the minified APK is not built.
   "benchmark-compile|gradle|:apps:android:compileBenchmarkKotlin"
   # The :benchmark test module (Scenarios and the device driver glue). Its ktlint and detekt run in the two
   # tasks above, like every module. The minified benchmark APK is not built here.
   "benchmark-module|gradle|:benchmark:compileBenchmarkKotlin"
+  # Every sage.compose.uitest module's Android device-test classes (the specs mirrored onto the device).
+  # Compile-only: no device or emulator needed.
+  "device-test-compile|gradle|deviceTestCompile --continue"
   "apk|gradle|:apps:android:assembleDebug"
   "apk-release|gradle|:apps:android:assembleRelease"
 )
@@ -88,6 +94,13 @@ verify_device_tasks ui startup
 verify_collect() {
   # Paparazzi failure / diff images live under build/paparazzi, not build/reports.
   if verify_ran screenshot; then verify_collect_tree build/paparazzi paparazzi; fi
+  # A failed UI spec's screenshot and semantics dump. The scaled run keeps its own results, as the
+  # generic JUnit XML sweep would mix them with the unscaled run's (the HTML report is under build/reports).
+  if verify_ran host-test; then verify_collect_tree build/uitest-failures uitest-failures; fi
+  if verify_ran ui-scaled; then
+    verify_collect_tree build/uitest-failures-scaled uitest-failures-scaled
+    verify_collect_tree build/test-results-scaled test-results-scaled
+  fi
   # Debug APK.
   if verify_ran apk && [ -d apps/android/build/outputs/apk/debug ]; then
     mkdir -p "$VERIFY_OUT_DIR/apk"; cp -r apps/android/build/outputs/apk/debug/. "$VERIFY_OUT_DIR/apk/"
@@ -99,6 +112,9 @@ verify_collect() {
 }
 verify_describe() {
   verify_desc paparazzi "screenshot diff/failure images (per module)"
+  verify_desc uitest-failures "failed UI specs' screenshots and semantics dumps (per module)"
+  verify_desc uitest-failures-scaled "the same, from the scaled-timer run (ui-scaled)"
+  verify_desc test-results-scaled "JUnit XML from the scaled-timer run (ui-scaled)"
   verify_desc apk "debug APK (apps/android)"
   verify_desc apk-release "release APK (apps/android, dev-signed)"
 }

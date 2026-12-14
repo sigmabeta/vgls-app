@@ -7,7 +7,7 @@ import com.vgleadsheets.conversion.android.datasource.SongAndroidDataSource
 import com.vgleadsheets.database.android.enitity.GameEntity
 import com.vgleadsheets.model.Song
 import com.vgleadsheets.model.setlist.SetlistEntry
-import com.vgleadsheets.repository.SetlistRepository
+import com.vgleadsheets.repository.RealSetlistRepository
 import com.vgleadsheets.repository.SongLookup
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
@@ -36,7 +36,7 @@ class SetlistCatalogRefreshTest {
         val catalog = JvmDatabaseModule.provideVglsDatabase(temp.newFolder("catalog"))
         UserContentStore.open(File(temp.root, "user-content")).use { userContent ->
             val songs = SongAndroidDataSource(SongConverter(), catalog.songDao())
-            val setlists = SetlistRepository(
+            val setlists = RealSetlistRepository(
                 SetlistAndroidDataSource(userContent.database.setlistDao(), SetlistConverter()),
                 SongLookup(songs::getOneByIdOrNull),
                 StepClock(),

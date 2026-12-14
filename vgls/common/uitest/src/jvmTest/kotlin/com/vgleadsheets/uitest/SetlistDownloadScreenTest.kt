@@ -192,9 +192,9 @@ class SetlistDownloadScreenTest {
         clickCta(DOWNLOAD)
 
         assertExistsWhenShown(blockedBy(song.name))
-        failDownloads(false)
         setOnline(false)
         assertExistsWhenShown(WAITING)
+        failDownloads(false)
         setOnline(true)
         assertExistsWhenShown(READY)
         assertSheetsServed(SHEETS_PER_SONG)

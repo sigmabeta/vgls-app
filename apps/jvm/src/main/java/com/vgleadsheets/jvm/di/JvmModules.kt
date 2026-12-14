@@ -17,6 +17,7 @@ import com.vgleadsheets.settings.display.SheetScrollManager
 import com.vgleadsheets.settings.display.ThemeManager
 import com.vgleadsheets.settings.part.SelectedPartManager
 import com.vgleadsheets.strings.loadVglsStrings
+import com.vgleadsheets.timers.TimerScale
 import com.vgleadsheets.urlinfo.UrlInfoProvider
 import com.vgleadsheets.versions.AppVersionManager
 import dev.zacsweers.metro.BindingContainer
@@ -219,6 +220,10 @@ object JvmAppModule {
         coroutineScope,
         dispatchers,
     )
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideTimerScale(): TimerScale = TimerScale.Identity
 
     @Provides
     @SingleIn(AppScope::class)
