@@ -86,6 +86,7 @@ class SetlistUpkeepTest {
             hatchet = BasicHatchet(),
             timeProvider = FixedTime,
             updates = scope,
+            foreground = foreground,
         ),
         networkStatusProvider = AlwaysOnline,
         foreground = foreground,

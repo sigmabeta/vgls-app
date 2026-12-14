@@ -33,6 +33,7 @@ import com.vgleadsheets.database.source.RetainedSheetDataSource
 import com.vgleadsheets.downloader.SheetFileStore
 import com.vgleadsheets.network.VglsApi
 import com.vgleadsheets.network.VgmMetadataApi
+import com.vgleadsheets.offline.AppForegroundSignal
 import com.vgleadsheets.notif.NotifManager
 import com.vgleadsheets.repository.ComposerPhotoUpdater
 import com.vgleadsheets.repository.ComposerRepository
@@ -241,6 +242,7 @@ object RepositoryModule {
         hatchet: Hatchet,
         dispatchers: SageDispatchers,
         coroutineScope: CoroutineScope,
+        foreground: AppForegroundSignal,
     ): SheetRetention = RetainingSheetRetention(
         store = store,
         records = retainedSheetDataSource,
@@ -258,6 +260,7 @@ object RepositoryModule {
         hatchet = hatchet,
         updates = CoroutineScope(coroutineScope.coroutineContext + dispatchers.disk),
         confined = dispatchers.disk.limitedParallelism(1),
+        foreground = foreground.isForeground,
     )
 
     @Provides

@@ -167,6 +167,7 @@ class UpdateManagerTest {
             updates = stub<CoroutineScope>(fallback = unused),
             // On the test's virtual clock, so advanceUntilIdle() waits for the retention's bookkeeping too.
             confined = dispatcher,
+            foreground = flowOf(true),
         ),
         pendingSheetChanges = stub<PendingSheetChangeDataSource>(
             "getAll" to { emptyList<PendingSheetChange>() },
