@@ -327,7 +327,10 @@ class RetainingSheetRetention(
      * refreshes committed but did not finish, unless another refresh or a sweep is applying them
      * (the changes [block] commits are applied in [applyingPendingChanges] then, after those). Once
      * [block] returns, the refresh has completed: [forgetReleased] forgets the records of the Songs
-     * nobody keeps then. No refresh waits for another.
+     * nobody keeps then. A refresh waits for another refresh or a sweep only in
+     * [applyingPendingChanges], while that one applies recorded changes (local records and file
+     * deletes, never the network); never for a sweep's look at the files or for a download, whose
+     * Sheets [forgetReleased] skips.
      */
     override suspend fun <T> catalogChanging(block: suspend () -> T): T {
         try {
