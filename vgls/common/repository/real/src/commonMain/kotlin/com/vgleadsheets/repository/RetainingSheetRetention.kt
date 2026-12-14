@@ -18,10 +18,16 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.sigmabeta.sage.logging.Hatchet
@@ -36,8 +42,9 @@ import okio.Path
  * changes their Pages:
  *
  * - [open] serves the current file if it is readable and not outdated; for a kept Song it otherwise
- *   serves the recorded copy at once and fetches the update on [updates]. A record counts only while
- *   its Song is kept.
+ *   serves the recorded copy at once and fetches the update on [updates] while the app is in the
+ *   [foreground], cutting a background update off when the app leaves and trying again when it
+ *   returns. A record counts only while its Song is kept.
  * - [download] and [keepCurrent] fetch through the store, which replaces a file only once the new one
  *   is whole; then they record it and delete the copy it superseded under another name, logging a
  *   delete that fails. When that replaces the copy [open] served, [updatesLanded] says so. A copy a
@@ -61,6 +68,9 @@ import okio.Path
  * @param updates runs the updates [open] starts in the background; it must outlive the screens that
  *   open Sheets and run on a disk dispatcher.
  * @param confined runs the bookkeeping, one coroutine at a time (`limitedParallelism(1)`).
+ * @param foreground whether the app's UI is in the foreground; background updates only run while it
+ *   is, and leaving the foreground cuts one in flight off. A cut-off is no failure and does not back
+ *   off: the update keeps its claim and runs again when the app returns.
  */
 class RetainingSheetRetention(
     private val store: SheetFileStore,
@@ -72,6 +82,7 @@ class RetainingSheetRetention(
     private val hatchet: Hatchet,
     private val updates: CoroutineScope,
     private val confined: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
+    private val foreground: Flow<Boolean> = flowOf(true),
 ) : SheetRetention {
     /** Each Sheet's downloads and keeps, one at a time, whatever its file name. */
     private val sheetTurns = Turns<RetainedSheet>(confined)
@@ -139,6 +150,8 @@ class RetainingSheetRetention(
     /**
      * Fetches [songId]'s [file] on [updates], unless that is already under way or its last download
      * failed less than [UPDATE_BACKOFF_MS] ago, so opening it again doesn't fetch a bad file each time.
+     * It waits for the app to be in the [foreground] before starting, is cut off when the app leaves,
+     * and tries again when it returns; that cut-off is not a failure and does not back off.
      */
     private fun updateInBackground(songId: Long, file: SheetFile, beforeDownload: () -> Unit) {
         val key = sheetKey(songId, file)
@@ -146,16 +159,50 @@ class RetainingSheetRetention(
             val owner = Any()
             try {
                 val now = now()
-                if (bookkeeping { claims.claim(key, owner, now) }) update(songId, file, key, beforeDownload)
+                if (bookkeeping { claims.claim(key, owner, now) }) {
+                    updateWhileForeground(songId, file, key, beforeDownload)
+                }
             } finally {
                 bookkeeping { claims.finish(key, owner) }
             }
         }
     }
 
+    /** Runs [update] while the [foreground] signal allows it, retrying after a cut-off on return. */
+    private suspend fun updateWhileForeground(
+        songId: Long,
+        file: SheetFile,
+        key: RetainedSheet,
+        beforeDownload: () -> Unit,
+    ) {
+        while (true) {
+            foreground.first { it }
+            val backgrounded = MutableStateFlow(false)
+            try {
+                coroutineScope {
+                    val watching = launch {
+                        foreground.collect { shown ->
+                            if (!shown) {
+                                backgrounded.value = true
+                                this@coroutineScope.cancel()
+                            }
+                        }
+                    }
+                    update(songId, file, key, beforeDownload)
+                    watching.cancel()
+                }
+                return
+            } catch (e: CancellationException) {
+                currentCoroutineContext().ensureActive()
+                if (!backgrounded.value) throw e
+            }
+        }
+    }
+
     /**
      * Downloads the update once [beforeDownload] allows it. Not being able to download (no network)
-     * is no failure: the next open tries again. A failed download is logged and backs off.
+     * is no failure: the next open tries again. A failed download is logged and backs off for
+     * [UPDATE_BACKOFF_MS].
      */
     @Suppress("TooGenericExceptionCaught") // a failed update leaves the older copy, read meanwhile
     private suspend fun update(songId: Long, file: SheetFile, key: RetainedSheet, beforeDownload: () -> Unit) {

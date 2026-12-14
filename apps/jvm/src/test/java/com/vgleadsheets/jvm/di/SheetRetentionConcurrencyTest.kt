@@ -163,6 +163,85 @@ class SheetRetentionConcurrencyTest {
     }
 
     @Test
+    fun aBackgroundUpdateIsCutOffWhenTheAppIsBackgroundedAndResumesWhenItReturns() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val sheet = partC(OLD_FILE)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1))
+            rig.server.pages[OLD_FILE] = 2
+            rig.refresh()
+            rig.markOffline(SONG_ID)
+            rig.retention.keepCurrent(SONG_ID, sheet)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 3, lastModified = V2))
+            rig.server.pages[OLD_FILE] = 3
+            rig.refresh()
+            rig.server.fetches.clear()
+            rig.server.hold()
+
+            assertEquals(disk(rig, sheet), promptly { rig.retention.open(SONG_ID, sheet) })
+            eventually { rig.server.fetches.size == 1 }
+
+            rig.foreground.value = false
+            delay(SETTLE_MS)
+            rig.server.release()
+            delay(SETTLE_MS)
+
+            assertEquals("backgrounding cut off the update", 2, rig.pagesOf(sheet))
+            assertEquals("nothing was fetched in the background", 1, rig.server.fetches.size)
+
+            rig.foreground.value = true
+            eventually { rig.pagesOf(sheet) == 3 }
+            assertEquals(2, rig.server.fetches.size)
+        }
+    }
+
+    @Test
+    fun openingASheetWhileBackgroundedServesItsOldCopyAndUpdatesOnlyOnceInTheForeground() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val sheet = partC(OLD_FILE)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1))
+            rig.server.pages[OLD_FILE] = 2
+            rig.refresh()
+            rig.markOffline(SONG_ID)
+            rig.retention.keepCurrent(SONG_ID, sheet)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 3, lastModified = V2))
+            rig.server.pages[OLD_FILE] = 3
+            rig.refresh()
+            rig.server.fetches.clear()
+
+            rig.foreground.value = false
+            assertEquals(disk(rig, sheet), promptly { rig.retention.open(SONG_ID, sheet) })
+            delay(SETTLE_MS)
+            assertEquals(0, rig.server.fetches.size)
+            assertEquals(2, rig.pagesOf(sheet))
+
+            rig.foreground.value = true
+            eventually { rig.pagesOf(sheet) == 3 }
+            assertEquals(1, rig.server.fetches.size)
+        }
+    }
+
+    @Test
+    fun openingASheetWithNoOlderCopyDownloadsEvenWhileTheAppIsBackgrounded() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val sheet = partC(OLD_FILE)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1))
+            rig.server.pages[OLD_FILE] = 2
+            rig.refresh()
+            rig.markOffline(SONG_ID)
+            rig.server.hold()
+            rig.foreground.value = false
+
+            val opened = async(Dispatchers.IO) { rig.retention.open(SONG_ID, sheet) }
+            eventually { rig.server.fetches.size == 1 }
+            rig.server.release()
+
+            val result = withTimeout(AWAIT_MS) { opened.await() }
+            assertEquals(SheetFileResult(rig.store.pathOf(sheet), SheetSourceType.NETWORK), result)
+            assertEquals(2, rig.pagesOf(sheet))
+        }
+    }
+
+    @Test
     fun aFailedBackgroundUpdateIsNotTriedAgainAtOnce() = runBlocking {
         RetentionRig(temp.root).use { rig ->
             val sheet = partC(OLD_FILE)

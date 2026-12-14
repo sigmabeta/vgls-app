@@ -45,7 +45,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import net.sigmabeta.sage.connectivity.NetworkStatus
 import net.sigmabeta.sage.connectivity.NetworkStatusProvider
@@ -113,6 +112,9 @@ class RetentionRig(root: File) : Closeable {
     /** Runs the updates the retention starts in the background; cancelled on [close]. */
     private val updates = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /** Whether the app is in the foreground; background Sheet updates and the upkeep only run while it is. */
+    val foreground = MutableStateFlow(true)
+
     var retention: SheetRetention = newRetention()
         private set
 
@@ -157,7 +159,7 @@ class RetentionRig(root: File) : Closeable {
         refreshes.update { it + 1 }
     }
 
-    /** The kept Setlists' upkeep as the apps build it, always online and in the foreground. */
+    /** The kept Setlists' upkeep as the apps build it, always online and gated by [foreground]. */
     fun upkeep(scope: CoroutineScope) = SetlistUpkeep(
         repository = SetlistOfflineRepository(
             userContent.setlistUpkeep,
@@ -173,7 +175,7 @@ class RetentionRig(root: File) : Closeable {
 
             override suspend fun checkApiAvailability() = Unit
         },
-        foreground = flowOf(true),
+        foreground = foreground,
         scope = scope,
         dispatchers = dispatchers,
         hatchet = BasicHatchet(),
@@ -297,6 +299,7 @@ class RetentionRig(root: File) : Closeable {
         timeProvider = clock,
         hatchet = BasicHatchet(),
         updates = updates,
+        foreground = foreground,
     )
 
     /** Runs the store's delete [block], or fails as it would while [deletesFail]. */

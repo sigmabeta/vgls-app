@@ -58,6 +58,7 @@ class RetainingSheetRetentionTest {
             timeProvider = stub<TimeProvider>(fallback = unused),
             hatchet = RecordingHatchet(),
             updates = stub<CoroutineScope>(fallback = unused),
+            foreground = flowOf(true),
         )
 
         val discarded = retention.discardUnrenderable("/pdfs/Game - Tune/C.pdf".toPath(), Exception("no PDF"))

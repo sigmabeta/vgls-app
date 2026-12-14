@@ -14,16 +14,20 @@ import com.vgleadsheets.repository.SetlistOfflineRepository
 import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.repository.CatalogFileNames
 import com.vgleadsheets.repository.SongLookup
+import com.vgleadsheets.timers.TimerScale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import net.sigmabeta.sage.connectivity.NetworkStatus
 import net.sigmabeta.sage.connectivity.NetworkStatusProvider
@@ -39,7 +43,10 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -61,7 +68,18 @@ class SetlistUpkeepTest {
     private val records = InMemoryRecords()
     private val protectedReads = AtomicInteger()
 
-    private val upkeep = SetlistUpkeep(
+    private var retryDelay = 100.milliseconds
+    private var maxRetryDelay = 60.seconds
+
+    private val upkeep by lazy { newUpkeep() }
+
+    private fun newUpkeep(
+        scope: CoroutineScope = this.scope,
+        dispatchers: SageDispatchers = Dispatchers.Default.let { SageDispatchers(it, it, it, it) },
+        retryDelay: Duration = this.retryDelay,
+        maxRetryDelay: Duration = this.maxRetryDelay,
+        timerScale: TimerScale = TimerScale.Identity,
+    ) = SetlistUpkeep(
         repository = SetlistOfflineRepository(
             upkeepDataSource = FakeUpkeepDataSource(kept),
             songLookup = SongLookup { id -> catalog[id] },
@@ -86,13 +104,18 @@ class SetlistUpkeepTest {
             hatchet = BasicHatchet(),
             timeProvider = FixedTime,
             updates = scope,
+            // On the upkeep's dispatcher, so a virtual-time test drives the retention's bookkeeping too.
+            confined = dispatchers.disk.limitedParallelism(1),
+            foreground = foreground,
         ),
         networkStatusProvider = AlwaysOnline,
         foreground = foreground,
         scope = scope,
-        dispatchers = Dispatchers.Default.let { SageDispatchers(it, it, it, it) },
+        dispatchers = dispatchers,
         hatchet = BasicHatchet(),
-        retryDelay = 10.milliseconds,
+        retryDelay = retryDelay,
+        maxRetryDelay = maxRetryDelay,
+        timerScale = timerScale,
     )
 
     @AfterTest
@@ -272,19 +295,175 @@ class SetlistUpkeepTest {
 
     @Test
     fun aFailedSongsDownloadIsNamedUntilItSucceeds() = runBlocking<Unit> {
+        retryDelay = 1.hours
         val song = song(1)
-        store.failOnce += song.offlineSheetFiles()
+        val sheets = song.offlineSheetFiles()
+        store.failOnce += sheets
         keep(1, song)
         upkeep.start()
 
         val failed = awaitPhase(1, Phase.INCOMPLETE)
         assertEquals(setOf(song.id), failed.missingSongIds)
         assertEquals(0, failed.downloaded)
+        kotlinx.coroutines.delay(SETTLE_MS)
+        assertEquals(sheets.size, store.requests.size, "the long timer must not have retried it")
 
         refreshes.value++
 
         val ready = awaitPhase(1, Phase.DOWNLOADED)
         assertEquals(emptySet(), ready.missingSongIds)
+        assertEquals(2 * sheets.size, store.requests.size)
+    }
+
+    @Test
+    fun aFailedSheetIsRetriedOnATimerWithoutAnyOtherChange() = runBlocking<Unit> {
+        val song = song(1)
+        val sheets = song.offlineSheetFiles()
+        store.failOnce += sheets
+        keep(1, song)
+        upkeep.start()
+
+        val failed = awaitPhase(1, Phase.INCOMPLETE)
+        assertEquals(setOf(song.id), failed.missingSongIds)
+        assertNull(upkeep.lastRun.value)
+
+        val ready = awaitPhase(1, Phase.DOWNLOADED)
+        assertEquals(emptySet(), ready.missingSongIds)
+        assertEquals(2 * sheets.size, store.requests.size)
+        val settled = withTimeout(WAIT) { upkeep.lastRun.first { it != null && it.canDownload } }
+        assertEquals(1, settled?.number)
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun aPermanentlyFailingSheetStaysIncompleteWhileItIsRetried() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val sessionScope = CoroutineScope(SupervisorJob() + dispatcher)
+        try {
+            val virtualUpkeep = newUpkeep(
+                scope = sessionScope,
+                dispatchers = SageDispatchers(dispatcher, dispatcher, dispatcher, dispatcher),
+                retryDelay = 1.seconds,
+                maxRetryDelay = 4.seconds,
+            )
+            val song = song(1)
+            val sheets = song.offlineSheetFiles()
+            store.failAlways += sheets
+            keep(1, song)
+            virtualUpkeep.start()
+            testScheduler.runCurrent()
+
+            assertEquals(Phase.INCOMPLETE, currentPhase(virtualUpkeep))
+            assertEquals(sheets.size, store.requests.size)
+            store.holdFailures = true
+            store.hold()
+            testScheduler.advanceTimeBy(1_000)
+            testScheduler.runCurrent()
+
+            assertEquals(sheets.size + 1, store.requests.size, "the retry is waiting on the server")
+            assertEquals(1, store.active.get())
+            assertEquals(Phase.INCOMPLETE, currentPhase(virtualUpkeep), "the status must not flicker while retrying")
+
+            store.releaseAll()
+            testScheduler.runCurrent()
+            assertEquals(2 * sheets.size, store.requests.size)
+            assertEquals(Phase.INCOMPLETE, currentPhase(virtualUpkeep))
+        } finally {
+            store.releaseAll()
+            sessionScope.cancel()
+        }
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun aPermanentlyFailingSheetBacksOffExponentiallyUpToACap() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val sessionScope = CoroutineScope(SupervisorJob() + dispatcher)
+        try {
+            val virtualUpkeep = newUpkeep(
+                scope = sessionScope,
+                dispatchers = SageDispatchers(dispatcher, dispatcher, dispatcher, dispatcher),
+                retryDelay = 1.seconds,
+                maxRetryDelay = 4.seconds,
+            )
+            val song = song(1)
+            val sheets = song.offlineSheetFiles()
+            store.failAlways += sheets
+            keep(1, song)
+            virtualUpkeep.start()
+            testScheduler.runCurrent()
+            assertEquals(sheets.size, store.requests.size)
+            assertEquals(Phase.INCOMPLETE, currentPhase(virtualUpkeep))
+            assertNull(virtualUpkeep.lastRun.value)
+
+            testScheduler.advanceTimeBy(999)
+            testScheduler.runCurrent()
+            assertEquals(sheets.size, store.requests.size, "not retried before the first delay")
+            testScheduler.advanceTimeBy(1)
+            testScheduler.runCurrent()
+            assertEquals(2 * sheets.size, store.requests.size, "retried at the first delay")
+
+            testScheduler.advanceTimeBy(1_999)
+            testScheduler.runCurrent()
+            assertEquals(2 * sheets.size, store.requests.size, "the second retry waits twice as long")
+            testScheduler.advanceTimeBy(1)
+            testScheduler.runCurrent()
+            assertEquals(3 * sheets.size, store.requests.size)
+
+            testScheduler.advanceTimeBy(3_999)
+            testScheduler.runCurrent()
+            assertEquals(3 * sheets.size, store.requests.size, "the third retry waits four times as long")
+            testScheduler.advanceTimeBy(1)
+            testScheduler.runCurrent()
+            assertEquals(4 * sheets.size, store.requests.size)
+
+            testScheduler.advanceTimeBy(4_000)
+            testScheduler.runCurrent()
+            assertEquals(5 * sheets.size, store.requests.size, "the backoff is capped")
+            assertEquals(Phase.INCOMPLETE, currentPhase(virtualUpkeep))
+            assertNull(virtualUpkeep.lastRun.value)
+        } finally {
+            sessionScope.cancel()
+        }
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun aScaledTimerShortensTheRetryBackoffButKeepsItsShape() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val sessionScope = CoroutineScope(SupervisorJob() + dispatcher)
+        try {
+            val virtualUpkeep = newUpkeep(
+                scope = sessionScope,
+                dispatchers = SageDispatchers(dispatcher, dispatcher, dispatcher, dispatcher),
+                retryDelay = 1.seconds,
+                maxRetryDelay = 4.seconds,
+                timerScale = TimerScale.of(0.1),
+            )
+            val song = song(1)
+            val sheets = song.offlineSheetFiles()
+            store.failAlways += sheets
+            keep(1, song)
+            virtualUpkeep.start()
+            testScheduler.runCurrent()
+            assertEquals(sheets.size, store.requests.size)
+
+            testScheduler.advanceTimeBy(99)
+            testScheduler.runCurrent()
+            assertEquals(sheets.size, store.requests.size, "not retried before the scaled first delay")
+            testScheduler.advanceTimeBy(1)
+            testScheduler.runCurrent()
+            assertEquals(2 * sheets.size, store.requests.size, "retried at a tenth of the first delay")
+
+            testScheduler.advanceTimeBy(199)
+            testScheduler.runCurrent()
+            assertEquals(2 * sheets.size, store.requests.size, "the second retry still waits twice as long")
+            testScheduler.advanceTimeBy(1)
+            testScheduler.runCurrent()
+            assertEquals(3 * sheets.size, store.requests.size)
+        } finally {
+            sessionScope.cancel()
+        }
     }
 
     @Test
@@ -356,6 +535,9 @@ class SetlistUpkeepTest {
         assertTrue(job.isActive)
     }
 
+    private suspend fun currentPhase(upkeep: SetlistUpkeep): Phase =
+        (upkeep.status(1).first() as SetlistOfflineStatus.Kept).phase
+
     private suspend fun awaitWaitAfter(waits: Int) = withTimeout(WAIT) { upkeep.downloadWaits.first { it > waits } }
 
     private suspend fun awaitNoneActive() = withTimeout(WAIT) {
@@ -410,6 +592,10 @@ class SetlistUpkeepTest {
         val requests = CopyOnWriteArrayList<SheetFile>()
         val cutOff = CopyOnWriteArrayList<SheetFile>()
         val failOnce: MutableSet<SheetFile> = ConcurrentHashMap.newKeySet()
+        val failAlways: MutableSet<SheetFile> = ConcurrentHashMap.newKeySet()
+
+        /** Lets a failing download wait on the gate before throwing, so a spec can observe it in flight. */
+        @Volatile var holdFailures = false
 
         /** Downloads in flight now, and the most there have been at once. */
         val active = AtomicInteger()
@@ -463,10 +649,12 @@ class SetlistUpkeepTest {
 
         override suspend fun download(file: SheetFile) {
             requests += file
-            if (failOnce.remove(file)) throw IOException("The server failed $file.")
+            val shouldFail = failOnce.remove(file) || file in failAlways
+            if (shouldFail && !holdFailures) failed(file)
             mostActive.accumulateAndGet(active.incrementAndGet(), ::maxOf)
             try {
                 gate?.await()
+                if (shouldFail) failed(file)
             } catch (e: CancellationException) {
                 cutOff += file
                 throw e
@@ -475,6 +663,8 @@ class SetlistUpkeepTest {
             }
             present += file
         }
+
+        private fun failed(file: SheetFile): Nothing = throw IOException("The server failed $file.")
 
         override fun clearInterruptedDownloads() = check(!failSweep) { "A folder went away during the sweep." }
 

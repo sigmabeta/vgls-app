@@ -61,6 +61,7 @@ class DbUpdaterTest {
                 timeProvider = stub<TimeProvider>(fallback = unused),
                 hatchet = RecordingHatchet(),
                 updates = stub<CoroutineScope>(fallback = unused),
+                foreground = flowOf(true),
             ),
             pendingSheetChanges = stub<PendingSheetChangeDataSource>(fallback = unused),
         )

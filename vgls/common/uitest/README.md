@@ -39,7 +39,8 @@ in both places.
   offline), with the Pages of the file opened. It can fail the next opens, or the next opens of one
   Song's Sheet, and counts the Sheets open at once, so a spec can check that the Setlist reader keeps
   only a few open. One graph per test. `runVglsUiTest` starts the Setlist upkeep, as
-  each app does once its UI is up, and the test app always counts as in the foreground. Its `setUp`
+  each app does once its UI is up, and the test app always counts as in the foreground so both the
+upkeep and background Sheet updates may download. Its `setUp`
   runs on the graph before the shell opens, for what must be in place first (holding Home's section).
 - `HomeVerbs.kt`: waiting for Home's state to hold and be drawn (read from Home's ViewModel, which
   `VglsUiTest` records as it is created), and checking that a section header is on screen whole.
@@ -47,7 +48,7 @@ in both places.
   network switch, catalog refreshes, holding and counting downloads, waiting for a Song's kept Sheets
   to be current, putting Sheets on the device
   without keeping a Setlist, removing one entry, opening the index). A spec that checks nothing more
-  downloads waits for the upkeep's next finished pass (`awaitUpkeepSettled`), never for a fixed time.
+  downloads waits for the upkeep's next settled pass (`awaitUpkeepSettled`), never for a fixed time.
 - `src/jvmTest/desktop` (desktop only, not mirrored): in-memory databases on the bundled SQLite driver,
   and Coil's desktop platform context.
 - `src/androidDeviceTest` (device only): the instrumentation's target `Context`, and in-memory

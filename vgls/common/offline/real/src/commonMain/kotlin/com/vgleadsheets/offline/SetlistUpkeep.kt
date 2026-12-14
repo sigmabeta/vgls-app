@@ -57,8 +57,11 @@ import kotlin.time.Duration.Companion.seconds
  *   downloading carries on as long as it is still wanted and downloads are still allowed; otherwise
  *   it is cut off.
  *
- * A failed Sheet is logged and tried again when something changes. Anything else that goes wrong is
- * logged and the loop starts again after [retryDelay], so the upkeep outlives it.
+ * A failed Sheet is logged and stays named while it is retried; while downloads are still allowed
+ * its timer retries back off per Sheet from [retryDelay], doubling up to [maxRetryDelay], and reset
+ * when it succeeds. A change in the plan, the connection or the foreground also tries it again at
+ * once. Anything else that goes wrong is logged and the loop starts again after [retryDelay], so
+ * the upkeep outlives it.
  */
 @Suppress("TooManyFunctions")
 class SetlistUpkeep(
@@ -71,20 +74,24 @@ class SetlistUpkeep(
     private val dispatchers: SageDispatchers,
     private val hatchet: Hatchet,
     private val retryDelay: Duration = DEFAULT_RETRY_DELAY,
+    private val maxRetryDelay: Duration = DEFAULT_MAX_RETRY_DELAY,
     private val timerScale: TimerScale = TimerScale.Identity,
 ) : SetlistOfflineKeeper {
     private val state = MutableStateFlow<UpkeepState?>(null)
 
     private val runs = MutableStateFlow<UpkeepRun?>(null)
 
-    /** The last download pass that finished, for anything waiting for the upkeep to settle. */
+    /**
+     * The last download pass that settled (finished with no retry pending), for anything waiting
+     * for the upkeep to settle.
+     */
     val lastRun: StateFlow<UpkeepRun?> = runs
 
     private val waits = MutableStateFlow(0)
 
     /**
-     * Counts each time a download pass starts waiting on a download, so a caller can tell that a
-     * restarted pass has got as far as its first wait.
+     * Counts each time the worker starts waiting on a download, including a retry, so a caller can
+     * tell that a restarted pass has got as far as its first wait.
      */
     val downloadWaits: StateFlow<Int> = waits
 
@@ -173,7 +180,7 @@ class SetlistUpkeep(
                 plans = plans,
                 present = present,
                 retained = retained - present,
-                failed = current?.failed.orEmpty().intersect(required.keys),
+                failed = current?.failed.orEmpty().intersect(required.keys - present),
                 online = online,
                 scan = (current?.scan ?: 0) + if (counts || lost.isNotEmpty()) 1 else 0,
             )
@@ -190,34 +197,73 @@ class SetlistUpkeep(
         // The one download in flight. It outlives a pass that collectLatest cancels, so each pass
         // settles it before anything else (waits for it if it is still wanted and allowed, cuts it
         // off if not) and only then starts another: at most one runs, and it can always be cut off.
-        var inFlight: Pair<SheetFile, Deferred<Unit>>? = null
+        var inFlight: Pair<SheetFile, Deferred<Boolean>>? = null
         orders.combine(allowed, ::Pair).collectLatest { (order, canDownload) ->
             strayCancellationFails {
                 inFlight?.let { (file, job) ->
                     if (job.isActive && canDownload && file in order.wanted) awaitDownload(job) else job.cancelAndJoin()
                     inFlight = null
                 }
-                if (canDownload) {
-                    state.update { it?.copy(failed = emptySet()) }
-                    // The kept Songs, read once per pass, when it first downloads.
-                    var kept: Set<Long>? = null
-                    for ((file, songId) in order.wanted) {
-                        if (file in state.value?.present.orEmpty()) continue
-                        val keptNow = kept ?: retention.keptSongIds().also { kept = it }
-                        val job = async(start = CoroutineStart.UNDISPATCHED) { fetch(file, songId, keptNow) }
-                        inFlight = file to job
-                        awaitDownload(job)
-                        inFlight = null
+                var elapsed = Duration.ZERO
+                val retries = HashMap<SheetFile, Retry>()
+                while (true) {
+                    if (canDownload) {
+                        // The kept Songs, read once per pass, when it first downloads.
+                        var kept: Set<Long>? = null
+                        for ((file, songId) in order.wanted) {
+                            val dueAt = retries[file]?.dueAt
+                            val ready = file !in state.value?.present.orEmpty() &&
+                                (dueAt == null || dueAt <= elapsed)
+                            if (ready) {
+                                val keptNow = kept ?: retention.keptSongIds().also { kept = it }
+                                val job = async(start = CoroutineStart.UNDISPATCHED) { fetch(file, songId, keptNow) }
+                                inFlight = file to job
+                                val fetched = awaitDownload(job)
+                                inFlight = null
+                                if (fetched) {
+                                    retries.remove(file)
+                                } else {
+                                    val backoff = retries[file]
+                                        ?.let { (it.backoff * 2).coerceAtMost(maxRetryDelay) }
+                                        ?: retryDelay.coerceAtMost(maxRetryDelay)
+                                    retries[file] = Retry(backoff, elapsed + backoff)
+                                }
+                            }
+                        }
                     }
+                    val current = state.value
+                    val failed = current != null &&
+                        order.wanted.keys.any { it in current.failed && it !in current.present }
+                    if (!canDownload || !failed) {
+                        runs.update { UpkeepRun((it?.number ?: 0) + 1, canDownload, order.wanted.size) }
+                        break
+                    }
+                    // The backoff counts in unscaled time; only the real wait is scaled.
+                    val wait = nextRetryWait(order, current, retries, elapsed).takeIf { it.isPositive() } ?: retryDelay
+                    delay(timerScale.scale(wait))
+                    elapsed += wait
                 }
-                runs.update { UpkeepRun((it?.number ?: 0) + 1, canDownload, order.wanted.size) }
             }
         }
     }
 
-    private suspend fun awaitDownload(job: Deferred<Unit>) {
+    /** How long until the soonest failed Sheet may be retried again, or zero if none is scheduled. */
+    private fun nextRetryWait(
+        order: WorkOrder,
+        current: UpkeepState,
+        retries: Map<SheetFile, Retry>,
+        elapsed: Duration,
+    ): Duration {
+        val dueAt = order.wanted.keys
+            .filter { it in current.failed && it !in current.present }
+            .mapNotNull { retries[it]?.dueAt }
+            .minOrNull() ?: return Duration.ZERO
+        return (dueAt - elapsed).coerceAtLeast(Duration.ZERO)
+    }
+
+    private suspend fun awaitDownload(job: Deferred<Boolean>): Boolean {
         waits.update { it + 1 }
-        job.await()
+        return job.await()
     }
 
     /**
@@ -239,7 +285,7 @@ class SetlistUpkeep(
      * copy as it was.
      */
     @Suppress("TooGenericExceptionCaught") // a failed Sheet must not stop the others
-    private suspend fun fetch(file: SheetFile, songId: Long, kept: Set<Long>) {
+    private suspend fun fetch(file: SheetFile, songId: Long, kept: Set<Long>): Boolean {
         val fetched = try {
             retention.keepCurrent(songId, file, kept)
             true
@@ -251,12 +297,17 @@ class SetlistUpkeep(
         state.update { current ->
             current?.let {
                 if (fetched) {
-                    it.copy(present = it.present + file, retained = it.retained - file)
+                    it.copy(
+                        present = it.present + file,
+                        retained = it.retained - file,
+                        failed = it.failed - file,
+                    )
                 } else {
                     it.copy(failed = it.failed + file)
                 }
             }
         }
+        return fetched
     }
 
     /**
@@ -300,9 +351,13 @@ class SetlistUpkeep(
     /** What the worker downloads: the [wanted] Sheets (with their Songs' ids), as found by the planner's [scan]. */
     private data class WorkOrder(val wanted: Map<SheetFile, Long>, val scan: Int)
 
+    /** A failed Sheet's current retry [backoff], and when (on the worker's elapsed clock) it is due. */
+    private data class Retry(val backoff: Duration, val dueAt: Duration)
+
     /**
      * What the store has of the plans' Sheets: [present] current, [retained] only as an older
-     * readable copy, and the downloads that [failed] since the worker last started over.
+     * readable copy, and the downloads that [failed] and have not succeeded since, so their Songs
+     * are named until they recover.
      */
     private data class UpkeepState(
         val plans: Map<Long, Plan>,
@@ -342,11 +397,13 @@ class SetlistUpkeep(
 
     private companion object {
         val DEFAULT_RETRY_DELAY = 5.seconds
+        val DEFAULT_MAX_RETRY_DELAY = 60.seconds
     }
 }
 
 /**
- * A download pass that finished: its [number] (counting up from 1), whether it [canDownload] (online
- * and in the foreground), and how many Sheets the un-paused kept Setlists [wanted].
+ * A download pass that settled (no retry pending): its [number] (counting up from 1), whether it
+ * [canDownload] (online and in the foreground), and how many Sheets the un-paused kept Setlists
+ * [wanted].
  */
 data class UpkeepRun(val number: Int, val canDownload: Boolean, val wanted: Int)
