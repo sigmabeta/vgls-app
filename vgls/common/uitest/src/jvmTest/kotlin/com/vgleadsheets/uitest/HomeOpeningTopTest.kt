@@ -25,13 +25,16 @@ import com.vgleadsheets.remaster.home.Priority
 import com.vgleadsheets.remaster.home.State
 import net.sigmabeta.sage.appcomm.ActionSink
 import net.sigmabeta.sage.appcomm.LCE
+import net.sigmabeta.sage.appcomm.SageAction
 import net.sigmabeta.sage.components.ListModel
 import net.sigmabeta.sage.components.LoadingItemListModel
 import net.sigmabeta.sage.components.LoadingType
+import net.sigmabeta.sage.components.NotifListModel
 import net.sigmabeta.sage.components.SectionHeaderListModel
 import net.sigmabeta.sage.testing.FakeStringProvider
 import net.sigmabeta.sage.ui.list.ListScreen
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
@@ -92,6 +95,55 @@ class HomeOpeningTopTest {
         )
     }
 
+    @Test
+    fun homeStaysAtItsTopWhenTheAlreadyEmptyNotificationsFillLater() = runComposeUiTest {
+        val strings = FakeStringProvider.ids()
+        // The notifications have reported that they have nothing to show; Jump Back In and the
+        // sections below it have loaded. A notification arriving later must not insert its section
+        // above what Home already shows.
+        var state by mutableStateOf(
+            State.awaiting(listOf(NOTIF, RECENT, SONGS, TAGS), ArrivalHomeSectionOrder)
+                .withReport(NOTIF, NOTIF_EMPTY)
+                .withReport(RECENT, loaded(RECENT, "Jump Back In"))
+                .withReport(SONGS, loaded(SONGS, "Most Plays"))
+                .withReport(TAGS, loaded(TAGS, "Most Played Tags")),
+        )
+
+        setContent {
+            ListScreen(
+                state = state.toActual(strings),
+                actionSink = ActionSink { },
+                showDebug = false,
+                sideMargin = 0.dp,
+                modifier = Modifier,
+            ) { model, _, _, modifier, _ ->
+                val isHeader = model is SectionHeaderListModel ||
+                    (model is LoadingItemListModel && model.loadingType == LoadingType.SECTION_HEADER)
+                Box(
+                    modifier
+                        .fillMaxWidth()
+                        .height(if (isHeader) HEADER_HEIGHT else ROW_HEIGHT)
+                        .testTag(tagOf(model)),
+                )
+            }
+        }
+
+        waitForIdle()
+        val firstBefore = state.toActual(strings).listItems.map { tagOf(it) }.first()
+
+        state = state.withReport(NOTIF, NOTIF_SHOWN)
+        waitForIdle()
+
+        val listed = state.toActual(strings).listItems.map { tagOf(it) }
+        assertEquals(firstBefore, listed.first())
+        val firstTop = onNodeWithTag(listed.first()).getUnclippedBoundsInRoot().top
+        assertTrue(
+            firstTop >= 0.dp,
+            "Home's first item, ${listed.first()}, starts $firstTop from the list's top, " +
+                "and the first item shown whole is ${firstItemShownWhole()}",
+        )
+    }
+
     private fun tagOf(model: ListModel) = "$ITEM_TAG_PREFIX${model::class.simpleName}-${model.dataId}"
 
     /** The tag of the item nearest the top of the list that starts inside it. */
@@ -121,6 +173,22 @@ class HomeOpeningTopTest {
         val NOTIF_LOADING: LCE<HomeModuleState> =
             LCE.Content(HomeModule.loadingStateFromName("Unknown Module", null, LoadingType.NOTIF))
         val NOTIF_EMPTY: LCE<HomeModuleState> = LCE.Content(HomeModuleState("NotifModule", shouldShow = false))
+        val NOTIF_SHOWN: LCE<HomeModuleState> = LCE.Content(
+            HomeModuleState(
+                moduleName = "NotifModule",
+                shouldShow = true,
+                items = listOf(
+                    NotifListModel(
+                        dataId = 1L,
+                        title = "Notification",
+                        description = "",
+                        actionLabel = "",
+                        action = SageAction.Noop,
+                        isError = false,
+                    ),
+                ),
+            ),
+        )
         val RECENT_LOADING: LCE<HomeModuleState> =
             LCE.Content(HomeModule.loadingStateFromName("Jump Back In", "Jump Back In", LoadingType.PAGE))
         val SONGS = ModuleDetails("MostPlaysSongsModule", Priority.HIGH)
