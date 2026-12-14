@@ -34,6 +34,7 @@ kotlin {
                 implementation(projects.vgls.common.ui.theme.api)
                 implementation(projects.vgls.common.strings.api)
                 implementation(projects.vgls.common.trace.api)
+                implementation(projects.vgls.common.timers.api)
                 implementation(libs.jetbrains.compose.resources)
             }
         }

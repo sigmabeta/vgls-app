@@ -42,12 +42,19 @@ kotlin {
                 implementation(projects.vgls.common.settings.display.real)
                 implementation(libs.sage.common.di)
                 implementation(projects.vgls.common.images.api)
+                implementation(projects.vgls.common.timers.api)
             }
         }
         named("jvmTest") {
             dependencies {
                 implementation(kotlin("test"))
                 implementation(libs.kotlinx.coroutines.test)
+                implementation(libs.sage.testing.testSupport)
+                implementation(libs.sage.common.time)
+                implementation(libs.sage.common.settings.general)
+                implementation(projects.vgls.common.database.api)
+                implementation(projects.vgls.common.environment.api)
+                implementation(projects.vgls.common.settings.part.real)
                 implementation(compose.desktop.currentOs)
                 // The Setlist strip's save-and-restore spec.
                 implementation(libs.jetbrains.compose.ui.test)

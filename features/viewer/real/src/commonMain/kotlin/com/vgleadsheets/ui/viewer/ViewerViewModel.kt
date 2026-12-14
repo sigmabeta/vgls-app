@@ -9,6 +9,7 @@ import com.vgleadsheets.repository.SetlistRepository
 import com.vgleadsheets.repository.SongRepository
 import com.vgleadsheets.repository.history.SongHistoryRepository
 import com.vgleadsheets.settings.display.SheetScrollManager
+import com.vgleadsheets.timers.TimerScale
 import com.vgleadsheets.urlinfo.UrlInfoProvider
 import com.vgleadsheets.viewmodel.VglsViewModel
 import dev.zacsweers.metro.Assisted
@@ -67,6 +68,7 @@ class ViewerViewModel(
     private val generalSettingsManager: GeneralSettingsManager,
     private val sheetScrollManager: SheetScrollManager,
     private val wakeLockManager: WakeLockManager,
+    private val timerScale: TimerScale,
     override val hatchet: Hatchet,
     override val analytics: Analytics,
     override val dispatchers: SageDispatchers,
@@ -542,9 +544,10 @@ class ViewerViewModel(
 
     private fun startHideChromeTimer() {
         chromeVisibilityTimer?.cancel()
+        val delayMs = timerScale.scale(DURATION_CHROME_VISIBILITY)
         chromeVisibilityTimer = viewModelScope.launch(scheduler.dispatchers.computation) {
-            hatchet.v("Starting timer: Hiding UI chrome in $DURATION_CHROME_VISIBILITY ms.")
-            delay(DURATION_CHROME_VISIBILITY)
+            hatchet.v("Starting timer: Hiding UI chrome in $delayMs ms.")
+            delay(delayMs)
 
             if (!coroutineContext.isActive) {
                 hatchet.w("Timer cancelled: Hide chrome")
@@ -558,9 +561,10 @@ class ViewerViewModel(
 
     private fun startHideButtonsTimer() {
         buttonVisibilityTimer?.cancel()
+        val delayMs = timerScale.scale(DURATION_BUTTON_VISIBILITY)
         buttonVisibilityTimer = viewModelScope.launch(scheduler.dispatchers.computation) {
-            hatchet.v("Starting timer: Hiding buttons in $DURATION_BUTTON_VISIBILITY ms.")
-            delay(DURATION_BUTTON_VISIBILITY)
+            hatchet.v("Starting timer: Hiding buttons in $delayMs ms.")
+            delay(delayMs)
 
             if (!coroutineContext.isActive) {
                 hatchet.w("Timer cancelled: Hide buttons")
@@ -581,8 +585,9 @@ class ViewerViewModel(
             .take(1)
             .onEach { state ->
                 if (state.song is LCE.Content) {
-                    hatchet.v("Starting timer: Recording song history entry in $DURATION_HISTORY_RECORD ms..")
-                    delay(DURATION_HISTORY_RECORD)
+                    val delayMs = timerScale.scale(DURATION_HISTORY_RECORD)
+                    hatchet.v("Starting timer: Recording song history entry in $delayMs ms..")
+                    delay(delayMs)
 
                     if (historyTimer?.isActive == false) {
                         hatchet.w("Timer cancelled: Record song history entry")
