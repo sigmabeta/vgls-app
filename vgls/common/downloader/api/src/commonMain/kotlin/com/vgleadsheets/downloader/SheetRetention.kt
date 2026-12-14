@@ -7,7 +7,14 @@ import okio.Path
 
 /** The Songs whose Sheets are kept offline, by an ordinary Offline mark or a kept Setlist. */
 fun interface ProtectedSongs {
+    /** The Songs kept now: a mark or a kept Setlist added or removed before the call counts. */
     suspend fun songIds(): Set<Long>
+
+    /**
+     * Runs [block], a catalog refresh writing the catalog, which may change the Songs an Offline Game
+     * or Composer keeps: what [songIds] remembers of the catalog doesn't count meanwhile or after.
+     */
+    suspend fun <T> catalogChanging(block: suspend () -> T): T = block()
 }
 
 /** Where a kept Sheet's readable copy is, as [SheetRetention.copyOf] finds it. */
@@ -32,7 +39,9 @@ data class SongChange(val before: Song, val after: Song)
  * catalog refresh renames the Song's Sheets or changes their Pages.
  *
  * Releasing a Song deletes nothing and keeps its records, which count again once it is kept again:
- * a record counts (is served, or keeps its file from the sweep) only while its Song is kept. Readability is
+ * a record counts (is served, or keeps its file from the sweep) only while its Song is kept. Each
+ * completed catalog refresh forgets the records of the Songs nobody keeps then, so a Song released
+ * past a refresh has none left; its file stays until the sweep takes it. Readability is
  * the store's [SheetFileStore.isReadable], blocking file IO, so call from a disk dispatcher.
  */
 interface SheetRetention {
@@ -92,8 +101,11 @@ interface SheetRetention {
 
     /**
      * Runs [block], a catalog refresh from before it writes the catalog until [catalogChanged]
-     * returns, while no [sweepOrphans] runs: between the two, the catalog no longer names a kept
-     * Song's old file and its record may not be written yet.
+     * returns, while no [sweepOrphans] judges a file orphaned: between the two, the catalog no
+     * longer names a kept Song's old file and its record may not be written yet. A sweep waits for
+     * the refreshes under way and looks again at what one made it skip; no refresh waits for a sweep.
+     * Once [block] returns, the refresh has completed: the records of the Songs nobody keeps then are
+     * forgotten (no file is deleted). When [block] throws, nothing is.
      */
     suspend fun <T> catalogChanging(block: suspend () -> T): T
 

@@ -54,7 +54,13 @@ object OfflineBindings {
     fun provideSheetFileStore(
         storageDirectoryProvider: StorageDirectoryProvider,
         fetcher: SheetFetcher,
-    ): SheetFileStore = VerifiedSheetFileStore(FileSystem.SYSTEM, storageDirectoryProvider, fetcher)
+        dispatchers: SageDispatchers,
+    ): SheetFileStore = VerifiedSheetFileStore(
+        FileSystem.SYSTEM,
+        storageDirectoryProvider,
+        fetcher,
+        confined = dispatchers.disk.limitedParallelism(1),
+    )
 
     @Provides
     @SingleIn(AppScope::class)

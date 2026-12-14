@@ -592,6 +592,75 @@ class SheetRetentionTest {
         }
     }
 
+    @Test
+    fun aRefreshForgetsTheRecordsOfSongsNobodyKeepsAnyMoreAndKeepsTheKeptSongsRecordsAndSheets() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val sheet = partC(OLD_FILE)
+            val other = partC(OTHER_FILE)
+            rig.publish(
+                apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1),
+                apiSong(OTHER_ID, OTHER_FILE, pageCount = 2, lastModified = V1),
+            )
+            rig.refresh()
+            rig.markOffline(SONG_ID)
+            val setlist = rig.keepInSetlist(OTHER_ID)
+            rig.retention.keepCurrent(SONG_ID, sheet)
+            rig.retention.keepCurrent(OTHER_ID, other)
+
+            rig.userContent.setlists.delete(setlist)
+            assertEquals("a release forgets nothing", setOf(SONG_ID, OTHER_ID), retainedSongs(rig))
+
+            rig.refresh()
+
+            assertEquals("the next refresh forgets the released Song's", setOf(SONG_ID), retainedSongs(rig))
+            assertEquals(disk(rig, sheet), rig.retention.open(SONG_ID, sheet, beforeDownload = OFFLINE))
+            assertTrue("its file stays while the catalog names it", rig.exists(other))
+        }
+    }
+
+    @Test
+    fun aSongReleasedAndForgottenByARefreshOpensItsCurrentSheetOfflineOnceKeptAgain() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val sheet = partC(OLD_FILE)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1))
+            rig.refresh()
+            rig.markOffline(SONG_ID)
+            rig.retention.keepCurrent(SONG_ID, sheet)
+            rig.offlineRepository.removeOfflineSong(SONG_ID)
+            rig.refresh()
+            assertEquals(emptySet<Long>(), retainedSongs(rig))
+
+            rig.markOffline(SONG_ID)
+
+            assertEquals(disk(rig, sheet), rig.retention.open(SONG_ID, sheet, beforeDownload = OFFLINE))
+            assertFalse("its current copy is not downloaded again", rig.retention.keepCurrent(SONG_ID, sheet))
+            assertEquals("but is recorded again", setOf(SONG_ID), retainedSongs(rig))
+        }
+    }
+
+    @Test
+    fun aRenamedSongReleasedThenRefreshedLosesItsOldCopyToTheSweep() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val old = partC(OLD_FILE)
+            rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1))
+            rig.refresh()
+            rig.markOffline(SONG_ID)
+            rig.retention.keepCurrent(SONG_ID, old)
+            rig.publish(apiSong(SONG_ID, NEW_FILE, pageCount = 3, lastModified = V2))
+            rig.refresh()
+
+            rig.offlineRepository.removeOfflineSong(SONG_ID)
+            rig.refresh()
+            assertEquals(emptySet<Long>(), retainedSongs(rig))
+            assertTrue("forgetting a record deletes no file", rig.exists(old))
+
+            rig.retention.sweepOrphans()
+            assertFalse(rig.exists(old))
+        }
+    }
+
+    private suspend fun retainedSongs(rig: RetentionRig) = rig.retention.retained.first().mapTo(HashSet()) { it.songId }
+
     private fun disk(rig: RetentionRig, file: SheetFile) = SheetFileResult(rig.store.pathOf(file), SheetSourceType.DISK)
 
     private fun network(rig: RetentionRig, file: SheetFile) =
