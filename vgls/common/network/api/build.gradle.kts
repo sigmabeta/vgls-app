@@ -12,7 +12,7 @@ kotlin {
         named("commonMain") {
             dependencies {
                 api(libs.ktor.client.core)
-                implementation(libs.sage.common.connectivity)
+                api(libs.sage.common.connectivity)
                 implementation(libs.kotlinx.coroutines.core)
                 implementation(libs.ktor.client.content.negotiation)
                 implementation(libs.ktor.serialization.kotlinx.json)
