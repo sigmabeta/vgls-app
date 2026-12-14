@@ -2,8 +2,10 @@ package com.vgleadsheets.network
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
@@ -79,6 +81,23 @@ class StartupOptimisticNetworkStatusProviderTest {
     }
 
     @Test
+    fun anOnlineBlipBeforeTheCollectorSubscribesDoesNotLeaveTheWrapperOnline() {
+        val racing = RacingNetwork()
+        val provider = StartupOptimisticNetworkStatusProvider(
+            delegate = racing,
+            scope = scope,
+            grace = 1_000.milliseconds,
+        )
+        runCurrent()
+        racing.turnOnlineOnNextRead = true
+
+        advanceTimeBy(1_000)
+
+        assertEquals(NetworkStatus.OFFLINE, provider.status.value)
+        scope.cancel()
+    }
+
+    @Test
     fun anOnlineNoInternetProviderIsNotHidden() {
         val provider = StartupOptimisticNetworkStatusProvider(
             FakeNetwork(NetworkStatus.ONLINE_NO_INTERNET),
@@ -106,6 +125,37 @@ class StartupOptimisticNetworkStatusProviderTest {
 
         assertEquals(1, checks)
         scope.cancel()
+    }
+
+    /**
+     * Reports ONLINE once when read on demand after the grace, then immediately drops OFFLINE before
+     * the wrapper's collector subscribes, reproducing the timeout-to-subscribe race.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class, ExperimentalForInheritanceCoroutinesApi::class)
+    private class RacingNetwork : NetworkStatusProvider {
+        private val current = MutableStateFlow(NetworkStatus.OFFLINE)
+        var turnOnlineOnNextRead = false
+
+        override val status: StateFlow<NetworkStatus> = object : StateFlow<NetworkStatus> {
+            override val value: NetworkStatus
+                get() {
+                    val now = current.value
+                    if (turnOnlineOnNextRead && now == NetworkStatus.OFFLINE) {
+                        turnOnlineOnNextRead = false
+                        current.value = NetworkStatus.ONLINE
+                        current.value = NetworkStatus.OFFLINE
+                        return NetworkStatus.ONLINE
+                    }
+                    return now
+                }
+
+            override val replayCache: List<NetworkStatus> get() = current.replayCache
+
+            override suspend fun collect(collector: FlowCollector<NetworkStatus>): Nothing =
+                current.collect(collector)
+        }
+
+        override suspend fun checkApiAvailability() = Unit
     }
 
     private class FakeNetwork(initial: NetworkStatus) : NetworkStatusProvider {

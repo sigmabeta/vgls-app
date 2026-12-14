@@ -22,6 +22,10 @@ import kotlin.time.Duration.Companion.seconds
  * delegate, including every later change. Requests made during a false startup OFFLINE are therefore
  * attempted rather than rejected by the offline fail-fast plugin, as on the desktop, while a device
  * that really is offline settles to [NetworkStatus.OFFLINE] after [grace].
+ *
+ * While the grace reports ONLINE for a really offline device, requests are attempted as usual and
+ * can fail with I/O errors; a Sheet retention background update that fails then keeps its normal
+ * bounded failure backoff, after which the app is OFFLINE and background updates wait again.
  */
 class StartupOptimisticNetworkStatusProvider(
     private val delegate: NetworkStatusProvider,
@@ -35,24 +39,14 @@ class StartupOptimisticNetworkStatusProvider(
 
     init {
         scope.launch {
-            var settled = delegate.status.value != NetworkStatus.OFFLINE
-            if (!settled) {
+            if (delegate.status.value == NetworkStatus.OFFLINE) {
                 val firstNonOffline = withTimeoutOrNull(grace) {
                     delegate.status.first { it != NetworkStatus.OFFLINE }
                 }
-                if (firstNonOffline != null) {
-                    settled = true
-                    current.value = firstNonOffline
-                } else {
-                    current.value = delegate.status.value
-                }
+                current.value = firstNonOffline ?: delegate.status.value
             }
-            delegate.status.collect { value ->
-                if (settled || value != NetworkStatus.OFFLINE) {
-                    settled = true
-                    current.value = value
-                }
-            }
+            // After settling (including on timeout), mirror every delegate value, even OFFLINE.
+            delegate.status.collect { value -> current.value = value }
         }
     }
 

@@ -201,7 +201,8 @@ class RetainingSheetRetention(
 
     /**
      * Downloads the update once [beforeDownload] allows it. Not being able to download (no network)
-     * is no failure: the next open tries again. A failed download is logged and backs off.
+     * is no failure: the next open tries again. A failed download is logged and backs off for
+     * [UPDATE_BACKOFF_MS].
      */
     @Suppress("TooGenericExceptionCaught") // a failed update leaves the older copy, read meanwhile
     private suspend fun update(songId: Long, file: SheetFile, key: RetainedSheet, beforeDownload: () -> Unit) {
