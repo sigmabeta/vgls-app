@@ -1,8 +1,9 @@
 package com.vgleadsheets.downloader
 
 import com.vgleadsheets.downloader.FileUtils.fileReference
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import com.vgleadsheets.repository.Turns
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import okio.FileSystem
 import okio.IOException
 import okio.Path
@@ -18,17 +19,24 @@ import java.util.concurrent.ConcurrentHashMap
  * target, so the final move stays on one filesystem. The temporary file is checked to be a whole PDF
  * (see [isReadable]) and then atomically moved over the target. Anything that stops it first (an
  * error, an unreadable response, cancellation) deletes the temporary file and leaves the target as
- * it was. Downloads and ensures of one target take turns, so a Sheet is never fetched twice at once.
+ * it was. Downloads, ensures and deletes of one target take turns, so a Sheet is never fetched twice
+ * at once. The turns take no lock: which targets are busy is state only [confined] touches, kept only
+ * while a target is busy.
  *
  * A catalog refresh can delete a Song's files while they are read ([deleteAll]), so reading a file
  * that disappears counts as "not readable", never as an error.
+ *
+ * @param confined keeps the turns, one coroutine at a time (`limitedParallelism(1)`).
  */
 class VerifiedSheetFileStore(
     private val fileSystem: FileSystem,
     private val storageDirectoryProvider: StorageDirectoryProvider,
     private val fetcher: SheetFetcher,
+    confined: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
 ) : SheetFileStore {
-    private val locks = ConcurrentHashMap<Path, Mutex>()
+    private val turns = Turns<Path>(confined)
+
+    /** The temporary files of downloads running now, so [clearInterruptedDownloads] leaves them. */
     private val activeTemporaryFiles: MutableSet<Path> = ConcurrentHashMap.newKeySet()
 
     override fun pathOf(file: SheetFile): Path = fileReference(
@@ -60,32 +68,32 @@ class VerifiedSheetFileStore(
      */
     override fun isReadable(file: SheetFile) = isReadablePdf(pathOf(file))
 
-    override suspend fun ensure(file: SheetFile): Boolean = lockFor(pathOf(file)).withLock {
-        if (isReadable(file)) return@withLock false
-        downloadLocked(file)
-        true
+    override suspend fun ensure(file: SheetFile): Boolean = turns.take(pathOf(file)) {
+        if (isReadable(file)) {
+            false
+        } else {
+            downloadInTurn(file)
+            true
+        }
     }
 
-    override suspend fun download(file: SheetFile) = lockFor(pathOf(file)).withLock { downloadLocked(file) }
+    override suspend fun download(file: SheetFile) = turns.take(pathOf(file)) { downloadInTurn(file) }
 
-    override suspend fun delete(file: SheetFile) = lockFor(pathOf(file)).withLock {
+    override suspend fun delete(file: SheetFile) = turns.take(pathOf(file)) {
         fileSystem.delete(pathOf(file), mustExist = false)
     }
 
     override suspend fun deleteIf(file: SheetFile, unwanted: suspend () -> Boolean) =
-        lockFor(pathOf(file)).withLock {
-            unwanted().also { if (it) fileSystem.delete(pathOf(file), mustExist = false) }
-        }
+        turns.take(pathOf(file)) { deleteInTurn(file, unwanted) }
 
-    override suspend fun deleteIfIdle(file: SheetFile, unwanted: suspend () -> Boolean): Boolean {
-        val lock = lockFor(pathOf(file))
-        if (!lock.tryLock()) return false
-        return try {
-            unwanted().also { if (it) fileSystem.delete(pathOf(file), mustExist = false) }
-        } finally {
-            lock.unlock()
-        }
-    }
+    override suspend fun deleteIfIdle(file: SheetFile, unwanted: suspend () -> Boolean): Boolean =
+        turns.takeIfFree(pathOf(file)) { deleteInTurn(file, unwanted) } ?: false
+
+    /** How many targets a download or delete holds or waits for now. */
+    internal suspend fun busyTargets(): Int = turns.busyKeys()
+
+    private suspend fun deleteInTurn(file: SheetFile, unwanted: suspend () -> Boolean): Boolean =
+        unwanted().also { if (it) fileSystem.delete(pathOf(file), mustExist = false) }
 
     override fun deleteAll(fileName: String) {
         val songDirectory = storageDirectoryProvider.getStorageDirectory() / PDFS / fileName
@@ -101,10 +109,8 @@ class VerifiedSheetFileStore(
         sweep(storageDirectoryProvider.getStorageDirectory() / PDFS)
     }
 
-    private fun lockFor(target: Path): Mutex = locks.computeIfAbsent(target) { Mutex() }
-
     @Suppress("TooGenericExceptionCaught") // rethrown: the temporary file goes whatever stopped the download
-    private suspend fun downloadLocked(file: SheetFile) {
+    private suspend fun downloadInTurn(file: SheetFile) {
         val target = pathOf(file)
         val directory = checkNotNull(target.parent) { "A store path always has a Song directory." }
         fileSystem.createDirectories(directory)
