@@ -1,5 +1,6 @@
 package com.vgleadsheets.remaster.setlists
 
+import com.vgleadsheets.analytics.VglsAnalytics
 import com.vgleadsheets.analytics.VglsAnalyticsScreen
 import com.vgleadsheets.model.setlist.Setlist
 import com.vgleadsheets.nav.Destination
@@ -22,7 +23,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.appcomm.SageAction
@@ -43,7 +43,7 @@ import net.sigmabeta.sage.ui.StringProvider
 class SetlistsViewModel(
     @Assisted private val pendingSongId: Long?,
     override val stringProvider: StringProvider,
-    override val analytics: Analytics,
+    override val analytics: VglsAnalytics,
     override val hatchet: Hatchet,
     override val dispatchers: SageDispatchers,
     override val delayManager: DelayManager,
@@ -111,9 +111,13 @@ class SetlistsViewModel(
         val songId = pendingSongId
         scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
             if (songId == null) {
-                openSetlist(setlistRepository.createSetlist(::defaultName))
+                val id = setlistRepository.createSetlist(::defaultName)
+                analytics.logSetlistCreate(withSong = false)
+                openSetlist(id)
             } else {
                 val setlist = setlistRepository.createSetlistWithSong(songId, ::defaultName)
+                analytics.logSetlistCreate(withSong = true)
+                analytics.logSetlistAddSong()
                 confirmAddedTo(setlist.name)
             }
         }
@@ -124,6 +128,7 @@ class SetlistsViewModel(
         val name = setlistName(id) ?: return
         scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
             setlistRepository.addEntry(id, songId)
+            analytics.logSetlistAddSong()
             confirmAddedTo(name)
         }
     }
