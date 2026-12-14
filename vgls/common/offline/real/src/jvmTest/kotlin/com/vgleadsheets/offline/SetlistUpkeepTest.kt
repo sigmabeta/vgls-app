@@ -14,6 +14,7 @@ import com.vgleadsheets.repository.SetlistOfflineRepository
 import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.repository.CatalogFileNames
 import com.vgleadsheets.repository.SongLookup
+import com.vgleadsheets.timers.TimerScale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -77,6 +78,7 @@ class SetlistUpkeepTest {
         dispatchers: SageDispatchers = Dispatchers.Default.let { SageDispatchers(it, it, it, it) },
         retryDelay: Duration = this.retryDelay,
         maxRetryDelay: Duration = this.maxRetryDelay,
+        timerScale: TimerScale = TimerScale.Identity,
     ) = SetlistUpkeep(
         repository = SetlistOfflineRepository(
             upkeepDataSource = FakeUpkeepDataSource(kept),
@@ -102,6 +104,8 @@ class SetlistUpkeepTest {
             hatchet = BasicHatchet(),
             timeProvider = FixedTime,
             updates = scope,
+            // On the upkeep's dispatcher, so a virtual-time test drives the retention's bookkeeping too.
+            confined = dispatchers.disk.limitedParallelism(1),
             foreground = foreground,
         ),
         networkStatusProvider = AlwaysOnline,
@@ -111,6 +115,7 @@ class SetlistUpkeepTest {
         hatchet = BasicHatchet(),
         retryDelay = retryDelay,
         maxRetryDelay = maxRetryDelay,
+        timerScale = timerScale,
     )
 
     @AfterTest
@@ -417,6 +422,45 @@ class SetlistUpkeepTest {
             assertEquals(5 * sheets.size, store.requests.size, "the backoff is capped")
             assertEquals(Phase.INCOMPLETE, currentPhase(virtualUpkeep))
             assertNull(virtualUpkeep.lastRun.value)
+        } finally {
+            sessionScope.cancel()
+        }
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun aScaledTimerShortensTheRetryBackoffButKeepsItsShape() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val sessionScope = CoroutineScope(SupervisorJob() + dispatcher)
+        try {
+            val virtualUpkeep = newUpkeep(
+                scope = sessionScope,
+                dispatchers = SageDispatchers(dispatcher, dispatcher, dispatcher, dispatcher),
+                retryDelay = 1.seconds,
+                maxRetryDelay = 4.seconds,
+                timerScale = TimerScale.of(0.1),
+            )
+            val song = song(1)
+            val sheets = song.offlineSheetFiles()
+            store.failAlways += sheets
+            keep(1, song)
+            virtualUpkeep.start()
+            testScheduler.runCurrent()
+            assertEquals(sheets.size, store.requests.size)
+
+            testScheduler.advanceTimeBy(99)
+            testScheduler.runCurrent()
+            assertEquals(sheets.size, store.requests.size, "not retried before the scaled first delay")
+            testScheduler.advanceTimeBy(1)
+            testScheduler.runCurrent()
+            assertEquals(2 * sheets.size, store.requests.size, "retried at a tenth of the first delay")
+
+            testScheduler.advanceTimeBy(199)
+            testScheduler.runCurrent()
+            assertEquals(2 * sheets.size, store.requests.size, "the second retry still waits twice as long")
+            testScheduler.advanceTimeBy(1)
+            testScheduler.runCurrent()
+            assertEquals(3 * sheets.size, store.requests.size)
         } finally {
             sessionScope.cancel()
         }
