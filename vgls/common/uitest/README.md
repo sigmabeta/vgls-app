@@ -48,7 +48,7 @@ upkeep and background Sheet updates may download. Its `setUp`
   network switch, catalog refreshes, holding and counting downloads, waiting for a Song's kept Sheets
   to be current, putting Sheets on the device
   without keeping a Setlist, removing one entry, opening the index). A spec that checks nothing more
-  downloads waits for the upkeep's next finished pass (`awaitUpkeepSettled`), never for a fixed time.
+  downloads waits for the upkeep's next settled pass (`awaitUpkeepSettled`), never for a fixed time.
 - `src/jvmTest/desktop` (desktop only, not mirrored): in-memory databases on the bundled SQLite driver,
   and Coil's desktop platform context.
 - `src/androidDeviceTest` (device only): the instrumentation's target `Context`, and in-memory

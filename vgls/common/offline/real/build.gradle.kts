@@ -24,6 +24,7 @@ kotlin {
             dependencies {
                 implementation(kotlin("test"))
                 implementation(libs.kotlinx.coroutines.core)
+                implementation(libs.kotlinx.coroutines.test)
                 implementation(projects.vgls.common.database.api)
                 implementation(libs.okio)
             }

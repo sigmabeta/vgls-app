@@ -33,8 +33,9 @@
   `SetlistOfflineKeeper`, whose upkeep (`SetlistUpkeep`) runs app-wide but only while the app is open:
   Android starts it when the first Activity is created and downloads only while an Activity is
   started, so a process started for WorkManager or a broadcast reads Setlists (through `KeptSongs`)
-  but never writes them; desktop starts it from `main()`. A failed Sheet is retried after the upkeep's
-  retry delay while online and in the foreground, and again on any change to the plan.
+  but never writes them; desktop starts it from `main()`. A failed Sheet is retried with a per-Sheet
+  backoff while online and in the foreground and stays `INCOMPLETE` while retrying; it is retried at
+  once on any change to the plan, connection or foreground.
 
 Both are Metro-contributed assisted ViewModels with a `Factory`; the shell maps `setlists`,
 `setlists/<id>` and `setlists/pick/<songId>` to them in `VglsScreens.kt`. Rows use each **entry's**
