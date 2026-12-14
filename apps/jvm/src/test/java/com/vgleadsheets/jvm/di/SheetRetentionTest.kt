@@ -9,18 +9,12 @@ import com.vgleadsheets.jvm.di.RetentionRig.Companion.partC
 import com.vgleadsheets.offline.SetlistOfflineStatus
 import com.vgleadsheets.offline.SetlistOfflineStatus.Phase
 import com.vgleadsheets.offline.SetlistUpkeep
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.async
-import com.vgleadsheets.downloader.SheetRetention
-import com.vgleadsheets.downloader.SongChange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -676,7 +670,7 @@ class SheetRetentionTest {
                 rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 3, lastModified = V2))
                 rig.server.pages[OLD_FILE] = 3
 
-                cancelRefreshAfterCommit(rig)
+                rig.cancelRefreshAfterCommit()
 
                 rig.refresh()
                 assertTrue(rig.retention.retained.first().single().outdated)
@@ -698,7 +692,7 @@ class SheetRetentionTest {
                 rig.publish(apiSong(SONG_ID, OLD_FILE, pageCount = 3, lastModified = V2))
                 rig.server.pages[OLD_FILE] = 3
 
-                cancelRefreshAfterCommit(rig)
+                rig.cancelRefreshAfterCommit()
             }
 
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -713,25 +707,6 @@ class SheetRetentionTest {
                 scope.cancel()
             }
         }
-
-    /** Runs a refresh until its catalog commit has happened, then cancels it before bookkeeping ends. */
-    private suspend fun cancelRefreshAfterCommit(rig: RetentionRig) {
-        val committed = CompletableDeferred<Unit>()
-        val held = CompletableDeferred<Unit>()
-        val retention = rig.retention
-        val heldRetention = object : SheetRetention by retention {
-            override suspend fun catalogChanged(changes: List<SongChange>) {
-                committed.complete(Unit)
-                held.await()
-                retention.catalogChanged(changes)
-            }
-        }
-        coroutineScope {
-            val refresh = async(Dispatchers.IO) { rig.refresh(heldRetention) }
-            withTimeout(AWAIT_MS) { committed.await() }
-            refresh.cancelAndJoin()
-        }
-    }
 
     private fun disk(rig: RetentionRig, file: SheetFile) = SheetFileResult(rig.store.pathOf(file), SheetSourceType.DISK)
 

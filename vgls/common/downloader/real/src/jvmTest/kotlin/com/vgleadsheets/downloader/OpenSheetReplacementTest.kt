@@ -1,8 +1,7 @@
 package com.vgleadsheets.downloader
 
+import com.vgleadsheets.testing.OpenFilesFileSystem
 import kotlinx.coroutines.runBlocking
-import okio.FileSystem
-import okio.ForwardingFileSystem
 import okio.IOException
 import okio.Path
 import okio.Path.Companion.toPath
@@ -175,25 +174,6 @@ class OpenSheetReplacementTest {
     }
 
     private fun namesIn(directory: Path) = fs.listOrNull(directory).orEmpty().map { it.name }.sorted()
-
-    /**
-     * Refuses, as Windows does, to move a file onto or from a path in [open] or to delete one; and
-     * every move while [movesFail].
-     */
-    class OpenFilesFileSystem(delegate: FileSystem) : ForwardingFileSystem(delegate) {
-        val open: MutableSet<Path> = mutableSetOf()
-        var movesFail = false
-
-        override fun atomicMove(source: Path, target: Path) {
-            if (movesFail || source in open || target in open) throw IOException("$target is in use.")
-            super.atomicMove(source, target)
-        }
-
-        override fun delete(path: Path, mustExist: Boolean) {
-            if (path in open) throw IOException("$path is in use.")
-            super.delete(path, mustExist)
-        }
-    }
 
     private companion object {
         val OLD = pdf("old")

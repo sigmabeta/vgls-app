@@ -122,18 +122,24 @@ interface SheetRetention {
      * Runs [block], a catalog refresh from before it writes the catalog until [catalogChanged]
      * returns, while no [sweepOrphans] judges a file orphaned: between the two, the catalog no
      * longer names a kept Song's old file and its record may not be written yet. A sweep waits for
-     * the refreshes under way and looks again at what one made it skip; no refresh waits for a sweep.
+     * the refreshes under way and looks again at what one made it skip.
+     *
      * Before running [block], applies any catalog changes an earlier refresh recorded but did not
-     * finish handing to [catalogChanged], unless another refresh or a sweep is applying them. Once
-     * [block] returns, the refresh has completed: the records of the Songs nobody keeps then are
-     * forgotten (no file is deleted). When [block] throws, nothing is.
+     * finish handing to [catalogChanged], unless another refresh or a sweep is applying them. The
+     * changes [block] commits are applied in [applyingPendingChanges], so a refresh may wait there
+     * for another refresh or a sweep to finish applying recorded changes: short local work on the
+     * records and the store's files, never the network. A refresh never waits for a sweep's look at
+     * the files or for a download. Once [block] returns, the refresh has completed: the records of
+     * the Songs nobody keeps then are forgotten (no file is deleted). When [block] throws, nothing is.
      */
     suspend fun <T> catalogChanging(block: suspend () -> T): T
 
     /**
      * Runs [block], which hands recorded catalog changes to [catalogChanged] and clears them, while
      * no other refresh or [sweepOrphans] applies recorded changes, so none is applied twice or out
-     * of order. With no record of changes to guard, it just runs [block].
+     * of order. It waits only for that bookkeeping (local work, never the network); a sweep that
+     * finds the changes being applied skips its pass. With no record of changes to guard, it just
+     * runs [block].
      */
     suspend fun <T> applyingPendingChanges(block: suspend () -> T): T = block()
 

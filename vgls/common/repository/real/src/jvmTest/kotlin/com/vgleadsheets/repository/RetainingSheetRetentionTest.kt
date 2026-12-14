@@ -470,6 +470,8 @@ class RetainingSheetRetentionTest {
     private suspend fun <T> Deferred<T>.awaitPromptly(): T = withTimeout(PROMPT_MS) { await() }
 
     /** No catalog change waiting to be applied. */
+    // Also in SetlistUpkeepTest: the shared :vgls:common:testing doesn't depend on the database API, and this
+    // three-line double doesn't warrant making it.
     private object NoPendingChanges : PendingSheetChangeDataSource {
         override suspend fun getAll() = emptyList<PendingSheetChange>()
 

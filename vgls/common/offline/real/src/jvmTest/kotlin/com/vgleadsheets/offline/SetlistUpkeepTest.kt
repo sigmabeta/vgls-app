@@ -544,6 +544,9 @@ class SetlistUpkeepTest {
         while (store.active.get() > 0) kotlinx.coroutines.delay(5)
     }
 
+    /** No catalog change waiting to be applied. */
+    // Also in RetainingSheetRetentionTest: the shared :vgls:common:testing doesn't depend on the database API, and this
+    // three-line double doesn't warrant making it.
     private object NoPendingChanges : PendingSheetChangeDataSource {
         override suspend fun getAll(): List<PendingSheetChange> = emptyList()
 

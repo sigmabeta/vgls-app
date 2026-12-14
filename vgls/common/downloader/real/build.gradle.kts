@@ -14,6 +14,7 @@ kotlin {
                 implementation(kotlin("test"))
                 implementation(libs.kotlinx.coroutines.core)
                 implementation(libs.okio.fakefilesystem)
+                implementation(projects.vgls.common.testing)
             }
         }
         named("jvmSharedMain") {

@@ -107,7 +107,9 @@ jobs:
         if: failure()
         with:
           name: host-test-failures
-          path: '**/build/uitest-failures/**'
+          path: |
+            **/build/uitest-failures/**
+            **/build/uitest-failures-scaled/**
           if-no-files-found: ignore
 
   screenshot:

@@ -49,12 +49,15 @@ no Setlist or Song text.
 
 ## Plugins and source sets
 
-`sage.kmp` + `metro`; everything is in `commonMain`.
+`sage.kmp` + `metro`. The module's code is all in `commonMain`; the readiness and edit-reducer tests are
+in `commonTest`, and the ViewModels' analytics tests, which need the coroutine test dispatcher and SAGE's
+test support, in `jvmTest`.
 
 ## Dependencies
 
-- `:vgls:common:repository:api` for `SetlistRepository`, the user-content storage contract. It resolves
-  each entry's Song through a nullable lookup, so a vanished Song never throws.
+- `:vgls:common:repository:api` for `SetlistRepository`, the user-content storage contract. An entry
+  whose Song left the catalog carries no Song; resolving each entry's Song (through a nullable lookup,
+  so a vanished Song never throws) is `RealSetlistRepository`'s concern in `:vgls:common:repository:real`.
 - `:vgls:common:offline:api` for `SetlistOfflineKeeper`, Download Setlist's status and actions.
 - `:vgls:common:nav:api` for the routes, `:vgls:common:strings:api` for the text,
   `:vgls:common:analytics:api` for the screen ids.
@@ -65,7 +68,12 @@ no Setlist or Song text.
 
 The screens are covered by the UI specs in `:vgls:common:uitest` (`SetlistsScreenTest`,
 `SetlistEntriesScreenTest`, `SetlistEditScreenTest`, `SetlistDownloadScreenTest`,
-`SetlistRetentionScreenTest`); the edit reducer by `SetlistEditReducerTest` in this module; entry
+`SetlistRetentionScreenTest`); the edit reducer by `SetlistEditReducerTest` and readiness by
+`SetlistReadinessTest` and `SetlistReadinessTextTest` in this module's `commonTest`. In `jvmTest`,
+`SetlistsViewModelAnalyticsTest` (creating a Setlist, with or without a Song, and adding a Song) and
+`SetlistViewModelAnalyticsTest` (reading, reordering, removing, and the Download Setlist actions)
+check the custom events above, over the recording analytics of `:vgls:common:analytics:fake` and the
+fakes in `SetlistAnalyticsTestFixtures.kt`; entry
 and offline-request storage, including rename, reorder, removal and delete, by
 `UserContentPersistenceTest` in `:apps:jvm`; keeping the last readable Sheets through refreshes
 and failed downloads (ADR 0004) by `SheetRetentionTest` in `:apps:jvm`.
