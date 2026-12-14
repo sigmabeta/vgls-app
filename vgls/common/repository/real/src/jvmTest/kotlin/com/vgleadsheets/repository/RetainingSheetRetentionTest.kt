@@ -21,6 +21,7 @@ import okio.Path.Companion.toPath
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 
 /** What the Sheet retention reads and deletes, without databases or files. */
@@ -111,6 +112,84 @@ class RetainingSheetRetentionTest {
         sweep.awaitPromptly()
 
         assertEquals(emptyList(), rig.deleted.toList(), "the refresh recorded the file the sweep would have taken")
+    }
+
+    @Test
+    fun aCompletedRefreshForgetsTheRecordsOfSongsNobodyKeepsThenAndOnlyThose() = runBlocking {
+        val rig = ForgetRig(keptAnswers = listOf(setOf(KEPT_SONGS)))
+
+        rig.retention.catalogChanging {
+            assertEquals(emptyList(), rig.forgotten.toList(), "nothing is forgotten while the refresh writes")
+        }
+
+        assertEquals(listOf(rig.released, rig.releasedAlternate), rig.forgotten.toList())
+        assertEquals(listOf(rig.kept), rig.records.value)
+    }
+
+    @Test
+    fun aRefreshThatFailsForgetsNothing() = runBlocking {
+        val rig = ForgetRig(keptAnswers = listOf(setOf(KEPT_SONGS)))
+
+        assertFailsWith<IllegalStateException> {
+            rig.retention.catalogChanging { error("The catalog write failed.") }
+        }
+
+        assertEquals(emptyList(), rig.forgotten.toList())
+    }
+
+    @Test
+    fun aSongKeptAgainAsItsRecordIsAboutToBeForgottenKeepsIt() = runBlocking {
+        val rig = ForgetRig(keptAnswers = listOf(setOf(KEPT_SONGS), setOf(KEPT_SONGS, RELEASED_SONG)))
+
+        rig.retention.catalogChanging { }
+
+        assertEquals(emptyList(), rig.forgotten.toList(), "each record is looked at again in its Sheet's turn")
+    }
+
+    /**
+     * A retention with a kept Song's record and two of a released Song's; its kept Songs are each of
+     * [keptAnswers] in turn, then the last one.
+     */
+    private inner class ForgetRig(keptAnswers: List<Set<Long>>) {
+        val kept = record(KEPT_SONGS, isAlternate = false)
+        val released = record(RELEASED_SONG, isAlternate = false)
+        val releasedAlternate = record(RELEASED_SONG, isAlternate = true)
+        val records = MutableStateFlow(listOf(kept, released, releasedAlternate))
+        val forgotten = CopyOnWriteArrayList<RetainedSheet>()
+        private val answers = ArrayDeque(keptAnswers)
+
+        val retention = RetainingSheetRetention(
+            store = stub<SheetFileStore>(fallback = unused),
+            records = object : RetainedSheetDataSource by stub<RetainedSheetDataSource>(fallback = unused) {
+                override fun getAll() = records
+
+                override suspend fun removeOne(songId: Long, partApiId: String, isAlternate: Boolean) {
+                    val gone = records.value.filter {
+                        it.songId == songId && it.partApiId == partApiId && it.isAlternate == isAlternate
+                    }
+                    forgotten += gone
+                    records.value -= gone.toSet()
+                }
+            },
+            protectedSongs = { if (answers.size > 1) answers.removeFirst() else answers.first() },
+            fileNames = object : CatalogFileNames {
+                override suspend fun all(): Set<String> = error("unexpected catalog read")
+
+                override suspend fun songsUsing(fileName: String): Set<Long> = error("unexpected catalog read")
+            },
+            timeProvider = stub<TimeProvider>(fallback = unused),
+            hatchet = RecordingHatchet(),
+            updates = stub<CoroutineScope>(fallback = unused),
+        )
+
+        private fun record(songId: Long, isAlternate: Boolean) = RetainedSheet(
+            songId = songId,
+            partApiId = "C",
+            isAlternate = isAlternate,
+            fileName = "Game - Tune $songId",
+            verifiedAt = 0,
+            outdated = false,
+        )
     }
 
     /**
@@ -206,6 +285,7 @@ class RetainingSheetRetentionTest {
 
     private companion object {
         const val KEPT_SONGS = 20L
+        const val RELEASED_SONG = 21L
         const val PROMPT_MS = 5_000L
         const val SETTLE_YIELDS = 50
     }

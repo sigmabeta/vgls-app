@@ -50,7 +50,8 @@ import okio.Path
  *   needs.
  *
  * Releasing a Song deletes nothing and keeps its records, which count only while it is kept, so
- * they serve and protect its copies again if it is kept again. Readability is
+ * they serve and protect its copies again if it is kept again before the next catalog refresh
+ * completes; that one forgets them ([catalogChanging]). Readability is
  * the store's [SheetFileStore.isReadable], blocking file IO, so call from a disk dispatcher.
  *
  * Nothing here takes a lock. Its bookkeeping (the Sheets being downloaded or kept, the background
@@ -257,13 +258,42 @@ class RetainingSheetRetention(
 
     private suspend fun SheetFile.isCurrentFor(kept: Set<Long>) = fileNames.songsUsing(fileName).any { it in kept }
 
-    /** Notes the refresh as under way while [block] runs, so [sweepOrphans] deletes nothing meanwhile. */
+    /**
+     * Notes the refresh as under way while [block] runs, so [sweepOrphans] deletes nothing meanwhile,
+     * and tells [protectedSongs] the catalog is changing. Once [block] returns, the refresh has
+     * completed: [forgetReleased] forgets the records of the Songs nobody keeps then.
+     */
     override suspend fun <T> catalogChanging(block: suspend () -> T): T {
         try {
             bookkeeping { refreshes.begin() }
-            return block()
+            val result = protectedSongs.catalogChanging(block)
+            forgetReleased()
+            return result
         } finally {
             bookkeeping { refreshes.end() }
+        }
+    }
+
+    /**
+     * Forgets the records of the Songs nobody keeps now, each in its Sheet's turn and only if its
+     * Song is still not kept then, so a download that records a Song kept meanwhile keeps its record.
+     * Deletes no file: a released Song's records protect none from [sweepOrphans] anyway, which takes
+     * those the catalog doesn't name. A failure is logged and leaves the rest for the next refresh.
+     */
+    @Suppress("TooGenericExceptionCaught") // a record left behind is the next refresh's, not this one's failure
+    private suspend fun forgetReleased() {
+        try {
+            val kept = protectedSongs.songIds()
+            records.getAll().first().filter { it.songId !in kept }.forEach { record ->
+                sheetTurns.take(record.sheetKey()) {
+                    if (record.songId !in protectedSongs.songIds()) {
+                        records.removeOne(record.songId, record.partApiId, record.isAlternate)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            hatchet.w("Couldn't forget the records of Songs nobody keeps, so a later refresh will: ${e.message}")
         }
     }
 
@@ -384,8 +414,10 @@ class RetainingSheetRetention(
     private suspend fun <T> bookkeeping(action: () -> T): T = withContext(NonCancellable + confined) { action() }
 
     /** Names [songId]'s Sheet for [file]'s part and alternate, whatever its file name. */
-    private fun sheetKey(songId: Long, file: SheetFile) =
-        file.recordFor(songId, outdated = false).copy(fileName = "", verifiedAt = 0)
+    private fun sheetKey(songId: Long, file: SheetFile) = file.recordFor(songId, outdated = false).sheetKey()
+
+    /** Names this record's Sheet, whatever its file name. */
+    private fun RetainedSheet.sheetKey() = copy(fileName = "", verifiedAt = 0, outdated = false)
 
     /** [songId]'s record of [file] while the Song is kept; a record a release left behind is none. */
     private suspend fun keptRecordOf(songId: Long, file: SheetFile): RetainedSheet? =
