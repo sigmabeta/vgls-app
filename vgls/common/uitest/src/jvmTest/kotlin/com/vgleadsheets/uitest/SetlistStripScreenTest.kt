@@ -38,6 +38,16 @@ class SetlistStripScreenTest {
         awaitViewer(song, page = 0)
     }
 
+    /**
+     * Reads [song]'s entry, then turns the window to a taller landscape that still shows the
+     * neighbour's edge while Turning a Page at a time, and waits for the Sheet again.
+     */
+    private fun VglsUiTest.readInLandscapeByPage(song: Song) {
+        readEntry(song)
+        setWindowSize(width = LANDSCAPE_BY_PAGE_WIDTH, height = LANDSCAPE_BY_PAGE_HEIGHT)
+        awaitViewer(song, page = 0)
+    }
+
     @Test
     fun aPortraitSwipePastASheetsLastPageCarriesOnIntoTheNextEntrysPage1() = runVglsUiTest {
         val (first, middle, last) = threeSongs()
@@ -248,7 +258,7 @@ class SetlistStripScreenTest {
         val (first, middle, last) = threeSongs()
         openSetlistOf(first, middle, last)
         failNextSheetOpensOf(middle)
-        readEntry(first)
+        readInLandscapeByPage(first)
 
         repeat(2) { pressViewerKey(ViewerKey.RIGHT) }
 
@@ -264,7 +274,7 @@ class SetlistStripScreenTest {
         val (first, middle, last) = threeSongs()
         openSetlistOf(first, middle, last)
         val release = holdNextSheetOpenOf(middle)
-        readEntry(first)
+        readInLandscapeByPage(first)
 
         repeat(2) { pressViewerKey(ViewerKey.RIGHT) }
         awaitSheetOpenStarted(middle)
@@ -285,7 +295,7 @@ class SetlistStripScreenTest {
         val (first, middle, last) = threeSongs()
         openSetlistOf(first, middle, last)
         failNextSheetOpensOf(middle)
-        readEntry(first)
+        readInLandscapeByPage(first)
         repeat(2) { pressViewerKey(ViewerKey.RIGHT) }
         assertExistsWhenShown(RETRY)
         val firstOpens = sheetOpensOf(first).size
@@ -437,5 +447,7 @@ class SetlistStripScreenTest {
         val PORTRAIT_HEIGHT = 700.dp
         val LANDSCAPE_WIDTH = 1000.dp
         val LANDSCAPE_HEIGHT = 560.dp
+        val LANDSCAPE_BY_PAGE_WIDTH = 1000.dp
+        val LANDSCAPE_BY_PAGE_HEIGHT = 700.dp
     }
 }
