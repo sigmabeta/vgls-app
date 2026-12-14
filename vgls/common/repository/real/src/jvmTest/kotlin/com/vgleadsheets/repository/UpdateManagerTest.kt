@@ -165,6 +165,8 @@ class UpdateManagerTest {
             timeProvider = stub<TimeProvider>(fallback = unused),
             hatchet = RecordingHatchet(),
             updates = stub<CoroutineScope>(fallback = unused),
+            // On the test's virtual clock, so advanceUntilIdle() waits for the retention's bookkeeping too.
+            confined = dispatcher,
         ),
         pendingSheetChanges = stub<PendingSheetChangeDataSource>(
             "getAll" to { emptyList<PendingSheetChange>() },
