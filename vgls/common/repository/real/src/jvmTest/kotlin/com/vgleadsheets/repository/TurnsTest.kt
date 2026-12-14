@@ -31,9 +31,9 @@ class TurnsTest {
         }
         awaitBusy(1)
         val second = launch(Dispatchers.Default) { turns.take(KEY) { order += "second" } }
-        delay(SETTLE_MS)
+        awaitWaiting(1)
         val third = launch(Dispatchers.Default) { turns.take(KEY) { order += "third" } }
-        delay(SETTLE_MS)
+        awaitWaiting(2)
         assertEquals(listOf("first in"), order.toList())
 
         gate.complete(Unit)
@@ -73,11 +73,12 @@ class TurnsTest {
         val holder = launch(Dispatchers.Default) { turns.take(KEY) { gate.await() } }
         awaitBusy(1)
         val cancelled = launch(Dispatchers.Default) { turns.take(KEY) { error("cancelled before its turn") } }
-        delay(SETTLE_MS)
+        awaitWaiting(1)
         val next = async(Dispatchers.Default) { turns.take(KEY) { "next" } }
-        delay(SETTLE_MS)
+        awaitWaiting(2)
 
         cancelled.cancelAndJoin()
+        assertEquals(1, turns.waitingFor(KEY), "the cancelled waiter left the queue")
         gate.complete(Unit)
 
         assertEquals("next", withTimeout(AWAIT_MS) { next.await() })
@@ -90,7 +91,7 @@ class TurnsTest {
         val holder = launch(Dispatchers.Default) { turns.take(KEY) { CompletableDeferred<Unit>().await() } }
         awaitBusy(1)
         val next = async(Dispatchers.Default) { turns.take(KEY) { "next" } }
-        delay(SETTLE_MS)
+        awaitWaiting(1)
 
         holder.cancelAndJoin()
 
@@ -108,6 +109,10 @@ class TurnsTest {
         assertEquals(0, turns.busyKeys())
     }
 
+    private suspend fun awaitWaiting(count: Int) = withTimeout(AWAIT_MS) {
+        while (turns.waitingFor(KEY) < count) delay(POLL_MS)
+    }
+
     private suspend fun awaitBusy(count: Int) = withTimeout(AWAIT_MS) {
         while (turns.busyKeys() < count) delay(POLL_MS)
     }
@@ -117,7 +122,6 @@ class TurnsTest {
         const val OTHER = "Game - Other/C"
         const val MANY = 500
         const val AWAIT_MS = 5_000L
-        const val SETTLE_MS = 100L
         const val POLL_MS = 5L
     }
 }

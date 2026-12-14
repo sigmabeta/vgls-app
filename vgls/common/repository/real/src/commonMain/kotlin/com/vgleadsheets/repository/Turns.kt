@@ -52,6 +52,9 @@ class Turns<K : Any>(
     /** How many keys work holds or waits for now. */
     suspend fun busyKeys(): Int = withContext(confined) { queues.size }
 
+    /** How much work waits for [key] now, besides the work that holds it. */
+    suspend fun waitingFor(key: K): Int = withContext(confined) { queues[key]?.size ?: 0 }
+
     private suspend fun <T> holding(key: K, block: suspend () -> T): T = try {
         block()
     } finally {
