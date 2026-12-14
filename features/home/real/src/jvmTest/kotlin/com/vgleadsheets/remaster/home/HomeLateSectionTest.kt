@@ -1,8 +1,10 @@
 package com.vgleadsheets.remaster.home
 
 import net.sigmabeta.sage.appcomm.LCE
+import net.sigmabeta.sage.appcomm.SageAction
 import net.sigmabeta.sage.components.LoadingType
 import net.sigmabeta.sage.components.NoopListModel
+import net.sigmabeta.sage.components.NotifListModel
 import net.sigmabeta.sage.components.SectionHeaderListModel
 import net.sigmabeta.sage.testing.FakeStringProvider
 import org.junit.Assert.assertEquals
@@ -63,6 +65,24 @@ class HomeLateSectionTest {
             .report(RECENT, RECENT.loaded)
 
         assertEquals(listOf(PLAYS.title, RECENT.title, GAMES.title), titles(state))
+    }
+
+    @Test
+    fun anAlreadyReportedEmptySectionDoesNotJumpAboveTheTopWhenItFillsLater() {
+        val modules = listOf(NOTIF, RECENT)
+        val sectionOrders = listOf(ArrivalHomeSectionOrder, ProviderHomeSectionOrder(modules.map { it.name }))
+
+        sectionOrders.forEach { sectionOrder ->
+            val before = State.awaiting(modules.map { it.details }, sectionOrder)
+                .report(NOTIF, NOTIF.loaded)
+                .report(RECENT, RECENT.loaded)
+            val firstShown = keys(before).first()
+
+            val after = before.report(NOTIF, NOTIF.shownWithItems)
+
+            assertTrue("$sectionOrder: the filled section is shown", NOTIF.shownKeys.single() in keys(after))
+            assertEquals("$sectionOrder: the top item stays first", firstShown, keys(after).first())
+        }
     }
 
     @Test
@@ -146,9 +166,29 @@ class HomeLateSectionTest {
             HomeModuleState(moduleName = name, shouldShow = shownWhenLoaded, title = title),
         )
 
+        val shownWithItems: LCE<HomeModuleState> = LCE.Content(
+            HomeModuleState(
+                moduleName = name,
+                shouldShow = true,
+                title = title,
+                items = listOf(
+                    NotifListModel(
+                        dataId = 1L,
+                        title = "Notification",
+                        description = "",
+                        actionLabel = "",
+                        action = SageAction.Noop,
+                        isError = false,
+                    ),
+                ),
+            ),
+        )
+
         val loadingKeys get() = (loading as LCE.Content).data.toListItemsKeys()
 
         val loadedKeys get() = (loaded as LCE.Content).data.toListItemsKeys()
+
+        val shownKeys get() = (shownWithItems as LCE.Content).data.toListItemsKeys()
 
         private fun HomeModuleState.toListItemsKeys() =
             toListItems().filterNot { it is NoopListModel }.map { it.dataId }
