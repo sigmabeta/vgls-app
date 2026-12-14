@@ -245,6 +245,7 @@ object RepositoryModule {
             offlineComposerDataSource,
             songDataSource,
             setlistUpkeepDataSource,
+            confined = dispatchers.disk.limitedParallelism(1),
         ),
         fileNames = SongFileNames(songDataSource),
         timeProvider = timeProvider,

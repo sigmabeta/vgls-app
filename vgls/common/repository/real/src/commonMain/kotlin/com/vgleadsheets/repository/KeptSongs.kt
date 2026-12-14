@@ -6,9 +6,11 @@ import com.vgleadsheets.database.source.OfflineGameDataSource
 import com.vgleadsheets.database.source.OfflineSongDataSource
 import com.vgleadsheets.database.source.SetlistUpkeepDataSource
 import com.vgleadsheets.downloader.ProtectedSongs
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 
 /**
  * The Songs kept offline: those with an ordinary Offline mark of their own, their Game's or a
@@ -22,6 +24,11 @@ import kotlinx.coroutines.flow.update
  * catalog refresh writes the catalog, are read once and remembered until a refresh begins (see
  * [catalogChanging]); while one is under way they are read on each call. Watching the marks' flows
  * instead would leave a moment after each write when a call still sees the old marks.
+ *
+ * Nothing here takes a lock: what it remembers is touched only on [confined], one coroutine at a
+ * time, and never while it reads a data source.
+ *
+ * @param confined runs the bookkeeping, one coroutine at a time (`limitedParallelism(1)`).
  */
 class KeptSongs(
     private val offlineSongs: OfflineSongDataSource,
@@ -29,12 +36,13 @@ class KeptSongs(
     private val offlineComposers: OfflineComposerDataSource,
     private val songs: SongDataSource,
     private val setlistUpkeep: SetlistUpkeepDataSource,
+    private val confined: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
 ) : ProtectedSongs {
-    /** What the catalog said lately. Nothing locks it: it changes only by compare-and-set. */
-    private val catalog = MutableStateFlow(CatalogView())
+    /** What the catalog said lately; replaced, never changed, and only on [confined]. */
+    private var catalog = CatalogView()
 
     override suspend fun songIds(): Set<Long> {
-        val view = catalog.value
+        val view = bookkeeping { catalog }
         val games = offlineGames.getAll().first().map { it.id }
         val composers = offlineComposers.getAll().first().map { it.id }
         val gameSongs = view.gameSongs.forMarked(games) { songs.getSongsForGameSync(it).map { song -> song.id } }
@@ -43,7 +51,9 @@ class KeptSongs(
         }
         // Not when a refresh began since view was read: what was read may be from before its commit.
         if (view.refreshing == 0) {
-            catalog.compareAndSet(view, view.copy(gameSongs = gameSongs, composerSongs = composerSongs))
+            bookkeeping {
+                if (catalog === view) catalog = view.copy(gameSongs = gameSongs, composerSongs = composerSongs)
+            }
         }
 
         return buildSet {
@@ -59,11 +69,11 @@ class KeptSongs(
      * each call reads them again and none is remembered.
      */
     override suspend fun <T> catalogChanging(block: suspend () -> T): T {
-        catalog.update { it.next(refreshing = it.refreshing + 1) }
+        bookkeeping { catalog = CatalogView(refreshing = catalog.refreshing + 1) }
         try {
             return block()
         } finally {
-            catalog.update { it.next(refreshing = it.refreshing - 1) }
+            bookkeeping { catalog = CatalogView(refreshing = catalog.refreshing - 1) }
         }
     }
 
@@ -74,15 +84,22 @@ class KeptSongs(
     ): Map<Long, List<Long>> = ids.associateWith { id -> this[id] ?: songsOf(id) }
 
     /**
-     * The Songs of the Offline Games and Composers as the catalog had them at [generation], which
-     * counts each refresh's beginning and end, while [refreshing] refreshes are under way.
+     * Runs [action] on [confined] to the end even when the caller is cancelled, so a refresh's
+     * beginning and end are always both counted.
      */
-    private data class CatalogView(
-        val generation: Long = 0,
+    private suspend fun <T> bookkeeping(action: () -> T): T = withContext(NonCancellable + confined) { action() }
+
+    /**
+     * The Songs of the Offline Games and Composers as the catalog had them, while [refreshing]
+     * refreshes are under way. Each refresh's beginning and end puts a new one in place, so a call
+     * that finds the one it began with still there knows no refresh began meanwhile.
+     */
+    private class CatalogView(
         val refreshing: Int = 0,
         val gameSongs: Map<Long, List<Long>> = emptyMap(),
         val composerSongs: Map<Long, List<Long>> = emptyMap(),
     ) {
-        fun next(refreshing: Int) = CatalogView(generation = generation + 1, refreshing = refreshing)
+        fun copy(gameSongs: Map<Long, List<Long>>, composerSongs: Map<Long, List<Long>>) =
+            CatalogView(refreshing, gameSongs, composerSongs)
     }
 }

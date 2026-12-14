@@ -275,26 +275,45 @@ class RetainingSheetRetention(
     }
 
     /**
-     * Forgets the records of the Songs nobody keeps now, each in its Sheet's turn and only if its
-     * Song is still not kept then, so a download that records a Song kept meanwhile keeps its record.
-     * Deletes no file: a released Song's records protect none from [sweepOrphans] anyway, which takes
-     * those the catalog doesn't name. A failure is logged and leaves the rest for the next refresh.
+     * Forgets the records of the Songs nobody keeps now. It holds the turns of a batch of their
+     * Sheets, asks again which Songs are kept and forgets the records of those still not kept, so a
+     * download that recorded a Song kept meanwhile keeps its record. A Sheet whose turn a download or
+     * keep holds is skipped rather than waited for, so a refresh never waits on the network; a later
+     * refresh forgets its record. Deletes no file: a released Song's records protect none from
+     * [sweepOrphans] anyway, which takes those the catalog doesn't name. A failure is logged and
+     * leaves the rest for the next refresh.
      */
     @Suppress("TooGenericExceptionCaught") // a record left behind is the next refresh's, not this one's failure
     private suspend fun forgetReleased() {
         try {
             val kept = protectedSongs.songIds()
-            records.getAll().first().filter { it.songId !in kept }.forEach { record ->
-                sheetTurns.take(record.sheetKey()) {
-                    if (record.songId !in protectedSongs.songIds()) {
-                        records.removeOne(record.songId, record.partApiId, record.isAlternate)
-                    }
+            records.getAll().first().filter { it.songId !in kept }.chunked(FORGET_BATCH).forEach { batch ->
+                holdingFreeTurns(batch) { held ->
+                    val keptNow = protectedSongs.songIds()
+                    held.filter { it.songId !in keptNow }
+                        .forEach { records.removeOne(it.songId, it.partApiId, it.isAlternate) }
                 }
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             hatchet.w("Couldn't forget the records of Songs nobody keeps, so a later refresh will: ${e.message}")
         }
+    }
+
+    /**
+     * Runs [block] with the records of [batch], from [from] on, whose Sheets' turns were free, while
+     * holding those turns; nesting is as deep as the batch, at most [FORGET_BATCH].
+     */
+    private suspend fun holdingFreeTurns(
+        batch: List<RetainedSheet>,
+        from: Int = 0,
+        held: List<RetainedSheet> = emptyList(),
+        block: suspend (List<RetainedSheet>) -> Unit,
+    ) {
+        if (from == batch.size) return block(held)
+        val record = batch[from]
+        sheetTurns.takeIfFree(record.sheetKey()) { holdingFreeTurns(batch, from + 1, held + record, block) }
+            ?: holdingFreeTurns(batch, from + 1, held, block)
     }
 
     /**
@@ -441,6 +460,9 @@ class RetainingSheetRetention(
 
         /** How many times a sweep looks at the orphans: again once, if a refresh made it skip one. */
         const val SWEEP_PASSES = 2
+
+        /** How many released Sheets' records a refresh forgets for each time it asks which Songs are kept. */
+        const val FORGET_BATCH = 64
 
         /** How many landed updates wait for a slow collector before the oldest is dropped. */
         const val LANDED_BUFFER = 64

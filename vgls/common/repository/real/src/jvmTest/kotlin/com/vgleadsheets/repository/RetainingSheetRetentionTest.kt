@@ -3,6 +3,7 @@ package com.vgleadsheets.repository
 import com.vgleadsheets.database.source.RetainedSheetDataSource
 import com.vgleadsheets.downloader.SheetFile
 import com.vgleadsheets.downloader.SheetFileStore
+import com.vgleadsheets.downloader.file
 import com.vgleadsheets.model.RetainedSheet
 import com.vgleadsheets.testing.stub
 import kotlinx.coroutines.CompletableDeferred
@@ -23,6 +24,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 /** What the Sheet retention reads and deletes, without databases or files. */
 class RetainingSheetRetentionTest {
@@ -146,22 +149,66 @@ class RetainingSheetRetentionTest {
         assertEquals(emptyList(), rig.forgotten.toList(), "each record is looked at again in its Sheet's turn")
     }
 
+    @Test
+    fun aRefreshNeverWaitsForADownloadOfAReleasedSongsSheetAndALaterOneForgetsItsRecord() = runBlocking {
+        val rig = ForgetRig(keptAnswers = listOf(setOf(KEPT_SONGS)))
+        val download = async(Dispatchers.Default) { rig.retention.download(RELEASED_SONG, rig.released.file()) }
+        rig.downloading.awaitPromptly()
+
+        withTimeout(PROMPT_MS) { rig.retention.catalogChanging { } }
+        assertEquals(listOf(rig.releasedAlternate), rig.forgotten.toList(), "the Sheet downloading is left")
+
+        rig.downloadArrives.complete(Unit)
+        download.awaitPromptly()
+        rig.retention.catalogChanging { }
+        assertEquals(listOf(rig.releasedAlternate, rig.released), rig.forgotten.toList())
+    }
+
+    @Test
+    fun aRefreshAsksForTheKeptSongsOnceForManyRecordsNotOncePerRecord() = runBlocking {
+        val rig = ForgetRig(keptAnswers = listOf(setOf(KEPT_SONGS)), moreReleased = MANY_RECORDS)
+
+        rig.retention.catalogChanging { }
+
+        assertEquals(listOf(rig.kept), rig.records.value)
+        assertTrue(rig.keptReads <= MAX_KEPT_READS, "kept Songs read ${rig.keptReads} times")
+    }
+
     /**
-     * A retention with a kept Song's record and two of a released Song's; its kept Songs are each of
-     * [keptAnswers] in turn, then the last one.
+     * A retention with a kept Song's record and two of a released Song's, plus [moreReleased] of
+     * other parts; its kept Songs are each of [keptAnswers] in turn, then the last one. A download
+     * waits for [downloadArrives].
      */
-    private inner class ForgetRig(keptAnswers: List<Set<Long>>) {
+    private inner class ForgetRig(keptAnswers: List<Set<Long>>, moreReleased: Int = 0) {
         val kept = record(KEPT_SONGS, isAlternate = false)
         val released = record(RELEASED_SONG, isAlternate = false)
         val releasedAlternate = record(RELEASED_SONG, isAlternate = true)
-        val records = MutableStateFlow(listOf(kept, released, releasedAlternate))
+        val records = MutableStateFlow(
+            listOf(kept, released, releasedAlternate) +
+                List(moreReleased) { record(RELEASED_SONG, isAlternate = false, part = "P$it") },
+        )
         val forgotten = CopyOnWriteArrayList<RetainedSheet>()
+        val downloading = CompletableDeferred<Unit>()
+        val downloadArrives = CompletableDeferred<Unit>()
         private val answers = ArrayDeque(keptAnswers)
 
+        @Volatile
+        var keptReads = 0
+
         val retention = RetainingSheetRetention(
-            store = stub<SheetFileStore>(fallback = unused),
+            store = object : SheetFileStore by stub<SheetFileStore>(fallback = unused) {
+                override suspend fun download(file: SheetFile) {
+                    downloading.complete(Unit)
+                    downloadArrives.await()
+                }
+            },
             records = object : RetainedSheetDataSource by stub<RetainedSheetDataSource>(fallback = unused) {
                 override fun getAll() = records
+
+                override suspend fun getOne(songId: Long, partApiId: String, isAlternate: Boolean) =
+                    records.value.firstOrNull {
+                        it.songId == songId && it.partApiId == partApiId && it.isAlternate == isAlternate
+                    }
 
                 override suspend fun removeOne(songId: Long, partApiId: String, isAlternate: Boolean) {
                     val gone = records.value.filter {
@@ -171,20 +218,23 @@ class RetainingSheetRetentionTest {
                     records.value -= gone.toSet()
                 }
             },
-            protectedSongs = { if (answers.size > 1) answers.removeFirst() else answers.first() },
+            protectedSongs = {
+                keptReads++
+                if (answers.size > 1) answers.removeFirst() else answers.first()
+            },
             fileNames = object : CatalogFileNames {
                 override suspend fun all(): Set<String> = error("unexpected catalog read")
 
                 override suspend fun songsUsing(fileName: String): Set<Long> = error("unexpected catalog read")
             },
-            timeProvider = stub<TimeProvider>(fallback = unused),
+            timeProvider = stub<TimeProvider>("now" to { Instant.fromEpochMilliseconds(0) }, fallback = unused),
             hatchet = RecordingHatchet(),
             updates = stub<CoroutineScope>(fallback = unused),
         )
 
-        private fun record(songId: Long, isAlternate: Boolean) = RetainedSheet(
+        private fun record(songId: Long, isAlternate: Boolean, part: String = "C") = RetainedSheet(
             songId = songId,
-            partApiId = "C",
+            partApiId = part,
             isAlternate = isAlternate,
             fileName = "Game - Tune $songId",
             verifiedAt = 0,
@@ -286,6 +336,10 @@ class RetainingSheetRetentionTest {
     private companion object {
         const val KEPT_SONGS = 20L
         const val RELEASED_SONG = 21L
+        const val MANY_RECORDS = 200
+
+        /** Once to find the records to forget, then once for each batch of them. */
+        const val MAX_KEPT_READS = 6
         const val PROMPT_MS = 5_000L
         const val SETTLE_YIELDS = 50
     }
