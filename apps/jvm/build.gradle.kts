@@ -136,6 +136,7 @@ dependencies {
 
     // --- VGLS UI (KMP) ---
     implementation(projects.vgls.common.strings.api)
+    implementation(projects.vgls.common.timers.api)
     implementation(projects.vgls.common.scaffold.real)
     implementation(projects.vgls.common.nav.real)
     implementation(projects.vgls.common.licenses.real)

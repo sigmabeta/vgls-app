@@ -7,6 +7,7 @@ import com.vgleadsheets.model.Song
 import com.vgleadsheets.model.history.SearchHistoryEntry
 import com.vgleadsheets.nav.Destination
 import com.vgleadsheets.repository.SearchRepository
+import com.vgleadsheets.timers.TimerScale
 import com.vgleadsheets.viewmodel.VglsViewModel
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -55,6 +56,7 @@ class SearchViewModel(
     override val eventDispatcher: EventDispatcher,
     val stringProvider: StringProvider,
     private val searchRepository: SearchRepository,
+    private val timerScale: TimerScale,
     override val showDebugProvider: ShowDebugProvider,
     @Assisted private val textUpdater: (String) -> Unit,
 ) : VglsViewModel<SearchState>(),
@@ -71,8 +73,8 @@ class SearchViewModel(
         record = ::recordInHistory,
         timings = SearchTimings(
             minQueryLength = MINIMUM_LENGTH_QUERY,
-            debounceMillis = DEBOUNCE_THRESHOLD,
-            historyRecordDelayMillis = DURATION_HISTORY_RECORD,
+            debounceMillis = timerScale.scale(DEBOUNCE_THRESHOLD),
+            historyRecordDelayMillis = timerScale.scale(DURATION_HISTORY_RECORD),
         ),
     )
 
@@ -214,7 +216,7 @@ class SearchViewModel(
             ::SearchResults,
         )
         val possiblyDelayed = if (delayManager.shouldDelay()) {
-            results.onStart { delay(DURATION_DEBUG_DELAY) }
+            results.onStart { delay(timerScale.scale(DURATION_DEBUG_DELAY)) }
         } else {
             results
         }

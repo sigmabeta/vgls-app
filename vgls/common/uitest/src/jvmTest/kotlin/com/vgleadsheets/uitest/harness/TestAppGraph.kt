@@ -48,6 +48,7 @@ import com.vgleadsheets.settings.display.SheetScrollManager
 import com.vgleadsheets.settings.display.ThemeManager
 import com.vgleadsheets.settings.part.SelectedPartManager
 import com.vgleadsheets.strings.loadVglsStrings
+import com.vgleadsheets.timers.TimerScale
 import com.vgleadsheets.urlinfo.UrlInfoProvider
 import com.vgleadsheets.versions.AppVersionManager
 import dev.zacsweers.metro.DependencyGraph
@@ -154,6 +155,9 @@ interface TestAppGraph : ViewModelGraph {
 
     /** The app-lifetime scope; cancelled when the test ends, so no work outlives its test. */
     val coroutineScope: CoroutineScope
+
+    /** Scales the app's real-time UI timers from the harness switch; 1.0 unless a run sets one. */
+    val timerScale: TimerScale
 
     @Provides
     @SingleIn(AppScope::class)
@@ -413,6 +417,10 @@ interface TestAppGraph : ViewModelGraph {
     @Provides
     @SingleIn(AppScope::class)
     fun provideDelayManager(): DelayManager = NoDelayManager
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideTimerScale(): TimerScale = harnessTimerScale()
 
     @Provides
     @SingleIn(AppScope::class)

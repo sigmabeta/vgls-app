@@ -55,6 +55,7 @@ import net.sigmabeta.sage.appcomm.SageEvent
 import net.sigmabeta.sage.viewmodel.factory.SageMetroViewModelFactory
 import com.vgleadsheets.composables.ProvideVglsRenderers
 import com.vgleadsheets.scaffold.RemasterAppUi
+import com.vgleadsheets.timers.LocalTimerScale
 import com.vgleadsheets.uitest.harness.TestAppGraph
 import com.vgleadsheets.uitest.harness.createTestAppGraph
 import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
@@ -158,7 +159,10 @@ class VglsUiTest internal constructor(
      */
     @Composable
     override fun Content() {
-        CompositionLocalProvider(LocalSheetDecoderSource provides graph.sheetDecoderSource) {
+        CompositionLocalProvider(
+            LocalSheetDecoderSource provides graph.sheetDecoderSource,
+            LocalTimerScale provides graph.timerScale,
+        ) {
             ProvideVglsRenderers(graph.stringProvider) {
                 window.Host { RemasterAppUi(modifier = Modifier.fillMaxSize()) }
             }

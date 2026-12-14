@@ -12,6 +12,7 @@ import com.vgleadsheets.offline.SetlistUpkeep
 import com.vgleadsheets.repository.OfflineRepository
 import com.vgleadsheets.repository.SetlistOfflineRepository
 import com.vgleadsheets.repository.UpdateManager
+import com.vgleadsheets.timers.TimerScale
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
@@ -68,6 +69,7 @@ object OfflineBindings {
         dispatchers: SageDispatchers,
         hatchet: Hatchet,
         foreground: AppForegroundSignal,
+        timerScale: TimerScale,
     ): SetlistUpkeep = SetlistUpkeep(
         repository = repository,
         store = store,
@@ -77,6 +79,7 @@ object OfflineBindings {
         scope = coroutineScope,
         dispatchers = dispatchers,
         hatchet = hatchet,
+        timerScale = timerScale,
     )
 
     @Provides

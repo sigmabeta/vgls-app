@@ -85,6 +85,7 @@ include(
     ":vgls:common:strings:api",
     ":vgls:common:trace:api",
     ":vgls:common:testing",
+    ":vgls:common:timers:api",
     ":vgls:common:uitest",
     ":vgls:common:database:api",
     ":vgls:common:database:real",

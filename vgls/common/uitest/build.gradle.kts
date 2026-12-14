@@ -1,3 +1,11 @@
+import com.android.build.api.dsl.KotlinMultiplatformAndroidDeviceTestCompilation
+import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.Optional
+import org.gradle.api.tasks.testing.Test
+import org.gradle.kotlin.dsl.withType
+import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.gradle.plugin.KotlinDependencyHandler
 import java.time.Duration
 
@@ -8,6 +16,34 @@ plugins {
     alias(libs.plugins.sage.compose.uitest)
     // The test graph is a Metro @DependencyGraph declared in the test source sets.
     alias(libs.plugins.metro)
+}
+
+/**
+ * The switch that scales the app's real-time UI timers for the UI specs: `-Pvgls.uitest.timerScale=0.04`
+ * on the desktop JVM (passed as a system property) and on a device (passed as an instrumentation
+ * argument). Unset means 1.0. The scales differ, so a scaled run is never served the unscaled
+ * task's result.
+ */
+abstract class TimerScaleArgument : CommandLineArgumentProvider {
+    @get:Input
+    @get:Optional
+    abstract val timerScale: Property<String>
+
+    override fun asArguments(): List<String> =
+        timerScale.orNull?.let { listOf("-D$ARGUMENT_NAME=$it") }.orEmpty()
+
+    companion object {
+        const val ARGUMENT_NAME = "vgls.uitest.timerScale"
+    }
+}
+
+val timerScaleProperty = TimerScaleArgument.ARGUMENT_NAME
+val timerScale = providers.gradleProperty(timerScaleProperty).map(String::trim).orNull?.takeIf(String::isNotEmpty)
+if (timerScale != null) {
+    val factor = timerScale.toDoubleOrNull()
+    require(factor != null && factor.isFinite() && factor > 0.0) {
+        "$timerScaleProperty must be a positive number, was '$timerScale'"
+    }
 }
 
 // What the test graph needs to host the real shell: every screen's ViewModel (through the scaffold and
@@ -65,6 +101,7 @@ val harnessDependencies: KotlinDependencyHandler.() -> Unit = {
     implementation(libs.okio)
     // The viewer's sheet decoder seam, which the harness fills with flat-colour Pages.
     implementation(projects.vgls.common.pdf.api)
+    implementation(projects.vgls.common.timers.api)
     implementation(libs.sage.common.pdf)
     implementation(projects.vgls.common.nav.api)
     implementation(projects.vgls.common.model.api)
@@ -133,9 +170,20 @@ kotlin {
             dependencies { harnessDependencies() }
         }
     }
+
+    if (timerScale != null) {
+        targets.withType(KotlinMultiplatformAndroidLibraryTarget::class.java).configureEach {
+            compilations.withType(KotlinMultiplatformAndroidDeviceTestCompilation::class.java).configureEach {
+                instrumentationRunnerArguments[timerScaleProperty] = timerScale
+            }
+        }
+    }
 }
 
 // A spec that never settles fails the build instead of holding the build lane.
+val timerScaleArgument = objects.newInstance<TimerScaleArgument>()
+timerScale?.let(timerScaleArgument.timerScale::set)
 tasks.withType<Test>().named { it == "jvmTest" }.configureEach {
     timeout.set(Duration.ofMinutes(15))
+    jvmArgumentProviders.add(timerScaleArgument)
 }

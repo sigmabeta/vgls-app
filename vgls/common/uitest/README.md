@@ -23,7 +23,8 @@ in both places.
   those would leave the test: `FakeVglsApi` over the seeded `FakeModelGenerator` (the apps' seed, so
   the catalogue has the names the specs use), an event bus that can hold off hiding the app bars
   while a spec reads them (`harness/ChromeHoldingEventDispatcher.kt`: the viewer hides them on a
-  real-time timer, which a slow machine can outrun), fake sheet downloads, SAGE's `FakeStorage`, a network
+  real-time timer, which a slow machine can outrun, and the harness switch that scales that timer and
+  the app's other real-time UI timers), fake sheet downloads, SAGE's `FakeStorage`, a network
   that is online until a spec switches it off (`harness/ControllableNetworkStatusProvider.kt`), the
   apps' own offline wiring (`:vgls:common:offline:di`: the real Sheet store, the Offline downloader
   and the Setlist upkeep) over a PDF server a spec can hold, release and fail
@@ -61,9 +62,22 @@ in both places.
 
 ```sh
 ./gradlew :vgls:common:uitest:jvmTest                      # desktop; also part of hostTest
+./gradlew :vgls:common:uitest:jvmTest -Pvgls.uitest.timerScale=0.04 --rerun-tasks  # scaled timers
 ./gradlew :vgls:common:uitest:assembleAndroidDeviceTest    # builds the device test APK
 ./gradlew :vgls:common:uitest:connectedAndroidDeviceTest   # on a device; -Psage.uitest.actionDelayMs=1500 to watch
 ```
+
+### Timer scale
+
+`-Pvgls.uitest.timerScale=<factor>` scales the app's real-time UI timers for the UI specs; unset
+means 1.0. The value reaches the desktop JVM as the `vgls.uitest.timerScale` system property and a
+device run as the instrumentation argument of the same name. `TestAppGraph` binds the scaled
+`:vgls:common:timers:api` `TimerScale` for the ViewModels and provides it as `LocalTimerScale` for the
+composables, so the viewer's bars-hide/buttons/history delays, Search's debounce/history/debug delays,
+the Sheet resize debounce and the Setlist upkeep's retry delay all scale together. `scripts/ci/verify.sh`
+(`ui-scaled`) and CI's `host-test` job run the specs a second time with the factor at `0.04`, so the
+viewer's 1.5 s bars-hide becomes 60 ms and timing races surface locally as they do on a slow runner.
+SAGE-owned timers (for example the search field's echo limit) are outside this seam.
 
 On the desktop, a failed spec leaves a screenshot and a semantics dump in `build/uitest-failures`.
 The desktop run is capped at 15 minutes, so a spec that never settles fails instead of hanging.
