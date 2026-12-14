@@ -1,4 +1,5 @@
 package com.vgleadsheets.ui.viewer
+import com.vgleadsheets.analytics.VglsAnalytics
 import com.vgleadsheets.analytics.VglsAnalyticsScreen
 
 import androidx.lifecycle.viewModelScope
@@ -38,7 +39,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.analytics.AnalyticsScreen
 import net.sigmabeta.sage.appcomm.ActionSink
 import net.sigmabeta.sage.appcomm.EventDispatcher
@@ -70,7 +70,7 @@ class ViewerViewModel(
     private val wakeLockManager: WakeLockManager,
     private val timerScale: TimerScale,
     override val hatchet: Hatchet,
-    override val analytics: Analytics,
+    override val analytics: VglsAnalytics,
     override val dispatchers: SageDispatchers,
     override val delayManager: DelayManager,
     override val eventDispatcher: EventDispatcher,
@@ -397,6 +397,7 @@ class ViewerViewModel(
         cursor = skipped
         readableSongIds.value = skipped.readable.mapTo(mutableSetOf()) { it.songId }
         pendingUpdates = pendingUpdates - entryId
+        analytics.logSetlistSkip()
         updateState { it.copy(setlist = skipped) }
     }
 

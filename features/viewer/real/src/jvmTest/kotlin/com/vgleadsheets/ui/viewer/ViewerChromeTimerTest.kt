@@ -1,10 +1,11 @@
 package com.vgleadsheets.ui.viewer
 
+import com.vgleadsheets.analytics.NoopVglsAnalytics
 import com.vgleadsheets.database.dao.SongDataSource
 import com.vgleadsheets.database.source.AlternateSettingDataSource
 import com.vgleadsheets.environment.Environment
 import com.vgleadsheets.model.Song
-import com.vgleadsheets.repository.SetlistRepository
+import com.vgleadsheets.repository.RealSetlistRepository
 import com.vgleadsheets.repository.SongLookup
 import com.vgleadsheets.repository.SongRepository
 import com.vgleadsheets.repository.history.SongHistoryRepository
@@ -34,7 +35,6 @@ import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.settings.DebugSettingsManager
 import net.sigmabeta.sage.settings.GeneralSettingsManager
 import net.sigmabeta.sage.settings.environment.EnvironmentManager
-import net.sigmabeta.sage.testing.FakeAnalytics
 import net.sigmabeta.sage.testing.FakeStorage
 import net.sigmabeta.sage.testing.FakeStringProvider
 import net.sigmabeta.sage.testing.RecordingHatchet
@@ -106,7 +106,7 @@ class ViewerChromeTimerTest {
             override fun isAlternateSelected(id: Long) = MutableStateFlow(false)
         }
         val songRepository = SongRepository(songDataSource, unused(), alternateSettings)
-        val setlistRepository = SetlistRepository(
+        val setlistRepository = RealSetlistRepository(
             setlistDataSource = unused(),
             songLookup = SongLookup { null },
             timeProvider = JavaTimeProvider(),
@@ -146,7 +146,7 @@ class ViewerChromeTimerTest {
             wakeLockManager = NoWakeLockManager,
             timerScale = timerScale,
             hatchet = RecordingHatchet(),
-            analytics = FakeAnalytics(),
+            analytics = NoopVglsAnalytics(),
             dispatchers = dispatchers,
             delayManager = NoDelayManager,
             eventDispatcher = recordingDispatcher(sent),

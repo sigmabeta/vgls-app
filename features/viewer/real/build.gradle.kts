@@ -49,9 +49,12 @@ kotlin {
             dependencies {
                 implementation(kotlin("test"))
                 implementation(libs.kotlinx.coroutines.test)
+                implementation(projects.vgls.common.testing)
                 implementation(libs.sage.testing.testSupport)
                 implementation(libs.sage.common.time)
                 implementation(libs.sage.common.settings.general)
+                implementation(libs.sage.common.debug)
+                implementation(projects.vgls.common.analytics.fake)
                 implementation(projects.vgls.common.database.api)
                 implementation(projects.vgls.common.environment.api)
                 implementation(projects.vgls.common.settings.part.real)
