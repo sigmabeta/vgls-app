@@ -51,7 +51,6 @@ kotlin {
                 implementation(libs.sage.common.debug)
                 implementation(projects.vgls.common.database.api)
                 implementation(projects.vgls.common.model.api)
-                implementation(projects.vgls.common.repository.real)
             }
         }
         // The plugin mirrors src/jvmTest/kotlin (SearchScreenTest) onto androidDeviceTest, which

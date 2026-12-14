@@ -24,7 +24,6 @@ kotlin {
                 implementation(libs.sage.common.ui.composables)
                 implementation(libs.sage.common.ui.listScreens)
                 implementation(projects.vgls.common.viewmodel.base.real)
-                implementation(projects.vgls.common.repository.api)
                 implementation(projects.vgls.common.repository.real)
                 implementation(projects.vgls.common.bitmaps.real)
                 implementation(libs.sage.common.appcomm)
