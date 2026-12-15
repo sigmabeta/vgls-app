@@ -12,7 +12,8 @@
   `IgdbCoverUpdater`, `ComposerPhotoUpdater`, and the `SheetRetention`, which is a
   `RetainingSheetRetention` over `KeptSongs` and `SongFileNames`.
 
-Consumers inject the interfaces. Only this module and the apps' test rigs name the `Real*` classes.
+Main code injects the interfaces; only this module, the apps and test source sets name the `Real*`
+classes.
 Both app graphs pick up `RepositoryModule` because the module is on their compile classpath.
 
 ## Module facts
