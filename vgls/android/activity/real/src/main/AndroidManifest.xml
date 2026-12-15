@@ -6,6 +6,7 @@
             android:theme="@style/VglsSplashTheme"
             android:windowSoftInputMode="adjustResize"
             android:resizeableActivity="true"
+            android:configChanges="allKnown"
             android:launchMode="singleTask"
             android:exported="true">
             <intent-filter>

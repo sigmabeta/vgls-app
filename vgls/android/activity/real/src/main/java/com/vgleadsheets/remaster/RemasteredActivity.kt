@@ -46,8 +46,8 @@ class RemasteredActivity : ComponentActivity() {
 
     private val appUiViewModel: AppUiViewModel by viewModels { activityGraph.metroViewModelFactory }
 
-    // Per Activity, so a warm launch's recreated Activity reports its own first content. Null outside the
-    // benchmark build, which costs the image composables a null check.
+    // Per Activity instance, so a new Activity (warm launch/relaunch) reports its own first content. Null
+    // outside the benchmark build, which costs the image composables a null check.
     private val firstContentReporter: (() -> Unit)? by lazy {
         firstContentReporter(enabled = activityGraph.firstContentEnabled)
     }
@@ -66,6 +66,7 @@ class RemasteredActivity : ComponentActivity() {
         installSplashScreen()
         setupEdgeToEdge()
         printDisplayDetails()
+        addOnConfigurationChangedListener { printDisplayDetails() }
 
         val windowInsetController = WindowInsetsControllerCompat(window, window.decorView)
         // API 30 and below otherwise spend the user's first touch re-showing the hidden bars (and consume
@@ -110,9 +111,11 @@ class RemasteredActivity : ComponentActivity() {
     }
 
     /**
-     * Opens the link this Activity was launched with, once. A recreated Activity (rotation, process
-     * death) gets the same intent back with a non-null saved state, and a task resumed from Recents
-     * is marked as launched from history; neither is a new request.
+     * Opens the link this Activity was launched with, once. A recreated Activity (process restore, an
+     * explicit `recreate()`, or a configuration change outside `allKnown`) gets the same intent back
+     * with a non-null saved state, and a task resumed from Recents is marked as launched from history;
+     * neither is a new request. Rotation and other known configuration changes are handled in place,
+     * so they do not re-deliver the launch link.
      */
     private fun handleLaunchLink(savedInstanceState: Bundle?) {
         val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
