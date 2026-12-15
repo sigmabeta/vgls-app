@@ -64,7 +64,7 @@ fun VglsUiTest.selectAlternate(song: Song) = runBlocking {
 
 /** Opens the Setlists index, then the Setlist called [name], and waits for its entries. */
 fun VglsUiTest.openSetlist(name: String, firstEntry: Song) {
-    clickWhenShown(SETLISTS)
+    openSetlists()
     waitForContent(name)
     clickItem<IconNameCaptionListModel>(name)
     waitForContent(firstEntry.name)
@@ -76,5 +76,3 @@ fun VglsUiTest.readEntry(song: Song) {
     clickItem<ImageNameCaptionListModel>(song.name)
     awaitViewer(song, page = 0)
 }
-
-private const val SETLISTS = "Setlists"
