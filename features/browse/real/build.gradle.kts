@@ -16,7 +16,7 @@ kotlin {
                 api(projects.vgls.common.viewmodel.real)
                 implementation(libs.metrox.viewmodel)
                 api(projects.vgls.common.nav.api)
-                api(projects.vgls.common.repository.real)
+                api(projects.vgls.common.repository.api)
                 api(libs.sage.common.ui.components)
                 implementation(projects.vgls.common.strings.api)
                 implementation(libs.sage.common.di)

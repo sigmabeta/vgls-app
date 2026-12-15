@@ -20,7 +20,7 @@ kotlin {
                 implementation(projects.vgls.common.ui.list.api)
                 implementation(projects.vgls.common.nav.api)
                 implementation(projects.vgls.common.viewmodel.base.real)
-                implementation(projects.vgls.common.repository.real)
+                implementation(projects.vgls.common.repository.api)
                 implementation(projects.vgls.common.pdf.real)
                 implementation(projects.vgls.common.urlinfo.real)
                 implementation(libs.sage.common.appcomm)
@@ -44,6 +44,7 @@ kotlin {
             // mirrored onto the device by sage.compose.uitest.
             kotlin.srcDir("src/jvmTest/desktop")
             dependencies {
+                implementation(projects.vgls.common.repository.real)
                 implementation(kotlin("test"))
                 implementation(libs.kotlinx.coroutines.test)
                 implementation(libs.sage.testing.testSupport)

@@ -23,10 +23,10 @@ import com.vgleadsheets.remaster.home.modules.MostSongsComposersModule
 import com.vgleadsheets.remaster.home.modules.MostSongsGamesModule
 import com.vgleadsheets.remaster.home.modules.NeverPlayedSongModule
 import com.vgleadsheets.remaster.home.modules.RecentSongsModule
-import com.vgleadsheets.repository.ComposerRepository
-import com.vgleadsheets.repository.GameRepository
-import com.vgleadsheets.repository.RandomRepository
-import com.vgleadsheets.repository.history.SongHistoryRepository
+import com.vgleadsheets.repository.RealComposerRepository
+import com.vgleadsheets.repository.RealGameRepository
+import com.vgleadsheets.repository.RealRandomRepository
+import com.vgleadsheets.repository.history.RealSongHistoryRepository
 import com.vgleadsheets.testing.stub
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -157,7 +157,7 @@ class HomeModulesTest {
 
     private fun recentSongsState(now: Instant, playTimes: List<Instant>): HomeModuleState {
         val songs = SONGS.associateBy { it.id }
-        val history = SongHistoryRepository(
+        val history = RealSongHistoryRepository(
             songHistoryDataSource = stub<SongHistoryDataSource>(
                 "getRecentSongs" to {
                     flowOf(
@@ -213,7 +213,7 @@ class HomeModulesTest {
         )
         val hatchet = RecordingHatchet()
 
-        val history = SongHistoryRepository(
+        val history = RealSongHistoryRepository(
             songHistoryDataSource = stub<SongHistoryDataSource>(
                 "getRecentSongs" to { flowOf(SONGS.take(3).map { SongHistoryEntry(it.id, PLAY_TIME.ms(), it.id) }) },
             ),
@@ -240,15 +240,15 @@ class HomeModulesTest {
             dispatchers = SageDispatchers.single(Dispatchers.Unconfined),
             hatchet = hatchet,
         )
-        val randomRepository = RandomRepository(songSource, composerSource, gameSource, hatchet)
+        val randomRepository = RealRandomRepository(songSource, composerSource, gameSource, hatchet)
 
         val modules = listOf(
             RecentSongsModule(history, strings, clock, delays),
             MostPlaysSongsModule(history, strings, randomProvider, clock, delays),
             MostPlaysGamesModule(history, strings, randomProvider, clock, delays),
             MostPlaysComposerModule(history, strings, randomProvider, clock, delays),
-            MostSongsGamesModule(GameRepository(gameSource), strings, randomProvider, delays),
-            MostSongsComposersModule(ComposerRepository(composerSource), strings, randomProvider, delays),
+            MostSongsGamesModule(RealGameRepository(gameSource), strings, randomProvider, delays),
+            MostSongsComposersModule(RealComposerRepository(composerSource), strings, randomProvider, delays),
             NeverPlayedSongModule(randomRepository, history, strings, clock, randomProvider, delays),
         )
 

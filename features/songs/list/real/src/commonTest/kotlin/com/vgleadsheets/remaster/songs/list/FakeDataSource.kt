@@ -5,7 +5,7 @@ import com.vgleadsheets.database.dao.SongDataSource
 import com.vgleadsheets.database.source.AlternateSettingDataSource
 import com.vgleadsheets.model.Song
 import com.vgleadsheets.model.alias.SongAlias
-import com.vgleadsheets.repository.SongRepository
+import com.vgleadsheets.repository.RealSongRepository
 import kotlinx.coroutines.flow.Flow
 
 /** A data source that serves pages from [pages] and records each request as (offset to limit). */
@@ -43,7 +43,7 @@ class FakeDataSource(
     override suspend fun nukeTable() = unused()
 }
 
-fun repository(source: FakeDataSource) = SongRepository(source, FakeAliases, FakeAlternates)
+fun repository(source: FakeDataSource) = RealSongRepository(source, FakeAliases, FakeAlternates)
 
 private object FakeAliases : SongAliasDataSource {
     override fun searchByName(name: String): Flow<List<SongAlias>> = unused()

@@ -14,20 +14,20 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.take
 
-class RandomRepository(
+class RealRandomRepository(
     private val songDataSource: SongDataSource,
     private val composerDataSource: ComposerDataSource,
     private val gameDataSource: GameDataSource,
     private val hatchet: Hatchet,
-) {
+) : RandomRepository {
     private val random = Random()
 
-    fun getRandomSong(seed: Long? = null) = songDataSource
+    override fun getRandomSong(seed: Long?) = songDataSource
         .getHighestId()
         .map { limit -> randomSongHelper(limit, seed) }
         .take(1)
 
-    fun getRandomSongs(count: Int, seed: Long? = null) = songDataSource
+    override fun getRandomSongs(count: Int, seed: Long?) = songDataSource
         .getHighestId()
         .map { limit ->
             if (limit <= 0) {
@@ -39,7 +39,7 @@ class RandomRepository(
             }.distinctBy { it.id }
         }
 
-    fun getRandomComposer(seed: Long? = null) = composerDataSource
+    override fun getRandomComposer(seed: Long?) = composerDataSource
         .getHighestId()
         .map { limit ->
             var randomComposer: Composer? = null
@@ -55,7 +55,7 @@ class RandomRepository(
         }
         .take(1)
 
-    fun getRandomGame(seed: Long? = null) = gameDataSource
+    override fun getRandomGame(seed: Long?) = gameDataSource
         .getHighestId()
         .map { limit ->
             var randomGame: Game? = null
@@ -72,7 +72,7 @@ class RandomRepository(
         }
         .take(1)
 
-    private suspend fun randomSongHelper(limit: Long, seed: Long? = null): Song {
+    private suspend fun randomSongHelper(limit: Long, seed: Long?): Song {
         val rng = getRng(seed)
         var randomSong: Song? = null
         while (randomSong == null) {

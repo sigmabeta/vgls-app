@@ -19,8 +19,8 @@ import com.vgleadsheets.model.Song
 import com.vgleadsheets.model.setlist.Setlist
 import com.vgleadsheets.model.setlist.SetlistEntry
 import com.vgleadsheets.repository.SetlistRepository
-import com.vgleadsheets.repository.SongRepository
-import com.vgleadsheets.repository.history.SongHistoryRepository
+import com.vgleadsheets.repository.RealSongRepository
+import com.vgleadsheets.repository.history.RealSongHistoryRepository
 import com.vgleadsheets.settings.display.SheetScrollManager
 import com.vgleadsheets.settings.part.SelectedPartManager
 import com.vgleadsheets.testing.stub
@@ -65,7 +65,7 @@ internal fun TestScope.viewerViewModel(
     val debugSettingsManager = DebugSettingsManager(storage)
     return ViewerViewModel(
         stringProvider = FakeStringProvider.ids(),
-        songRepository = SongRepository(
+        songRepository = RealSongRepository(
             songDataSource = stub<SongDataSource>(
                 "getOneById" to { (id) -> songs.find { it.id == id }?.let(::MutableStateFlow) ?: emptyFlow() },
                 fallback = NOTHING,
@@ -82,7 +82,7 @@ internal fun TestScope.viewerViewModel(
             "getUpdatesLanded" to { emptyFlow<Long>() },
             fallback = NOTHING,
         ),
-        songHistoryRepository = SongHistoryRepository(
+        songHistoryRepository = RealSongHistoryRepository(
             songHistoryDataSource = stub<SongHistoryDataSource>(fallback = NOTHING),
             gamePlayCountDataSource = stub<GamePlayCountDataSource>(fallback = NOTHING),
             composerPlayCountDataSource = stub<ComposerPlayCountDataSource>(fallback = NOTHING),

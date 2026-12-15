@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlin.time.Instant
 
-class OfflineRepository(
+class RealOfflineRepository(
     private val songDataSource: SongDataSource,
     private val composerDataSource: ComposerDataSource,
     private val gameDataSource: GameDataSource,
@@ -27,63 +27,63 @@ class OfflineRepository(
     private val offlineUpdateResultDataSource: OfflineUpdateResultDataSource,
     private val dbStatisticsDataSource: DbStatisticsDataSource,
     private val threeTenTime: TimeProvider,
-) {
-    suspend fun addOfflineSong(id: Long) {
+) : OfflineRepository {
+    override suspend fun addOfflineSong(id: Long) {
         offlineSongDataSource.addOffline(id)
     }
 
-    suspend fun setSongLastDownloaded(songId: Long, timestamp: Long) {
+    override suspend fun setSongLastDownloaded(songId: Long, timestamp: Long) {
         songDataSource.setLastDownloaded(songId, timestamp)
     }
 
-    suspend fun removeOfflineSong(id: Long) {
+    override suspend fun removeOfflineSong(id: Long) {
         offlineSongDataSource.removeOffline(id)
     }
 
-    fun getAllSongs() = offlineSongDataSource
+    override fun getAllSongs() = offlineSongDataSource
         .getAll()
         .mapListTo {
             songDataSource.getOneByIdSync(it.id)
         }
 
     /** The ids of the Songs with an Offline mark of their own, whether or not the catalog has them. */
-    suspend fun getOfflineSongIds(): List<Long> = offlineSongDataSource.getAll().first().map { it.id }
+    override suspend fun getOfflineSongIds(): List<Long> = offlineSongDataSource.getAll().first().map { it.id }
 
-    fun isOfflineSong(id: Long) = offlineSongDataSource.isOfflineSong(id)
+    override fun isOfflineSong(id: Long) = offlineSongDataSource.isOfflineSong(id)
 
-    suspend fun addOfflineComposer(id: Long) {
+    override suspend fun addOfflineComposer(id: Long) {
         offlineComposerDataSource.addOffline(id)
     }
 
-    suspend fun removeOfflineComposer(id: Long) {
+    override suspend fun removeOfflineComposer(id: Long) {
         offlineComposerDataSource.removeOffline(id)
     }
 
-    fun getAllComposers() = offlineComposerDataSource
+    override fun getAllComposers() = offlineComposerDataSource
         .getAll()
         .mapListTo {
             composerDataSource.getOneByIdSync(it.id)
         }
 
-    fun isOfflineComposer(id: Long) = offlineComposerDataSource.isOfflineComposer(id)
+    override fun isOfflineComposer(id: Long) = offlineComposerDataSource.isOfflineComposer(id)
 
-    suspend fun addOfflineGame(id: Long) {
+    override suspend fun addOfflineGame(id: Long) {
         offlineGameDataSource.addOffline(id)
     }
 
-    suspend fun removeOfflineGame(id: Long) {
+    override suspend fun removeOfflineGame(id: Long) {
         offlineGameDataSource.removeOffline(id)
     }
 
-    fun isOfflineGame(id: Long) = offlineGameDataSource.isOfflineGame(id)
+    override fun isOfflineGame(id: Long) = offlineGameDataSource.isOfflineGame(id)
 
-    fun getAllGames() = offlineGameDataSource
+    override fun getAllGames() = offlineGameDataSource
         .getAll()
         .mapListTo {
             gameDataSource.getOneByIdSync(it.id)
         }
 
-    fun getAllGameSongs() = offlineGameDataSource
+    override fun getAllGameSongs() = offlineGameDataSource
         .getAll()
         .map { games ->
             games.flatMap { offline ->
@@ -91,7 +91,7 @@ class OfflineRepository(
             }
         }
 
-    fun getAllComposerSongs() = offlineComposerDataSource
+    override fun getAllComposerSongs() = offlineComposerDataSource
         .getAll()
         .map { composers ->
             composers.flatMap { offline ->
@@ -99,9 +99,9 @@ class OfflineRepository(
             }
         }
 
-    fun getAllUpdateResults() = offlineUpdateResultDataSource.getAll()
+    override fun getAllUpdateResults() = offlineUpdateResultDataSource.getAll()
 
-    suspend fun insertUpdateResult(successfulOfflines: Int, status: OfflineJobStatus) {
+    override suspend fun insertUpdateResult(successfulOfflines: Int, status: OfflineJobStatus) {
         val serverUpdateTimeMs = dbStatisticsDataSource
             .getTime(TimeType.LAST_VGLS_UPDATE.ordinal)
             .first()

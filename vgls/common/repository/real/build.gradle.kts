@@ -27,7 +27,8 @@ kotlin {
                 implementation(libs.sage.common.storage.common)
             }
         }
-        // DbUpdater, UpdateManager, OfflineRepository and RandomRepository use java.* APIs, so they stay here.
+        // RealDbUpdater, RealUpdateManager, RealOfflineRepository and RealRandomRepository use java.*
+        // APIs, so they stay here.
         named("jvmSharedMain") {
             dependencies {
                 implementation(projects.vgls.common.notif.api)

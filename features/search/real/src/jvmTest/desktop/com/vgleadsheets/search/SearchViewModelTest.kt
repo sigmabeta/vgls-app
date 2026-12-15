@@ -14,7 +14,7 @@ import com.vgleadsheets.model.alias.ComposerAlias
 import com.vgleadsheets.model.alias.GameAlias
 import com.vgleadsheets.model.alias.SongAlias
 import com.vgleadsheets.model.history.SearchHistoryEntry
-import com.vgleadsheets.repository.SearchRepository
+import com.vgleadsheets.repository.RealSearchRepository
 import com.vgleadsheets.timers.TimerScale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -93,7 +93,7 @@ class SearchViewModelTest {
         games: (String) -> Flow<List<Game>>,
     ): Fixture {
         val dispatchers = SageDispatchers(dispatcher, dispatcher, dispatcher, dispatcher)
-        val repository = SearchRepository(
+        val repository = RealSearchRepository(
             searchHistoryDataSource = history,
             songDataSource = object : SongDataSource by unused() {
                 override fun searchByName(name: String): Flow<List<Song>> = flowOf(emptyList())

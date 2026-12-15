@@ -35,7 +35,7 @@ import kotlin.time.Instant
 import kotlin.time.DurationUnit
 import kotlin.time.toDuration
 
-class UpdateManager(
+class RealUpdateManager(
     private val vglsApi: VglsApi,
     private val dbUpdater: DbUpdater,
     private val dbStatisticsDataSource: DbStatisticsDataSource,
@@ -48,7 +48,7 @@ class UpdateManager(
     private val stringProvider: StringProvider,
     private val igdbCoverUpdater: IgdbCoverUpdater,
     private val composerPhotoUpdater: ComposerPhotoUpdater,
-) {
+) : UpdateManager {
     init {
         setupApiUpdateTimeCheckFlow()
         // Pull cover art and composer photos once at startup, independent of the 4-hour VGLS check:
@@ -59,7 +59,7 @@ class UpdateManager(
     }
 
     @Suppress("TooGenericExceptionCaught")
-    fun refresh() {
+    override fun refresh() {
         coroutineScope.launch(dispatchers.disk) {
             hatchet.v("Launching refresh attempt...")
             val lastAppCheckTime = Time(TimeType.LAST_APP_CHECK.ordinal, 0)
@@ -67,7 +67,7 @@ class UpdateManager(
         }
     }
 
-    fun getLastApiUpdateTime(): Flow<Time> = getLastApiUpdateTimeInternal()
+    override fun getLastApiUpdateTime(): Flow<Time> = getLastApiUpdateTimeInternal()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupApiUpdateTimeCheckFlow() {
@@ -107,7 +107,7 @@ class UpdateManager(
     }
 
     @Suppress("ReturnCount")
-    suspend fun refreshAndAwait(): Boolean {
+    override suspend fun refreshAndAwait(): Boolean {
         if (!refreshLastApiUpdateTime()) return false
         val needsUpdate = dbUpdateTimeCheckFlow().first()
         if (!needsUpdate) {

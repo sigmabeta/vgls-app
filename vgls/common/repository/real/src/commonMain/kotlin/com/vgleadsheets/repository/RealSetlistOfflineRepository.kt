@@ -20,7 +20,7 @@ import net.sigmabeta.sage.time.TimeProvider
  * the value it last emitted changes nothing, so it resolves nothing again.
  * [catalogRefreshes] ticks once a refresh has also cleared the files of the Songs it changed.
  */
-class SetlistOfflineRepository(
+class RealSetlistOfflineRepository(
     private val upkeepDataSource: SetlistUpkeepDataSource,
     private val songLookup: SongLookup,
     private val timeProvider: TimeProvider,
@@ -29,10 +29,10 @@ class SetlistOfflineRepository(
      * Counts completed catalog refreshes. A refresh deletes the stored Sheets of the Songs it
      * changed once its database writes are done, so the store is worth checking again after each.
      */
-    val catalogRefreshes: Flow<Int> = flowOf(0),
-) {
+    override val catalogRefreshes: Flow<Int> = flowOf(0),
+) : SetlistOfflineRepository {
     /** Every kept Setlist, with its Songs resolved; re-emitted only when that changes. */
-    fun getKept(): Flow<List<KeptSetlist>> = upkeepDataSource
+    override fun getKept(): Flow<List<KeptSetlist>> = upkeepDataSource
         .getKept()
         .combine(catalogChanges.distinctUntilChanged().onStart { emit(Unit) }) { kept, _ -> kept }
         .map { kept ->
@@ -51,17 +51,17 @@ class SetlistOfflineRepository(
         .distinctUntilChanged()
 
     /** Keeps the Setlist available offline. A Setlist already kept keeps its paused state. */
-    suspend fun keep(setlistId: Long) {
+    override suspend fun keep(setlistId: Long) {
         upkeepDataSource.keep(setlistId, timeProvider.now().toEpochMilliseconds())
     }
 
     /** Cancel ([paused] true) or Resume ([paused] false) the Setlist's downloads. */
-    suspend fun setPaused(setlistId: Long, paused: Boolean) {
+    override suspend fun setPaused(setlistId: Long, paused: Boolean) {
         upkeepDataSource.setPaused(setlistId, paused)
     }
 
     /** Stops keeping the Setlist offline. Its downloaded Sheets stay where they are. */
-    suspend fun release(setlistId: Long) {
+    override suspend fun release(setlistId: Long) {
         upkeepDataSource.release(setlistId)
     }
 }

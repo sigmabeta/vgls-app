@@ -123,7 +123,7 @@ class UpdateManagerTest {
         assertEquals(1, transactions.count, hatchet.formatted.joinToString("\n"))
     }
 
-    private fun updateManager() = UpdateManager(
+    private fun updateManager() = RealUpdateManager(
         vglsApi = vglsApi,
         dbUpdater = dbUpdater(),
         dbStatisticsDataSource = statistics,
@@ -138,7 +138,7 @@ class UpdateManagerTest {
         composerPhotoUpdater = ComposerPhotoUpdater(metadataApi, composerDataSource, transactions, storage, hatchet),
     )
 
-    private fun dbUpdater() = DbUpdater(
+    private fun dbUpdater() = RealDbUpdater(
         vglsApi = vglsApi,
         transactionRunner = transactions,
         threeTen = timeProvider,

@@ -4,7 +4,7 @@ import com.vgleadsheets.database.dao.ComposerDataSource
 import com.vgleadsheets.model.Composer
 import com.vgleadsheets.model.ComposerPhoto
 import com.vgleadsheets.model.relation.SongComposerRelation
-import com.vgleadsheets.repository.ComposerRepository
+import com.vgleadsheets.repository.RealComposerRepository
 import kotlinx.coroutines.flow.Flow
 
 /** A data source that serves pages from [pages] and records each request as (offset to limit). */
@@ -39,7 +39,7 @@ class FakeDataSource(
     override suspend fun nukeTable() = unused()
 }
 
-fun repository(source: FakeDataSource) = ComposerRepository(source)
+fun repository(source: FakeDataSource) = RealComposerRepository(source)
 
 fun rows(first: Int, count: Int) = (first until first + count).map { id ->
     Composer(

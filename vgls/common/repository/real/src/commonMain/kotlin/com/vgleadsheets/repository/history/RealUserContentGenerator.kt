@@ -9,17 +9,17 @@ import kotlin.time.toDuration
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.take
 
-class UserContentGenerator(
+class RealUserContentGenerator(
     private val songHistoryRepository: SongHistoryRepository,
     private val songDataSource: SongDataSource,
     private val hatchet: Hatchet,
-) {
-    fun generateRandomUserData() = songDataSource
+) : UserContentGenerator {
+    override fun generateRandomUserData() = songDataSource
         .getAll()
         .take(1)
         .map { processSongs(it) }
 
-    fun generateRandomUserDataLegacy() = songDataSource
+    override fun generateRandomUserDataLegacy() = songDataSource
         .getAll()
         .take(1)
         .map { processSongsLegacy(it) }

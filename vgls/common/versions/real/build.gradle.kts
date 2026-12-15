@@ -14,7 +14,7 @@ kotlin {
                 api(libs.sage.common.coroutines)
                 api(libs.sage.common.logging)
                 api(projects.vgls.common.notif.api)
-                api(projects.vgls.common.repository.real)
+                api(projects.vgls.common.repository.api)
                 api(libs.sage.common.storage.common)
                 api(projects.vgls.common.strings.api)
 

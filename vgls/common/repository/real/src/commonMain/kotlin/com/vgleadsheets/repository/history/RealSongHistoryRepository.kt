@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 import net.sigmabeta.sage.coroutines.SageDispatchers
 import net.sigmabeta.sage.logging.Hatchet
 
-class SongHistoryRepository(
+class RealSongHistoryRepository(
     private val songHistoryDataSource: SongHistoryDataSource,
     private val gamePlayCountDataSource: GamePlayCountDataSource,
     private val composerPlayCountDataSource: ComposerPlayCountDataSource,
@@ -31,8 +31,8 @@ class SongHistoryRepository(
     private val coroutineScope: CoroutineScope,
     private val dispatchers: SageDispatchers,
     private val hatchet: Hatchet,
-) {
-    suspend fun clearUsage() {
+) : SongHistoryRepository {
+    override suspend fun clearUsage() {
         songHistoryDataSource.nukeTable()
         gamePlayCountDataSource.nukeTable()
         composerPlayCountDataSource.nukeTable()
@@ -40,9 +40,9 @@ class SongHistoryRepository(
         tagValuePlayCountDataSource.nukeTable()
     }
 
-    fun recordSongPlay(
+    override fun recordSongPlay(
         song: Song,
-        currentTime: Long = System.currentTimeMillis(),
+        currentTime: Long,
     ) {
         coroutineScope.launch(dispatchers.disk) {
             hatchet.v("Recording play for song: ${song.gameName} - ${song.name}")
@@ -61,7 +61,7 @@ class SongHistoryRepository(
         }
     }
 
-    fun recordSongPlayLegacy(
+    override fun recordSongPlayLegacy(
         song: Song,
     ) {
         coroutineScope.launch(dispatchers.disk) {
@@ -73,22 +73,22 @@ class SongHistoryRepository(
         }
     }
 
-    fun getSongPlayCount(songId: Long) = songPlayCountDataSource
+    override fun getSongPlayCount(songId: Long) = songPlayCountDataSource
         .getPlayCount(songId)
 
-    fun getMostPlaysGames() = gamePlayCountDataSource
+    override fun getMostPlaysGames() = gamePlayCountDataSource
         .getMostPlays()
         .mapListTo { item ->
             item to gameDataSource.getOneByIdSync(item.id)
         }
 
-    fun getMostPlaysComposers() = composerPlayCountDataSource
+    override fun getMostPlaysComposers() = composerPlayCountDataSource
         .getMostPlays()
         .mapListTo { item ->
             item to composerDataSource.getOneByIdSync(item.id)
         }
 
-    fun getMostPlaysTagValues() = tagValuePlayCountDataSource
+    override fun getMostPlaysTagValues() = tagValuePlayCountDataSource
         .getMostPlays()
         .mapListTo { item ->
             item to tagValueDataSource.getOneByIdSync(item.id)
@@ -97,13 +97,13 @@ class SongHistoryRepository(
             list.filter { pair -> !pair.second.isDifficultyValue() }
         }
 
-    fun getMostPlaysSongs() = songPlayCountDataSource
+    override fun getMostPlaysSongs() = songPlayCountDataSource
         .getMostPlays()
         .mapListTo { item ->
             item to songDataSource.getOneByIdSync(item.id)
         }
 
-    fun getRecentSongs() = songHistoryDataSource
+    override fun getRecentSongs() = songHistoryDataSource
         .getRecentSongs()
         .map { list ->
             list.filter { it.id != null }

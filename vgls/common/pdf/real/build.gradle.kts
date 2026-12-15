@@ -28,7 +28,6 @@ kotlin {
                 implementation(projects.vgls.common.bitmaps.real)
                 implementation(libs.sage.common.debug)
                 implementation(libs.sage.common.logging)
-                implementation(projects.vgls.common.repository.real)
             }
         }
         named("jvmTest") {
