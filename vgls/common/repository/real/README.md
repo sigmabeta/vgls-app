@@ -17,9 +17,13 @@
     vgm-metadata after a catalog update.
   - `Turns`: runs work one key at a time without a lock.
 
-Features and shared code depend on `:api`, never on this module. `:vgls:common:repository:di`
-constructs these classes and binds them to the interfaces; the apps' test rigs and tests that
-exercise the production behaviour depend on it directly.
+Feature and nav main code depends on `:api`, not on this module, which holds only the production
+implementations and their implementation-only helpers. Only a few depend on it directly:
+- `:vgls:common:repository:di`, which constructs these classes and binds them to the interfaces.
+- The apps and their test rigs.
+- Shared modules that need an implementation-only helper, such as `:vgls:common:downloader:real`
+  for `Turns`.
+- Test source sets that deliberately exercise the production behaviour.
 
 ## Module facts
 
