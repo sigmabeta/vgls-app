@@ -16,7 +16,7 @@ kotlin {
                 api(libs.sage.common.list)
                 api(projects.vgls.common.model.api)
                 api(projects.vgls.common.nav.api)
-                api(projects.vgls.common.repository.real)
+                api(projects.vgls.common.repository.api)
                 api(libs.sage.common.ui.components)
                 api(projects.vgls.common.urlinfo.real)
                 api(projects.vgls.common.viewmodel.real)

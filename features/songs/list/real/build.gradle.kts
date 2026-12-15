@@ -18,7 +18,7 @@ kotlin {
                 implementation(libs.metrox.viewmodel)
                 api(projects.vgls.common.model.api)
                 api(projects.vgls.common.nav.api)
-                api(projects.vgls.common.repository.real)
+                api(projects.vgls.common.repository.api)
                 api(libs.sage.common.ui.components)
                 api(projects.vgls.common.urlinfo.real)
 
@@ -30,6 +30,7 @@ kotlin {
 
         named("commonTest") {
             dependencies {
+                implementation(projects.vgls.common.repository.real)
                 implementation(kotlin("test"))
                 implementation(libs.kotlinx.coroutines.test)
                 implementation(libs.sage.testing.testSupport)

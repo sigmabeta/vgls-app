@@ -37,7 +37,7 @@ class DbUpdaterTest {
         val dispatchers = SageDispatchers(dispatcher, dispatcher, dispatcher, dispatcher)
         val unused: (String) -> Any? = { error("unexpected call to $it") }
         val noRows: (String) -> Any? = { flowOf(emptyList<Nothing>()) }
-        return DbUpdater(
+        return RealDbUpdater(
             vglsApi = stub<VglsApi>("getDigest" to { digest() }, fallback = unused),
             transactionRunner = stub<TransactionRunner>(fallback = unused),
             threeTen = stub<TimeProvider>(fallback = unused),

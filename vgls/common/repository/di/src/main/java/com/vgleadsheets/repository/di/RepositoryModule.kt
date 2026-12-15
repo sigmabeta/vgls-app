@@ -37,26 +37,40 @@ import com.vgleadsheets.offline.AppForegroundSignal
 import com.vgleadsheets.notif.NotifManager
 import com.vgleadsheets.repository.ComposerPhotoUpdater
 import com.vgleadsheets.repository.ComposerRepository
+import com.vgleadsheets.repository.RealComposerRepository
 import com.vgleadsheets.repository.DbUpdater
+import com.vgleadsheets.repository.RealDbUpdater
 import com.vgleadsheets.repository.FavoriteRepository
+import com.vgleadsheets.repository.RealFavoriteRepository
 import com.vgleadsheets.repository.GameRepository
+import com.vgleadsheets.repository.RealGameRepository
 import com.vgleadsheets.repository.KeptSongs
 import com.vgleadsheets.repository.OfflineRepository
+import com.vgleadsheets.repository.RealOfflineRepository
 import com.vgleadsheets.repository.RandomRepository
+import com.vgleadsheets.repository.RealRandomRepository
 import com.vgleadsheets.repository.RealSetlistRepository
 import com.vgleadsheets.repository.SearchRepository
+import com.vgleadsheets.repository.RealSearchRepository
 import com.vgleadsheets.repository.SetlistOfflineRepository
+import com.vgleadsheets.repository.RealSetlistOfflineRepository
 import com.vgleadsheets.repository.SetlistRepository
 import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.repository.SongFileNames
 import com.vgleadsheets.repository.SongLookup
 import com.vgleadsheets.repository.SongRepository
+import com.vgleadsheets.repository.RealSongRepository
 import com.vgleadsheets.repository.TagRepository
+import com.vgleadsheets.repository.RealTagRepository
 import com.vgleadsheets.repository.IgdbCoverUpdater
 import com.vgleadsheets.repository.UpdateManager
+import com.vgleadsheets.repository.RealUpdateManager
 import com.vgleadsheets.repository.history.SongHistoryRepository
+import com.vgleadsheets.repository.history.RealSongHistoryRepository
 import com.vgleadsheets.repository.history.UserContentGenerator
+import com.vgleadsheets.repository.history.RealUserContentGenerator
 import com.vgleadsheets.repository.history.UserContentMigrator
+import com.vgleadsheets.repository.history.RealUserContentMigrator
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
@@ -79,7 +93,7 @@ object RepositoryModule {
         songDataSource: SongDataSource,
         songAliasDataSource: SongAliasDataSource,
         alternateSettingDataSource: AlternateSettingDataSource,
-    ): SongRepository = SongRepository(
+    ): SongRepository = RealSongRepository(
         songDataSource,
         songAliasDataSource,
         alternateSettingDataSource,
@@ -89,7 +103,7 @@ object RepositoryModule {
     @SingleIn(AppScope::class)
     fun provideGameRepository(
         gameDataSource: GameDataSource,
-    ): GameRepository = GameRepository(
+    ): GameRepository = RealGameRepository(
         gameDataSource,
     )
 
@@ -97,7 +111,7 @@ object RepositoryModule {
     @SingleIn(AppScope::class)
     fun provideComposerRepository(
         composerDataSource: ComposerDataSource,
-    ): ComposerRepository = ComposerRepository(
+    ): ComposerRepository = RealComposerRepository(
         composerDataSource,
     )
 
@@ -108,7 +122,7 @@ object RepositoryModule {
         gameDataSource: GameDataSource,
         composerDataSource: ComposerDataSource,
         hatchet: Hatchet,
-    ): RandomRepository = RandomRepository(
+    ): RandomRepository = RealRandomRepository(
         songDataSource,
         composerDataSource,
         gameDataSource,
@@ -125,7 +139,7 @@ object RepositoryModule {
         gameAliasDataSource: GameAliasDataSource,
         composerDataSource: ComposerDataSource,
         composerAliasDataSource: ComposerAliasDataSource,
-    ): SearchRepository = SearchRepository(
+    ): SearchRepository = RealSearchRepository(
         searchHistoryDataSource,
         songDataSource,
         songAliasDataSource,
@@ -151,7 +165,7 @@ object RepositoryModule {
         stringProvider: StringProvider,
         igdbCoverUpdater: IgdbCoverUpdater,
         composerPhotoUpdater: ComposerPhotoUpdater,
-    ): UpdateManager = UpdateManager(
+    ): UpdateManager = RealUpdateManager(
         vglsApi,
         dbUpdater,
         dbStatisticsDataSource,
@@ -207,7 +221,7 @@ object RepositoryModule {
         songAliasDataSource: SongAliasDataSource,
         sheetRetention: SheetRetention,
         pendingSheetChangeDataSource: PendingSheetChangeDataSource,
-    ): DbUpdater = DbUpdater(
+    ): DbUpdater = RealDbUpdater(
         vglsApi,
         transactionDao,
         threeTenTime,
@@ -279,7 +293,7 @@ object RepositoryModule {
         coroutineScope: CoroutineScope,
         tagValuePlayCountDataSource: TagValuePlayCountDataSource,
         tagValueDataSource: TagValueDataSource,
-    ): SongHistoryRepository = SongHistoryRepository(
+    ): SongHistoryRepository = RealSongHistoryRepository(
         songHistoryDataSource,
         gamePlayCountDataSource,
         composerPlayCountDataSource,
@@ -303,7 +317,7 @@ object RepositoryModule {
         favoriteSongDataSource: FavoriteSongDataSource,
         favoriteGameDataSource: FavoriteGameDataSource,
         favoriteComposerDataSource: FavoriteComposerDataSource,
-    ): FavoriteRepository = FavoriteRepository(
+    ): FavoriteRepository = RealFavoriteRepository(
         songDataSource,
         gameDataSource,
         composerDataSource,
@@ -336,7 +350,7 @@ object RepositoryModule {
         songDataSource: SongDataSource,
         timeProvider: TimeProvider,
         dbUpdater: DbUpdater,
-    ): SetlistOfflineRepository = SetlistOfflineRepository(
+    ): SetlistOfflineRepository = RealSetlistOfflineRepository(
         setlistUpkeepDataSource,
         SongLookup(songDataSource::getOneByIdOrNull),
         timeProvider,
@@ -356,7 +370,7 @@ object RepositoryModule {
         offlineUpdateResultDataSource: OfflineUpdateResultDataSource,
         dbStatisticsDataSource: DbStatisticsDataSource,
         threeTenTime: TimeProvider,
-    ): OfflineRepository = OfflineRepository(
+    ): OfflineRepository = RealOfflineRepository(
         songDataSource,
         composerDataSource,
         gameDataSource,
@@ -373,7 +387,7 @@ object RepositoryModule {
     fun provideTagRepository(
         tagKeyDataSource: TagKeyDataSource,
         tagValueDataSource: TagValueDataSource,
-    ): TagRepository = TagRepository(
+    ): TagRepository = RealTagRepository(
         tagKeyDataSource,
         tagValueDataSource,
     )
@@ -384,7 +398,7 @@ object RepositoryModule {
         songHistoryRepository: SongHistoryRepository,
         songDataSource: SongDataSource,
         hatchet: Hatchet
-    ): UserContentGenerator = UserContentGenerator(
+    ): UserContentGenerator = RealUserContentGenerator(
         songHistoryRepository = songHistoryRepository,
         songDataSource = songDataSource,
         hatchet = hatchet,
@@ -399,7 +413,7 @@ object RepositoryModule {
         coroutineScope: CoroutineScope,
         dispatchers: SageDispatchers,
         hatchet: Hatchet
-    ): UserContentMigrator = UserContentMigrator(
+    ): UserContentMigrator = RealUserContentMigrator(
         songHistoryRepository = songHistoryRepository,
         songDataSource = songDataSource,
         settingsManager = settingsManager,

@@ -10,7 +10,7 @@ import com.vgleadsheets.database.source.PendingSheetChange
 import com.vgleadsheets.database.source.PendingSheetChangeDataSource
 import com.vgleadsheets.database.source.RetainedSheetDataSource
 import com.vgleadsheets.model.RetainedSheet
-import com.vgleadsheets.repository.SetlistOfflineRepository
+import com.vgleadsheets.repository.RealSetlistOfflineRepository
 import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.repository.CatalogFileNames
 import com.vgleadsheets.repository.SongLookup
@@ -80,7 +80,7 @@ class SetlistUpkeepTest {
         maxRetryDelay: Duration = this.maxRetryDelay,
         timerScale: TimerScale = TimerScale.Identity,
     ) = SetlistUpkeep(
-        repository = SetlistOfflineRepository(
+        repository = RealSetlistOfflineRepository(
             upkeepDataSource = FakeUpkeepDataSource(kept),
             songLookup = SongLookup { id -> catalog[id] },
             timeProvider = FixedTime,

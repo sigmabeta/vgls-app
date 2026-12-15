@@ -20,7 +20,7 @@ class SetlistOfflineRepositoryTest {
     fun aCatalogWriteThatLeavesItsHighestIdAloneResolvesNothingAgain() = runTest(UnconfinedTestDispatcher()) {
         val highestId = MutableSharedFlow<Long>()
         var lookups = 0
-        val repository = SetlistOfflineRepository(
+        val repository = RealSetlistOfflineRepository(
             upkeepDataSource = OneKeptSetlist,
             songLookup = SongLookup {
                 lookups++

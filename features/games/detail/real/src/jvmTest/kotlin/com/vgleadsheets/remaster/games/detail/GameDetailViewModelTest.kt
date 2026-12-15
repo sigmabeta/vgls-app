@@ -13,11 +13,11 @@ import com.vgleadsheets.database.source.OfflineGameDataSource
 import com.vgleadsheets.database.source.OfflineSongDataSource
 import com.vgleadsheets.database.source.OfflineUpdateResultDataSource
 import com.vgleadsheets.model.Game
-import com.vgleadsheets.repository.ComposerRepository
-import com.vgleadsheets.repository.FavoriteRepository
-import com.vgleadsheets.repository.GameRepository
-import com.vgleadsheets.repository.OfflineRepository
-import com.vgleadsheets.repository.SongRepository
+import com.vgleadsheets.repository.RealComposerRepository
+import com.vgleadsheets.repository.RealFavoriteRepository
+import com.vgleadsheets.repository.RealGameRepository
+import com.vgleadsheets.repository.RealOfflineRepository
+import com.vgleadsheets.repository.RealSongRepository
 import com.vgleadsheets.testing.stub
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -86,10 +86,10 @@ class GameDetailViewModelTest {
                 override fun removeEventSink(sink: EventSink) = Unit
             },
             showDebugProvider = ShowDebugProvider(DebugSettingsManager(FakeStorage()), backgroundScope, dispatchers),
-            songRepository = SongRepository(songs, stub(fallback = nothing), stub(fallback = nothing)),
-            gameRepository = GameRepository(games),
-            composerRepository = ComposerRepository(composers),
-            favoriteRepository = FavoriteRepository(
+            songRepository = RealSongRepository(songs, stub(fallback = nothing), stub(fallback = nothing)),
+            gameRepository = RealGameRepository(games),
+            composerRepository = RealComposerRepository(composers),
+            favoriteRepository = RealFavoriteRepository(
                 songs,
                 games,
                 composers,
@@ -97,7 +97,7 @@ class GameDetailViewModelTest {
                 stub<FavoriteGameDataSource>(fallback = nothing),
                 stub<FavoriteComposerDataSource>(fallback = nothing),
             ),
-            offlineRepository = OfflineRepository(
+            offlineRepository = RealOfflineRepository(
                 songs,
                 composers,
                 games,

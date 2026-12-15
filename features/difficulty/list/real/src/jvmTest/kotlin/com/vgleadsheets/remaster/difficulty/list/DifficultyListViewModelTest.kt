@@ -3,7 +3,7 @@ package com.vgleadsheets.remaster.difficulty.list
 import com.vgleadsheets.database.dao.TagKeyDataSource
 import com.vgleadsheets.database.dao.TagValueDataSource
 import com.vgleadsheets.model.tag.TagKey
-import com.vgleadsheets.repository.TagRepository
+import com.vgleadsheets.repository.RealTagRepository
 import com.vgleadsheets.analytics.NoopVglsAnalytics
 import com.vgleadsheets.testing.stub
 import kotlinx.coroutines.CancellationException
@@ -68,7 +68,7 @@ class DifficultyListViewModelTest {
                 override fun removeEventSink(sink: EventSink) = Unit
             },
             showDebugProvider = ShowDebugProvider(DebugSettingsManager(FakeStorage()), backgroundScope, dispatchers),
-            tagRepository = TagRepository(
+            tagRepository = RealTagRepository(
                 stub<TagKeyDataSource>("getAll" to { keys }, fallback = nothing),
                 stub<TagValueDataSource>(fallback = nothing),
             ),

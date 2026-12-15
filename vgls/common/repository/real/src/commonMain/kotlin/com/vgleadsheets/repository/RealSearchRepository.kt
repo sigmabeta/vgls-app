@@ -15,7 +15,7 @@ import com.vgleadsheets.model.history.SearchHistoryEntry
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
-class SearchRepository(
+class RealSearchRepository(
     private val searchHistoryDataSource: SearchHistoryDataSource,
     private val songDataSource: SongDataSource,
     private val songAliasDataSource: SongAliasDataSource,
@@ -23,11 +23,11 @@ class SearchRepository(
     private val gameAliasDataSource: GameAliasDataSource,
     private val composerDataSource: ComposerDataSource,
     private val composerAliasDataSource: ComposerAliasDataSource,
-) {
-    fun getRecentSearches() = searchHistoryDataSource
+) : SearchRepository {
+    override fun getRecentSearches() = searchHistoryDataSource
         .getRecentEntries()
 
-    suspend fun addToSearchHistory(query: String) = searchHistoryDataSource.add(
+    override suspend fun addToSearchHistory(query: String) = searchHistoryDataSource.add(
         SearchHistoryEntry(
             null,
             query,
@@ -35,9 +35,9 @@ class SearchRepository(
         )
     )
 
-    suspend fun removeFromSearchHistory(id: Long) = searchHistoryDataSource.removeEntry(id)
+    override suspend fun removeFromSearchHistory(id: Long) = searchHistoryDataSource.removeEntry(id)
 
-    fun searchSongsCombined(searchQuery: String) = combine(
+    override fun searchSongsCombined(searchQuery: String) = combine(
         searchSongs(searchQuery),
         searchSongAliases(searchQuery)
     ) { songs: List<Song>, songAliases: List<Song> ->
@@ -46,7 +46,7 @@ class SearchRepository(
         songs.distinctBy { it.id }
     }
 
-    fun searchGamesCombined(searchQuery: String) = combine(
+    override fun searchGamesCombined(searchQuery: String) = combine(
         searchGames(searchQuery),
         searchGameAliases(searchQuery)
     ) { games: List<Game>, gameAliases: List<Game> ->
@@ -55,7 +55,7 @@ class SearchRepository(
         games.distinctBy { it.id }
     }
 
-    fun searchComposersCombined(searchQuery: String) = combine(
+    override fun searchComposersCombined(searchQuery: String) = combine(
         searchComposers(searchQuery),
         searchComposerAliases(searchQuery)
     ) { composers: List<Composer>, composerAliases: List<Composer> ->

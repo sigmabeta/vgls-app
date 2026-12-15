@@ -6,7 +6,7 @@ import com.vgleadsheets.conversion.android.datasource.RetainedSheetAndroidDataSo
 import com.vgleadsheets.conversion.android.datasource.SetlistUpkeepAndroidDataSource
 import com.vgleadsheets.database.android.UserContentDatabase
 import com.vgleadsheets.repository.RealSetlistRepository
-import com.vgleadsheets.repository.SetlistOfflineRepository
+import com.vgleadsheets.repository.RealSetlistOfflineRepository
 import com.vgleadsheets.repository.SongLookup
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.datetime.LocalDate
@@ -35,7 +35,7 @@ class UserContentStore private constructor(
 
     val setlistUpkeep = SetlistUpkeepAndroidDataSource(database.setlistUpkeepDao())
 
-    val setlistOffline = SetlistOfflineRepository(
+    val setlistOffline = RealSetlistOfflineRepository(
         setlistUpkeep,
         SongLookup { null },
         clock,

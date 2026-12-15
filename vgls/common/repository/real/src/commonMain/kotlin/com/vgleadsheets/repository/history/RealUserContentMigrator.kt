@@ -16,19 +16,19 @@ import net.sigmabeta.sage.coroutines.SageDispatchers
 import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.settings.GeneralSettingsManager
 
-class UserContentMigrator(
+class RealUserContentMigrator(
     private val songHistoryRepository: SongHistoryRepository,
     private val songDataSource: SongDataSource,
     private val settingsManager: GeneralSettingsManager,
     private val hatchet: Hatchet,
     private val coroutineScope: CoroutineScope,
     private val dispatchers: SageDispatchers,
-) {
+) : UserContentMigrator {
     init {
         autoMigrateIfNecessary()
     }
 
-    fun migrateUserData() = songDataSource
+    override fun migrateUserData() = songDataSource
         .getAll()
         .filter { it.isNotEmpty() }
         .take(1)

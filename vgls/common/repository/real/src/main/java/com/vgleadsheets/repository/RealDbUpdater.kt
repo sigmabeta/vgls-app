@@ -45,7 +45,7 @@ import net.sigmabeta.sage.time.TimeProvider
 import java.util.Locale
 import kotlin.time.Instant
 
-class DbUpdater(
+class RealDbUpdater(
     private val vglsApi: VglsApi,
     private val transactionRunner: TransactionRunner,
     private val threeTen: TimeProvider,
@@ -62,7 +62,7 @@ class DbUpdater(
     private val dbStatisticsDataSource: DbStatisticsDataSource,
     private val sheetRetention: SheetRetention,
     private val pendingSheetChanges: PendingSheetChangeDataSource,
-) {
+) : DbUpdater {
     private val refreshesCompleted = MutableStateFlow(0)
 
     /**
@@ -70,9 +70,9 @@ class DbUpdater(
      * [SheetRetention.catalogChanged] (which outdates kept Sheets and deletes the others); counts up
      * from 0 once per completed refresh.
      */
-    val completedRefreshes: StateFlow<Int> = refreshesCompleted
+    override val completedRefreshes: StateFlow<Int> = refreshesCompleted
 
-    suspend fun clearSheets() {
+    override suspend fun clearSheets() {
         gameDataSource.nukeTable()
         songDataSource.nukeTable()
         composerDataSource.nukeTable()
@@ -85,7 +85,7 @@ class DbUpdater(
     }
 
     @Suppress("DefaultLocale", "LongMethod", "ComplexMethod")
-    fun refresh() = combine(
+    override fun refresh() = combine(
         getDigest(),
         getAllGames().take(1),
         getAllComposers().take(1),

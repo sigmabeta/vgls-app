@@ -2,7 +2,7 @@ package com.vgleadsheets.remaster.games.list
 
 import com.vgleadsheets.database.dao.GameDataSource
 import com.vgleadsheets.model.Game
-import com.vgleadsheets.repository.GameRepository
+import com.vgleadsheets.repository.RealGameRepository
 import kotlinx.coroutines.flow.Flow
 
 /** A data source that serves pages from [pages] and records each request as (offset to limit). */
@@ -34,7 +34,7 @@ class FakeDataSource(
     override suspend fun nukeTable() = unused()
 }
 
-fun repository(source: FakeDataSource) = GameRepository(source)
+fun repository(source: FakeDataSource) = RealGameRepository(source)
 
 fun rows(first: Int, count: Int) = (first until first + count).map { id ->
     Game(

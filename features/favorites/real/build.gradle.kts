@@ -16,7 +16,7 @@ kotlin {
                 api(projects.vgls.common.model.api)
                 api(projects.vgls.common.nav.api)
                 api(libs.sage.common.pdf)
-                api(projects.vgls.common.repository.real)
+                api(projects.vgls.common.repository.api)
                 api(libs.sage.common.ui.components)
                 api(projects.vgls.common.viewmodel.real)
                 implementation(libs.metrox.viewmodel)
@@ -26,6 +26,7 @@ kotlin {
         }
         named("jvmTest") {
             dependencies {
+                implementation(projects.vgls.common.repository.real)
                 implementation(projects.vgls.common.testing)
                 implementation(kotlin("test"))
                 implementation(libs.kotlinx.coroutines.test)

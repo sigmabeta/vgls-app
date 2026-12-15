@@ -16,7 +16,7 @@ kotlin {
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.mock)
                 implementation(projects.vgls.common.model.api)
-                implementation(projects.vgls.common.repository.real)
+                implementation(projects.vgls.common.repository.api)
                 implementation(projects.vgls.common.urlinfo.real)
                 implementation(libs.sage.common.di)
             }

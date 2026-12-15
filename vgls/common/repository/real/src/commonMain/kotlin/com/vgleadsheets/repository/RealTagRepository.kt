@@ -5,11 +5,11 @@ import com.vgleadsheets.database.dao.TagKeyDataSource
 import com.vgleadsheets.database.dao.TagValueDataSource
 import kotlinx.coroutines.flow.map
 
-class TagRepository(
+class RealTagRepository(
     private val tagKeyDataSource: TagKeyDataSource,
     private val tagValueDataSource: TagValueDataSource,
-) {
-    fun getAllTagKeys() = tagKeyDataSource
+) : TagRepository {
+    override fun getAllTagKeys() = tagKeyDataSource
         .getAll()
         .mapListTo { tagKey ->
             tagKey.copy(
@@ -17,7 +17,7 @@ class TagRepository(
             )
         }
 
-    fun getDetailTagKeys() = tagKeyDataSource
+    override fun getDetailTagKeys() = tagKeyDataSource
         .getAll()
         .mapListTo { tagKey ->
             tagKey.copy(
@@ -28,7 +28,7 @@ class TagRepository(
             list.filter { !(it.isDifficultyTag() ?: false) }
         }
 
-    fun getDifficultyTagKeys() = tagKeyDataSource
+    override fun getDifficultyTagKeys() = tagKeyDataSource
         .getAll()
         .mapListTo { tagKey ->
             tagKey.copy(
@@ -39,22 +39,22 @@ class TagRepository(
             list.filter { it.isDifficultyTag() ?: false }
         }
 
-    fun getTagValuesForTagKey(tagKeyId: Long) = tagValueDataSource
+    override fun getTagValuesForTagKey(tagKeyId: Long) = tagValueDataSource
         .getTagValuesForTagKey(tagKeyId)
 
-    suspend fun getTagValuesForTagKeySync(tagKeyId: Long) = tagValueDataSource
+    override suspend fun getTagValuesForTagKeySync(tagKeyId: Long) = tagValueDataSource
         .getTagValuesForTagKeySync(tagKeyId)
 
-    fun getTagValuesForSong(songId: Long) = tagValueDataSource
+    override fun getTagValuesForSong(songId: Long) = tagValueDataSource
         .getTagValuesForSong(songId)
 
-    fun getTagKey(tagKeyId: Long) = tagKeyDataSource
+    override fun getTagKey(tagKeyId: Long) = tagKeyDataSource
         .getOneById(tagKeyId)
 
-    fun getTagValue(tagValueId: Long) = tagValueDataSource
+    override fun getTagValue(tagValueId: Long) = tagValueDataSource
         .getOneById(tagValueId)
 
-    fun getIdOfPublishDateTagKey() = tagKeyDataSource
+    override fun getIdOfPublishDateTagKey() = tagKeyDataSource
         .getAll()
         .map { list ->
             list.firstOrNull {
