@@ -29,7 +29,7 @@ graph that has this module on its compile classpath.
 ## Dependencies
 
 `:vgls:common:offline:real` (api; the upkeep and downloader), `:vgls:common:downloader:real` (the
-store and fetcher), `:vgls:common:repository:real` (the repositories and `UpdateManager`),
+store and fetcher), `:vgls:common:repository:api` (the repository interfaces and `UpdateManager`),
 `:vgls:common:network:api` (`SheetDownloadApi`), `:vgls:common:timers:api` (`TimerScale`), okio, and
 SAGE's connectivity, coroutines, logging, time and DI modules.
 
