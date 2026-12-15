@@ -592,6 +592,57 @@ class VglsUiTest internal constructor(
         isFullyVisible(song, page)
     }
 
+    /**
+     * Asserts that [song]'s 0-based [page] comes to sit in the middle of the strip's viewport, as the
+     * strip places a Page it opens on when one Page fits and there are Pages on both sides of it.
+     */
+    fun assertPageCentred(song: Song, page: Int) {
+        try {
+            eventually("page ${page + 1} is centred") { abs(pageOffCentre(song, page).value) <= CENTRED_SLACK_DP }
+        } catch (error: AssertionError) {
+            val offCentre = runCatching { pageOffCentre(song, page) }.getOrNull()
+            val where = if (offCentre != null) ": it sits $offCentre off centre" else ""
+            throw AssertionError("${error.message}$where", error)
+        }
+    }
+
+    /** How far the centre of [song]'s only 0-based [page] sits from the centre of the strip's viewport. */
+    private fun pageOffCentre(song: Song, page: Int): Dp {
+        val bounds = pageBounds(song, page).single()
+        val viewport = strip().getUnclippedBoundsInRoot()
+        return (bounds.left + bounds.right) / 2 - (viewport.left + viewport.right) / 2
+    }
+
+    /**
+     * Keeps the app bars up, whatever the viewer's timer says, until [clickWhileTheAppBarsHide] hides
+     * them.
+     */
+    fun holdTheAppBars() = graph.chromeHold.hold()
+
+    /**
+     * Waits until the only node showing [text] is shown, starts hiding the app bars held by
+     * [holdTheAppBars], then, [frames] frames into their animation (with the viewer still resizing
+     * under them), clicks [text], as a reader would tap a button just as the bars go.
+     */
+    fun clickWhileTheAppBarsHide(text: String, frames: Int) {
+        waitForContent(text)
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.runOnUiThread {
+                // A hide the viewer's timer sent while held, and another in case it hasn't yet: the
+                // second does nothing once the bars are hiding.
+                graph.chromeHold.release()
+                graph.eventDispatcher.sendEvent(SageEvent.HideUiChrome)
+            }
+            repeat(frames) { compose.mainClock.advanceTimeByFrame() }
+            compose.onNodeWithText(text).performClick()
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        compose.waitForIdle()
+        pauseForObservation()
+    }
+
     /** Asserts that [song]'s 0-based [page] is cut off by, or outside, the strip's viewport. */
     fun assertPageNotFullyVisible(song: Song, page: Int) =
         check(!isFullyVisible(song, page)) { "page ${page + 1} is fully visible" }
@@ -762,6 +813,9 @@ class VglsUiTest internal constructor(
 
         /** How far the strip's bounds may sit from the window's to count as filling it, in dp. */
         const val ROOT_SLACK_DP = 1f
+
+        /** How far a Page's centre may sit from the viewport's to count as centred, in dp. */
+        const val CENTRED_SLACK_DP = 1f
 
         /** How many times the strip's offset must read the same to count as at rest. */
         const val AT_REST_SAMPLES = 3
