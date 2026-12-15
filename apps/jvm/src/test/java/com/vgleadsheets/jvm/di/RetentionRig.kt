@@ -31,12 +31,13 @@ import com.vgleadsheets.network.model.VglsApiGame
 import com.vgleadsheets.repository.DbUpdater
 import com.vgleadsheets.repository.KeptSongs
 import com.vgleadsheets.repository.OfflineRepository
+import com.vgleadsheets.repository.RealOfflineRepository
 import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.repository.SongRepository
 import com.vgleadsheets.repository.di.RepositoryModule
 import com.vgleadsheets.offline.OfflineDownloader
 import com.vgleadsheets.offline.SetlistUpkeep
-import com.vgleadsheets.repository.SetlistOfflineRepository
+import com.vgleadsheets.repository.RealSetlistOfflineRepository
 import com.vgleadsheets.repository.SongFileNames
 import com.vgleadsheets.repository.SongLookup
 import com.vgleadsheets.testing.OpenFilesFileSystem
@@ -188,7 +189,7 @@ class RetentionRig(root: File) : Closeable {
 
     /** The kept Setlists' upkeep as the apps build it, always online and gated by [foreground]. */
     fun upkeep(scope: CoroutineScope) = SetlistUpkeep(
-        repository = SetlistOfflineRepository(
+        repository = RealSetlistOfflineRepository(
             userContent.setlistUpkeep,
             SongLookup(songs::getOneByIdOrNull),
             clock,
@@ -276,7 +277,7 @@ class RetentionRig(root: File) : Closeable {
         server,
     )
 
-    private fun newOfflineRepository() = OfflineRepository(
+    private fun newOfflineRepository() = RealOfflineRepository(
         songs,
         DataSourceModule.composerDataSource(ComposerConverter(), catalog.composerDao()),
         DataSourceModule.gameDataSource(GameConverter(), catalog.gameDao()),

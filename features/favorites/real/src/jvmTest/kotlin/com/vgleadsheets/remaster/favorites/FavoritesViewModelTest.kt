@@ -7,7 +7,7 @@ import com.vgleadsheets.database.source.FavoriteComposerDataSource
 import com.vgleadsheets.database.source.FavoriteGameDataSource
 import com.vgleadsheets.database.source.FavoriteSongDataSource
 import com.vgleadsheets.model.history.Favorite
-import com.vgleadsheets.repository.FavoriteRepository
+import com.vgleadsheets.repository.RealFavoriteRepository
 import com.vgleadsheets.analytics.NoopVglsAnalytics
 import com.vgleadsheets.testing.stub
 import kotlinx.coroutines.CancellationException
@@ -72,7 +72,7 @@ class FavoritesViewModelTest {
                 override fun removeEventSink(sink: EventSink) = Unit
             },
             showDebugProvider = ShowDebugProvider(DebugSettingsManager(FakeStorage()), backgroundScope, dispatchers),
-            favoriteRepository = FavoriteRepository(
+            favoriteRepository = RealFavoriteRepository(
                 stub<SongDataSource>(fallback = nothing),
                 stub<GameDataSource>(fallback = nothing),
                 stub<ComposerDataSource>(fallback = nothing),

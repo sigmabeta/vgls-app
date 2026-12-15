@@ -24,7 +24,7 @@ kotlin {
                 implementation(libs.sage.common.ui.composables)
                 implementation(libs.sage.common.ui.listScreens)
                 implementation(projects.vgls.common.viewmodel.base.real)
-                implementation(projects.vgls.common.repository.real)
+                implementation(projects.vgls.common.repository.api)
                 implementation(projects.vgls.common.bitmaps.real)
                 implementation(libs.sage.common.appcomm)
                 implementation(projects.vgls.common.appcomm.api)
@@ -46,6 +46,7 @@ kotlin {
         }
         named("jvmTest") {
             dependencies {
+                implementation(projects.vgls.common.repository.real)
                 implementation(kotlin("test"))
                 implementation(libs.kotlinx.coroutines.test)
                 implementation(projects.vgls.common.testing)

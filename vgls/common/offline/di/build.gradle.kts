@@ -13,7 +13,7 @@ kotlin {
             dependencies {
                 api(projects.vgls.common.offline.real)
                 implementation(projects.vgls.common.downloader.real)
-                implementation(projects.vgls.common.repository.real)
+                implementation(projects.vgls.common.repository.api)
                 implementation(projects.vgls.common.network.api)
                 implementation(libs.okio)
                 implementation(libs.sage.common.connectivity)

@@ -13,7 +13,7 @@ kotlin {
                 api(projects.vgls.common.offline.api)
                 implementation(projects.vgls.common.downloader.api)
                 implementation(libs.sage.common.logging)
-                implementation(projects.vgls.common.repository.real)
+                implementation(projects.vgls.common.repository.api)
                 implementation(libs.sage.common.time)
                 implementation(libs.sage.common.connectivity)
                 implementation(libs.sage.common.coroutines)
@@ -22,6 +22,7 @@ kotlin {
         }
         named("jvmTest") {
             dependencies {
+                implementation(projects.vgls.common.repository.real)
                 implementation(kotlin("test"))
                 implementation(libs.kotlinx.coroutines.core)
                 implementation(libs.kotlinx.coroutines.test)

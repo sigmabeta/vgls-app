@@ -18,7 +18,7 @@ kotlin {
                 implementation(libs.metrox.viewmodel)
                 implementation(projects.vgls.common.offline.real)
                 implementation(libs.sage.common.pdf)
-                implementation(projects.vgls.common.repository.real)
+                implementation(projects.vgls.common.repository.api)
                 implementation(libs.sage.common.time)
                 implementation(libs.sage.common.ui.components)
                 implementation(projects.vgls.common.strings.api)
@@ -28,6 +28,7 @@ kotlin {
         }
         named("jvmTest") {
             dependencies {
+                implementation(projects.vgls.common.repository.real)
                 implementation(projects.vgls.common.testing)
                 implementation(libs.junit4)
                 implementation(libs.sage.testing.testSupport)
