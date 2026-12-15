@@ -16,9 +16,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Whether the app's UI is on screen, from the Activities' own lifecycle: [isForeground] while at
- * least one Activity is started. Leaving counts only after [LEAVE_GRACE_MS], so a rotation's stop and
- * restart is not a trip to the background. [onFirstActivityCreated] runs once, when the process first
- * creates an Activity; a process started for background work (WorkManager, a broadcast) never does.
+ * least one Activity is started. Leaving counts only after [LEAVE_GRACE_MS], so the quick stop and
+ * start of a recreated Activity (e.g. an explicit `recreate()` or a configuration change `allKnown`
+ * doesn't cover) is not a trip to the background. [onFirstActivityCreated] runs once, when the
+ * process first creates an Activity; a process started for background work (WorkManager, a
+ * broadcast) never does.
  */
 class AppForeground(private val onFirstActivityCreated: () -> Unit) :
     Application.ActivityLifecycleCallbacks,
