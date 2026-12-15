@@ -600,7 +600,9 @@ class VglsUiTest internal constructor(
         try {
             eventually("page ${page + 1} is centred") { abs(pageOffCentre(song, page).value) <= CENTRED_SLACK_DP }
         } catch (error: AssertionError) {
-            throw AssertionError("${error.message}: it sits ${pageOffCentre(song, page)} off centre", error)
+            val offCentre = runCatching { pageOffCentre(song, page) }.getOrNull()
+            val where = if (offCentre != null) ": it sits $offCentre off centre" else ""
+            throw AssertionError("${error.message}$where", error)
         }
     }
 
@@ -618,11 +620,12 @@ class VglsUiTest internal constructor(
     fun holdTheAppBars() = graph.chromeHold.hold()
 
     /**
-     * Starts hiding the app bars held by [holdTheAppBars], then, [frames] frames into their animation
-     * (with the viewer still resizing under them), clicks the only node showing [text], as a reader
-     * would tap a button just as the bars go.
+     * Waits until the only node showing [text] is shown, starts hiding the app bars held by
+     * [holdTheAppBars], then, [frames] frames into their animation (with the viewer still resizing
+     * under them), clicks [text], as a reader would tap a button just as the bars go.
      */
     fun clickWhileTheAppBarsHide(text: String, frames: Int) {
+        waitForContent(text)
         compose.mainClock.autoAdvance = false
         try {
             compose.runOnUiThread {

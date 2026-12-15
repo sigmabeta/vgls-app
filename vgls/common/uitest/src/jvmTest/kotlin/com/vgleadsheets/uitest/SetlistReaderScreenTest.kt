@@ -31,6 +31,7 @@ class SetlistReaderScreenTest {
 
         assertPageFullyVisible(middle, page = 0)
         assertViewerFocusedPage(0)
+        assertPageCentred(middle, page = 0)
     }
 
     @Test
@@ -316,8 +317,6 @@ class SetlistReaderScreenTest {
         assertEquals(middleOpens, sheetOpensOf(middle).size, "opens of the next Sheet")
     }
 
-    // Retry tapped a few frames after the app bars start to hide still opens the Sheet on Page 1,
-    // centred between the Sheets either side of it.
     @Test
     fun retryingAsTheAppBarsHideStillOpensTheSheetOnItsPage1() = runVglsUiTest {
         val (first, middle, last) = threeSongs()
