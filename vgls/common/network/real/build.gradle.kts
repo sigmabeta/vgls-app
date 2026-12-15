@@ -12,6 +12,8 @@ kotlin {
         named("commonMain") {
             dependencies {
                 api(projects.vgls.common.network.api)
+                implementation(libs.sage.common.connectivity)
+                implementation(libs.kotlinx.coroutines.core)
                 implementation(libs.ktor.client.core)
             }
         }
@@ -23,6 +25,12 @@ kotlin {
                 implementation(libs.ktor.serialization.kotlinx.json)
                 implementation(libs.kotlinx.serialization.json)
                 implementation(libs.kotlinx.coroutines.core)
+            }
+        }
+        named("jvmTest") {
+            dependencies {
+                implementation(libs.junit4)
+                implementation(libs.kotlinx.coroutines.test)
             }
         }
     }
