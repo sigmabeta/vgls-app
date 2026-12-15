@@ -172,7 +172,9 @@ data class State(
     @Suppress("MagicNumber")
     private fun ctaSection(stringProvider: StringProvider) = song.sectionWithStandardErrorAndLoading(
         sectionName = SECTION_NAME_CTA,
-        loadingItemCount = 0
+        loadingType = LoadingType.CTA,
+        loadingItemCount = 4,
+        loadingWithHeader = false
     ) {
         listOf(
             offlineCtaItem(stringProvider),
