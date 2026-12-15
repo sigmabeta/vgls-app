@@ -19,7 +19,9 @@
   `commonMain` only.
 - **Dependencies:** Ktor client core is `api` because the API interfaces expose its types; the
   Ktor content-negotiation/JSON plugins, kotlinx-serialization-json and SAGE's
-  `:common:connectivity` are implementation details. The production implementations live in
+  `:common:connectivity` are implementation details. Because `offlineFailFastPlugin`'s public
+  signature takes `NetworkStatusProvider`, any module calling it must declare SAGE's
+  `:common:connectivity` itself. The production implementations live in
   `:vgls:common:network:real`, including the startup network-status wrapper
   `StartupOptimisticNetworkStatusProvider`. `offlineFailFastPlugin` remains here.
 
