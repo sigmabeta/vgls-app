@@ -316,6 +316,26 @@ class SetlistReaderScreenTest {
         assertEquals(middleOpens, sheetOpensOf(middle).size, "opens of the next Sheet")
     }
 
+    // Retry tapped a few frames after the app bars start to hide still opens the Sheet on Page 1,
+    // centred between the Sheets either side of it.
+    @Test
+    fun retryingAsTheAppBarsHideStillOpensTheSheetOnItsPage1() = runVglsUiTest {
+        val (first, middle, last) = threeSongs()
+        openSetlistOf(first, middle, last)
+        holdTheAppBars()
+        failNextSheetOpensOf(middle)
+        clickItem<ImageNameCaptionListModel>(middle.name)
+        assertExistsWhenShown(SHEET_NOT_LOADED)
+
+        // Retry tapped a few frames after the bars start to hide, while the viewer still grows.
+        clickWhileTheAppBarsHide(RETRY, frames = FRAMES_INTO_THE_HIDE)
+
+        awaitViewer(middle, page = 0)
+        assertViewerFocusedPage(0)
+        // Exactly where opening the entry places its Page 1, between the Sheets either side of it.
+        assertPageCentred(middle, page = 0)
+    }
+
     @Test
     fun skippingAFailedEntryMovesOnAndLeavesItOutOfTheRestOfThePass() = runVglsUiTest {
         val (first, middle, last) = threeSongs()
@@ -398,6 +418,9 @@ class SetlistReaderScreenTest {
         const val SONG_NOT_FOUND = "Could not find this song. Try again later."
         const val RETRY = "Retry"
         const val SKIP = "Skip"
+
+        /** How many frames into the app bars' hide animation a tap lands: well before it ends. */
+        const val FRAMES_INTO_THE_HIDE = 5
 
         val PORTRAIT_WIDTH = 480.dp
         val PORTRAIT_HEIGHT = 700.dp
