@@ -141,8 +141,10 @@ class RetainingSheetRetention(
             }
 
             else -> {
+                // Name the copy before the update can land and supersede it.
+                val olderPath = store.pathOf(older)
                 updateInBackground(songId, file, beforeDownload)
-                SheetFileResult(store.pathOf(older), SheetSourceType.DISK)
+                SheetFileResult(olderPath, SheetSourceType.DISK)
             }
         }
     }
