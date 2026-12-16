@@ -1,5 +1,6 @@
 package com.vgleadsheets.remaster.songs.detail
 
+import com.vgleadsheets.model.Song
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.components.LoadingItemListModel
 import net.sigmabeta.sage.components.LoadingType
@@ -20,5 +21,43 @@ class SongDetailStateTest {
 
         assertEquals(4, placeholders.size)
         assertEquals(List(4) { LoadingType.CTA }, placeholders.map { it.loadingType })
+    }
+
+    @Test
+    fun `loaded song with loading CTA flags shows CTA placeholders`() {
+        val state = State(
+            song = LCE.Content(
+                Song(
+                    id = 1,
+                    name = "Song",
+                    filename = "song",
+                    gameId = 1,
+                    gameName = "Game",
+                    game = null,
+                    hasVocals = false,
+                    pageCount = 1,
+                    altPageCount = 1,
+                    lyricPageCount = 0,
+                    composers = null,
+                    playCount = 0,
+                    isFavorite = false,
+                    isAvailableOffline = false,
+                    isAltSelected = false,
+                    lastModifiedOnServer = 1,
+                    lastDownloaded = 0,
+                )
+            ),
+            isFavorite = LCE.Loading("favorite"),
+            isAvailableOffline = LCE.Loading("offline"),
+            isAltSelected = LCE.Loading("alt"),
+        )
+
+        val ctaSection = state.toListItems(FakeStringProvider.ids())
+            .filterIsInstance<SectionListModel>()
+            .single { it.dataId == "section.cta".hashCode().toLong() }
+        val placeholders = ctaSection.sectionItems.filterIsInstance<LoadingItemListModel>()
+
+        assertEquals(3, placeholders.size)
+        assertEquals(List(3) { LoadingType.CTA }, placeholders.map { it.loadingType })
     }
 }
