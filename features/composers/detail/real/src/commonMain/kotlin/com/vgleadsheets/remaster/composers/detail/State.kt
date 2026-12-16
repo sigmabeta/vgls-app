@@ -200,7 +200,7 @@ data class State(
     private fun favoriteCtaItem(
         stringProvider: StringProvider
     ) = isFavorite.withStandardErrorAndLoading(
-        loadingType = LoadingType.TEXT_IMAGE,
+        loadingType = LoadingType.CTA,
         loadingWithHeader = false,
         loadingItemCount = 1
     ) {
@@ -231,7 +231,7 @@ data class State(
     private fun offlineCtaItem(
         stringProvider: StringProvider
     ) = isAvailableOffline.withStandardErrorAndLoading(
-        loadingType = LoadingType.TEXT_IMAGE,
+        loadingType = LoadingType.CTA,
         loadingItemCount = 1,
         loadingWithHeader = false
     ) {
