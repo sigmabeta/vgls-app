@@ -400,6 +400,21 @@ class VglsUiTest internal constructor(
         waitForContent(ADD_TO_SETLIST)
     }
 
+    /** Waits until the shell reports it is showing [route]. */
+    fun awaitRoute(route: String) {
+        eventually("$route is open") { currentRoute == route }
+        compose.waitForIdle()
+    }
+
+    /** Goes back as a screen's own Back does: a `NavigateBack` on the app's event bus. */
+    fun goBack() {
+        compose.runOnUiThread {
+            graph.eventDispatcher.sendEvent(SageEvent.NavigateBack(source = "uitest"))
+        }
+        compose.waitForIdle()
+        pauseForObservation()
+    }
+
     /**
      * Asserts that [labels] are all shown, top to bottom in the order given, now or soon: a change of
      * order reaches the list off the Compose clock, and its rows then move into place.
