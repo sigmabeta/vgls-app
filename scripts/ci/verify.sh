@@ -58,6 +58,7 @@ VERIFY_GRADLE_FLAGS=(--build-cache --console=plain)
 # name | kind | command.  kind=gradle -> run "./gradlew <cmd> <flags>"; kind=shell -> run <cmd> as-is.
 # Order = cheapest feedback first, then the heavy android builds. Mirrors the CI jobs.
 VERIFY_TASKS=(
+  "daemon-args|shell|sage/scripts/check-daemon-args.sh"
   "strings|shell|sage/scripts/check-user-facing-strings.sh --string-id-type VglsStringId"
   # The download page generator against stub `gh` fixtures: no network, no build, no token.
   "download-page|shell|scripts/tests/gen-download-page-test.sh"
