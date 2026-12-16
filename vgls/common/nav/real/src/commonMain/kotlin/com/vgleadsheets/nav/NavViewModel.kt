@@ -1,6 +1,5 @@
 package com.vgleadsheets.nav
 
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -214,7 +213,7 @@ class NavViewModel(
 
     private fun showSnackbar(snackbarEvent: SageEvent.ShowSnackbar) {
         snackbarScope.launch {
-            snackbarHostState.showSageSnackbar(snackbarEvent, SnackbarDuration.Short)
+            snackbarHostState.showSageSnackbar(snackbarEvent)
         }
     }
 

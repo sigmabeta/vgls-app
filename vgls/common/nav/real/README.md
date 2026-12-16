@@ -21,5 +21,6 @@
   `:vgls:common:viewmodel:base:real`, `:vgls:common:appcomm:api`; implementation adds Metro's
   ViewModel types, SAGE coroutines/settings/DI/composables, model, notif, repository and strings
   modules.
-- **Tests:** none in this module; route/deep-link parsing is tested in `:vgls:common:nav:api` and
-  navigation flows by the UI specs in `:vgls:common:uitest`.
+- **Tests:** `NavViewModelSnackbarTest` pins the shared snackbar duration policy (short for a plain
+  message, indefinite when it has an action). Route/deep-link parsing is tested in
+  `:vgls:common:nav:api` and navigation flows by the UI specs in `:vgls:common:uitest`.
