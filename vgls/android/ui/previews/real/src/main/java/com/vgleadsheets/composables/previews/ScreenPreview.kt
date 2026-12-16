@@ -10,7 +10,6 @@ import com.vgleadsheets.strings.VglsStringId
 import com.vgleadsheets.topbar.PartPickerAction
 import com.vgleadsheets.topbar.TopBarTitle
 import com.vgleadsheets.topbar.vglsTopBarColors
-import com.vgleadsheets.strings.rememberVglsStringProvider
 import com.vgleadsheets.ui.theme.AppTheme
 import net.sigmabeta.sage.components.TitleBarModel
 import net.sigmabeta.sage.list.ListState
