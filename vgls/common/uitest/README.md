@@ -84,8 +84,9 @@ device run as the instrumentation argument of the same name. `TestAppGraph` bind
 `:vgls:common:timers:api` `TimerScale` for the ViewModels and provides it as `LocalTimerScale` for the
 composables, so the viewer's bars-hide/buttons/history delays, Search's debounce/history/debug delays,
 the Sheet resize debounce and the Setlist upkeep's retry delay all scale together. `scripts/ci/verify.sh`
-(`ui-scaled`) and CI's `host-test` job run the specs a second time with the factor at `0.04`, so the
-viewer's 1.5 s bars-hide becomes 60 ms and timing races surface locally as they do on a slow runner.
+(`ui-scaled`) runs the specs a second time with the factor at `0.04`; CI's `host-test` job runs that
+scaled pass on pushes to main only, not on pull requests. The viewer's 1.5 s bars-hide becomes 60 ms,
+so timing races surface locally as they do on a slow runner.
 SAGE-owned timers (for example the search field's echo limit) are outside this seam.
 
 The timer scale is an input of `jvmTest`, so a scaled run is never served the unscaled run's result.
