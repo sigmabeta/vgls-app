@@ -55,6 +55,11 @@ new_case() {
     export STUB_RM_SAFE="$APP_TEST_CASE"
     device_stub ui
     device_stub startup
+    # The daemon-args task compares the app's gradle.properties with SAGE's, so the stub root needs
+    # the canonical pair.
+    grep -E '^(org\.gradle\.jvmargs|kotlin\.daemon\.jvmargs)=' "$REPO/sage/gradle.properties" >"$APP/gradle.properties"
+    git -C "$APP" add -- gradle.properties
+    git -C "$APP" commit -q -m "daemon jvm args"
   fi
 }
 
@@ -63,7 +68,7 @@ new_case list
 app_test_run -- --list
 assert_rc "--list exits 0" 0 "$RC"
 assert_eq "--list prints the task names in order" \
-  "strings ktlint detekt screenshot host-test shared-build benchmark-compile benchmark-module apk apk-release device-ui device-startup" \
+  "daemon-args strings ktlint detekt screenshot host-test shared-build benchmark-compile benchmark-module apk apk-release device-ui device-startup" \
   "$(printf '%s' "$OUT" | tr '\n' ' ' | sed 's/ $//')"
 
 new_case unknown-option
