@@ -43,7 +43,6 @@ import net.sigmabeta.sage.settings.DebugSettingsManager
 import net.sigmabeta.sage.settings.GeneralSettingsManager
 import net.sigmabeta.sage.settings.environment.EnvironmentManager
 import net.sigmabeta.sage.testing.FakeStorage
-import net.sigmabeta.sage.testing.FakeStringProvider
 import net.sigmabeta.sage.testing.RecordingHatchet
 
 /**
@@ -64,7 +63,6 @@ internal fun TestScope.viewerViewModel(
     val storage = FakeStorage()
     val debugSettingsManager = DebugSettingsManager(storage)
     return ViewerViewModel(
-        stringProvider = FakeStringProvider.ids(),
         songRepository = RealSongRepository(
             songDataSource = stub<SongDataSource>(
                 "getOneById" to { (id) -> songs.find { it.id == id }?.let(::MutableStateFlow) ?: emptyFlow() },

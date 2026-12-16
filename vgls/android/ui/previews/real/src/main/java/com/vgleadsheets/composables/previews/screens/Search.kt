@@ -10,10 +10,10 @@ import net.sigmabeta.sage.list.WidthClass
 import com.vgleadsheets.model.generator.FakeModelGenerator
 import net.sigmabeta.sage.ui.StringGenerator
 import com.vgleadsheets.model.history.SearchHistoryEntry
-import com.vgleadsheets.scaffold.currentWindowWidthClassSynthetic
+import net.sigmabeta.sage.ui.list.currentWindowWidthClass
 import com.vgleadsheets.search.SearchScreen
 import com.vgleadsheets.search.SearchState
-import com.vgleadsheets.topbar.TopBarVisibility
+import net.sigmabeta.sage.ui.navscaffold.ShellChrome
 import net.sigmabeta.sage.ui.StringProvider
 import java.util.Random
 
@@ -21,13 +21,13 @@ import java.util.Random
 @Composable
 internal fun SearchScreen(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = searchScreenState()
     ScreenPreview(
         darkTheme = darkTheme,
         syntheticWidthClass = syntheticWidthClass,
-        topBarVisibility = TopBarVisibility.HIDDEN
+        chrome = ShellChrome(showTopBar = false),
     ) {
         SearchContent(screenState, it)
     }
@@ -37,13 +37,13 @@ internal fun SearchScreen(
 @Composable
 internal fun SearchScreenLoading(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = searchScreenLoadingState()
     ScreenPreview(
         darkTheme = darkTheme,
         syntheticWidthClass = syntheticWidthClass,
-        topBarVisibility = TopBarVisibility.HIDDEN
+        chrome = ShellChrome(showTopBar = false),
     ) {
         SearchContent(screenState, it)
     }
@@ -53,13 +53,13 @@ internal fun SearchScreenLoading(
 @Composable
 internal fun SearchScreenHistory(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = searchScreenHistoryState()
     ScreenPreview(
         darkTheme = darkTheme,
         syntheticWidthClass = syntheticWidthClass,
-        topBarVisibility = TopBarVisibility.HIDDEN
+        chrome = ShellChrome(showTopBar = false),
     ) {
         SearchContent(screenState, it)
     }
@@ -69,14 +69,14 @@ internal fun SearchScreenHistory(
 @Composable
 internal fun SearchScreenLoadingHistory(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = searchScreenLoadingHistoryState()
 
     ScreenPreview(
         darkTheme = darkTheme,
         syntheticWidthClass = syntheticWidthClass,
-        topBarVisibility = TopBarVisibility.HIDDEN
+        chrome = ShellChrome(showTopBar = false),
     ) {
         SearchContent(screenState, it)
     }

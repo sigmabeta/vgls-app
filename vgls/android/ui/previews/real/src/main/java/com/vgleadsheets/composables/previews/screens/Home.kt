@@ -13,7 +13,7 @@ import com.vgleadsheets.remaster.home.ModuleDetails
 import com.vgleadsheets.remaster.home.Priority
 import com.vgleadsheets.remaster.home.State
 import com.vgleadsheets.remaster.home.modules.RngModule
-import com.vgleadsheets.scaffold.currentWindowWidthClassSynthetic
+import net.sigmabeta.sage.ui.list.currentWindowWidthClass
 import kotlinx.collections.immutable.persistentListOf
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.appcomm.SageAction
@@ -35,7 +35,7 @@ import java.util.Random
 @Composable
 internal fun HomeScreen(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val stringProvider = rememberVglsStringProvider()
     val screenState = homeScreenState(stringProvider)
@@ -50,7 +50,7 @@ internal fun HomeScreen(
 @Composable
 internal fun HomeScreenLoading(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = homeScreenLoadingState()
     ListScreenPreview(

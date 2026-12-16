@@ -18,7 +18,6 @@ import net.sigmabeta.sage.debug.ShowDebugProvider
 import net.sigmabeta.sage.di.AppScope
 import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.logging.Hatchet
-import net.sigmabeta.sage.ui.StringProvider
 
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 @ViewModelKey
@@ -29,7 +28,6 @@ class LicenseViewModel(
     override val analytics: Analytics,
     override val delayManager: DelayManager,
     override val eventDispatcher: EventDispatcher,
-    private val stringProvider: StringProvider,
     override val showDebugProvider: ShowDebugProvider,
 ) : VglsViewModel<State>() {
     override val screenIdentifier = AnalyticsScreen.LICENSE
@@ -46,31 +44,9 @@ class LicenseViewModel(
 
     override fun handleAction(action: SageAction) {
         hatchet.d("${this.javaClass.simpleName} - Handling action: $action")
-        when (action) {
-            is SageAction.Resume -> resume()
-        }
     }
 
     override fun handleEvent(event: SageEvent) {
         hatchet.d("${this.javaClass.simpleName} - Handling event: $event")
-    }
-
-    private fun resume() {
-        updateTitle()
-    }
-
-    private fun updateTitle() {
-        val state = internalUiState.value
-        val titleModel = state.title(stringProvider)
-
-        if (titleModel.title != null) {
-            emitEvent(
-                SageEvent.UpdateTitle(
-                    title = titleModel.title,
-                    shouldShowBack = titleModel.shouldShowBack,
-                    source = "License",
-                )
-            )
-        }
     }
 }

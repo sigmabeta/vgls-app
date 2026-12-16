@@ -6,7 +6,7 @@ import net.sigmabeta.sage.testing.screenshot.DevicePreviews
 import com.vgleadsheets.composables.previews.ListScreenPreview
 import com.vgleadsheets.model.updates.AppUpdate
 import com.vgleadsheets.remaster.updates.State
-import com.vgleadsheets.scaffold.currentWindowWidthClassSynthetic
+import net.sigmabeta.sage.ui.list.currentWindowWidthClass
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.list.WidthClass
 import net.sigmabeta.sage.ui.StringProvider
@@ -16,7 +16,7 @@ import com.vgleadsheets.strings.rememberVglsStringProvider
 @Composable
 internal fun UpdateScreen(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val stringProvider = rememberVglsStringProvider()
     val screenState = updateScreenState(stringProvider)
@@ -31,7 +31,7 @@ internal fun UpdateScreen(
 @Composable
 internal fun UpdateScreenLoading(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = updateScreenLoadingState()
     ListScreenPreview(

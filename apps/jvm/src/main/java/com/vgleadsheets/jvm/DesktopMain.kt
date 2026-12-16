@@ -52,7 +52,7 @@ fun runDesktop(graph: JvmVglsGraph, args: Array<String> = emptyArray()) = applic
         // shell's AppUiViewModel) picks the color scheme.
         //
         // The Compose Window has no ViewModelStoreOwner; provide one at the root so the shell's
-        // chrome VMs (NavViewModel/TopBar/NavBar via metroViewModel) resolve. Per-screen stores
+        // chrome VMs (NavViewModel/TopBar via metroViewModel) resolve. Per-screen stores
         // are handled inside RemasterAppUi (WithPerScreenViewModelStore from :common:ui:voyager).
         val rootStoreOwner = remember {
             object : ViewModelStoreOwner {

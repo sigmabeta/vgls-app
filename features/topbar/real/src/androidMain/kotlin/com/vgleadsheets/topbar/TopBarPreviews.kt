@@ -4,8 +4,10 @@ import android.content.res.Configuration
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.vgleadsheets.ui.theme.AppTheme
-import net.sigmabeta.sage.ui.composables.rememberTopBarScroll
 import net.sigmabeta.sage.components.TitleBarModel
+import net.sigmabeta.sage.ui.composables.SageTopBar
+import net.sigmabeta.sage.ui.composables.TopBarLeading
+import net.sigmabeta.sage.ui.composables.rememberTopBarScroll
 
 @Preview
 @Composable
@@ -25,14 +27,12 @@ private fun PreviewDark() {
 
 @Composable
 private fun PreviewContent() {
-    RemasterTopBar(
-        state = TopBarState(
-            model = TitleBarModel(
-                title = "VGLeadSheets",
-                subtitle = "A cool app",
-            )
-        ),
+    SageTopBar(
+        titleContent = { TopBarTitle(TitleBarModel(title = "VGLeadSheets", subtitle = "A cool app")) },
         scroll = rememberTopBarScroll(),
-        handleAction = {},
+        leading = TopBarLeading.Menu(description = "Menu", onClick = {}),
+        centered = true,
+        colors = vglsTopBarColors(),
+        actions = { PartPickerAction(selectedPart = "C", onClick = {}) },
     )
 }

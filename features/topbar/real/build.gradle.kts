@@ -24,8 +24,6 @@ kotlin {
                 implementation(libs.sage.common.analytics)
                 implementation(libs.sage.common.debug)
                 implementation(libs.metrox.viewmodel)
-                // Material back/menu icons for the top app bar (multiplatform).
-                implementation(libs.jetbrains.compose.material.icons.extended)
                 implementation(libs.sage.common.di)
             }
         }

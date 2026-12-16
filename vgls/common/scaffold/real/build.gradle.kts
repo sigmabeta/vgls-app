@@ -12,16 +12,15 @@ kotlin {
     sourceSets {
         named("commonMain") {
             dependencies {
-                // The NavigationSuite type comes from the multiplatform nav-suite (base
-                // material3-adaptive has no MP twin; NavigationUtils computes size from LocalWindowInfo).
-                implementation(libs.jetbrains.compose.material3.adaptive.navigation.suite)
                 implementation(libs.metrox.viewmodel)
                 implementation(libs.metrox.viewmodel.compose)
                 implementation(libs.sage.common.di)
                 implementation(libs.sage.common.ui.listScreens)
                 implementation(libs.sage.common.ui.voyager)
+                implementation(libs.sage.common.ui.navScaffold)
+                implementation(libs.sage.common.ui.tabShell)
+                implementation(libs.sage.common.ui.components)
                 implementation(libs.voyager.navigator)
-                implementation(libs.voyager.transitions)
 
                 implementation(projects.vgls.common.images.real)
                 implementation(projects.vgls.common.licenses.real)
@@ -39,7 +38,6 @@ kotlin {
 
                 implementation(libs.sage.common.pdf)
 
-                implementation(projects.features.navbar.real)
                 implementation(projects.features.topbar.real)
 
                 implementation(projects.vgls.common.viewmodel.real)
@@ -65,12 +63,6 @@ kotlin {
                 implementation(projects.features.parts.real)
                 implementation(projects.features.search.real)
                 implementation(projects.features.viewer.real)
-            }
-        }
-        named("androidMain") {
-            dependencies {
-                // RemasterBottomBar @Preview.
-                implementation(libs.androidx.compose.ui.tooling.preview)
             }
         }
     }

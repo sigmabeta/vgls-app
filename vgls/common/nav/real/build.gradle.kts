@@ -13,6 +13,7 @@ kotlin {
         named("commonMain") {
             dependencies {
                 api(libs.voyager.navigator)
+                api(libs.sage.common.ui.tabShell)
                 api(projects.vgls.common.viewmodel.base.real)
                 api(projects.vgls.common.appcomm.api)
                 api(libs.sage.common.appinfo)

@@ -4,11 +4,8 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.navigator.Navigator
 import com.vgleadsheets.appcomm.VglsEvent
 import com.vgleadsheets.nav.DeepLink
-import com.vgleadsheets.nav.Destination
 import com.vgleadsheets.notif.NotifManager
 import com.vgleadsheets.repository.UpdateManager
 import com.vgleadsheets.strings.VglsStringId
@@ -40,6 +37,8 @@ import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.settings.DebugSettingsManager
 import net.sigmabeta.sage.ui.StringProvider
 import net.sigmabeta.sage.ui.composables.showSageSnackbar
+import net.sigmabeta.sage.ui.tabshell.ShellNavigator
+import net.sigmabeta.sage.ui.tabshell.ShellTarget
 
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 @ViewModelKey
@@ -65,16 +64,19 @@ class NavViewModel(
 
     private var settingsWatchJob: Job? = null
 
-    /** The Voyager root Navigator + the route→Screen mapper, both set by RemasterAppUi (replaces the
-     * old AndroidX NavController). Nullable because they're assigned after this VM is constructed. */
-    var navigator: Navigator? = null
-        set(value) {
-            field = value
-            if (value != null && pendingLink != null) {
-                viewModelScope.launch(scheduler.dispatchers.main) { openPendingLink() }
-            }
-        }
-    var screenForRoute: ((String) -> Screen)? = null
+    /**
+     * The shell's navigators, newest last, as the composed screens attach them (see
+     * [attachNavigator]). Every screen of one shell attaches the same navigator, so this holds one
+     * distinct navigator at a time; when the shell leaves composition (an activity recreation, the
+     * window closing) its screens detach it and no stale navigator is kept.
+     */
+    private val attachedNavigators = mutableListOf<ShellNavigator>()
+
+    private val navigator: ShellNavigator? get() = attachedNavigators.lastOrNull()
+
+    /** How routes map to screens and tabs, set by the shell's host before any screen attaches. */
+    var routes: ShellRoutes? = null
+
     lateinit var snackbarScope: CoroutineScope
     lateinit var snackbarHostState: SnackbarHostState
 
@@ -101,7 +103,6 @@ class NavViewModel(
             hatchet.v("${this@NavViewModel.javaClass.simpleName} - Handling event: $event")
             when (event) {
                 is SageEvent.NavigateTo -> navigateTo(event.destination)
-                is SageEvent.NavigateSingleTopLevel -> navigateToTopLevel(event.destination)
                 is SageEvent.NavigateBack -> navigateBack()
                 is SageEvent.ShowSnackbar -> showSnackbar(event)
                 is SageEvent.HideUiChrome -> hideSystemUi()
@@ -122,26 +123,55 @@ class NavViewModel(
      * Opens a `vgleadsheets://` link. Returns false, doing nothing, when [text] is not a link to a
      * known screen. Call from the main thread.
      *
-     * Before the navigator exists (a fresh launch) the link waits for it and opens with Home beneath,
-     * so Back goes Home; once running it is pushed onto the current stack. This goes through the
-     * navigator directly rather than the event bus, since an event sent before the navigator is
-     * attached would be dropped.
+     * A link to a tab's root selects that tab; any other link is pushed onto the active tab, so on a
+     * fresh launch it opens over Home and Back goes Home. Before the shell's navigator exists (a fresh
+     * launch) the link waits for it. This goes through the navigator directly rather than the event
+     * bus, since an event sent before the navigator is attached would be dropped.
      */
     fun openLink(text: String): Boolean {
         val route = DeepLink.parse(text) ?: return false
         if (navigator == null) {
             pendingLink = route
         } else {
-            navigateInternal(route, false)
+            navigateInternal(route, topLevel = true)
         }
         return true
     }
 
+    /**
+     * Attaches the shell's [navigator] while a screen that can reach it is composed; call
+     * [detachNavigator] with the same navigator when that screen leaves composition.
+     */
+    fun attachNavigator(navigator: ShellNavigator) {
+        attachedNavigators += navigator
+        if (pendingLink != null) {
+            viewModelScope.launch(scheduler.dispatchers.main) { openPendingLink() }
+        }
+    }
+
+    /** Detaches one attachment of [navigator] made by [attachNavigator]. */
+    fun detachNavigator(navigator: ShellNavigator) {
+        attachedNavigators.remove(navigator)
+    }
+
+    /**
+     * Reports the route the shell now shows, whatever moved it there (a tab, Back or a navigation
+     * event), as a [SageEvent.NavigateSuccessTo].
+     */
+    fun onRouteShown(route: String) {
+        eventDispatcher.sendEvent(SageEvent.NavigateSuccessTo(route))
+    }
+
+    /** Back that reached the shell at Home's root: there is nothing left in the app to go back to. */
+    fun onOuterBack() {
+        viewModelScope.launch { activityEventChannel.send(ActivityEvent.Finish) }
+    }
+
     private fun openPendingLink() {
         val route = pendingLink ?: return
-        if (navigator == null || screenForRoute == null) return
+        if (navigator == null || routes == null) return
         pendingLink = null
-        navigateInternal(route, true)
+        navigateInternal(route, topLevel = true)
     }
 
     private fun setupSettingsCollection() {
@@ -189,19 +219,19 @@ class NavViewModel(
     }
 
     private fun navigateTo(destination: String) {
-        navigateInternal(destination, false)
+        navigateInternal(destination, topLevel = false)
     }
 
-    private fun navigateToTopLevel(destination: String) {
-        navigateInternal(destination, true)
-    }
+    private fun currentRoute(): String? = navigator?.let { routes?.routeOf(it.route) }
 
-    private fun currentRoute(): String? = (navigator?.lastItem as? RoutedScreen)?.route
-
+    /**
+     * Pushes [destination]'s screen onto the active tab. With [topLevel] (a link from outside the app)
+     * a tab root's route selects that tab instead.
+     */
     @Suppress("SwallowedException", "ReturnCount")
     private fun navigateInternal(destination: String, topLevel: Boolean) {
         val navigator = this.navigator ?: return
-        val screenFor = this.screenForRoute ?: return
+        val routes = this.routes ?: return
         try {
             if (currentRoute() == destination) {
                 hatchet.w("Destination $destination matches current location; ignoring navigation request.")
@@ -218,21 +248,12 @@ class NavViewModel(
 
             setupSettingsCollection()
 
-            if (topLevel) {
-                // Reset to the home root then the tab target (matches the old popUpTo(start) +
-                // launchSingleTop: back stack becomes [Home] or [Home, target]).
-                val home = Destination.HOME.noArgs()
-                val screens = if (destination == home) {
-                    listOf(screenFor(home))
-                } else {
-                    listOf(screenFor(home), screenFor(destination))
-                }
-                navigator.replaceAll(screens)
+            val tabKey = if (topLevel) routes.tabKeyFor(destination) else null
+            if (tabKey != null) {
+                navigator.navigateTo(ShellTarget(tabKey))
             } else {
-                navigator.push(screenFor(destination))
+                navigator.push(routes.screenFor(destination))
             }
-
-            eventDispatcher.sendEvent(SageEvent.NavigateSuccessTo(destination))
         } catch (ex: IllegalStateException) {
             sendEvent(
                 SageEvent.ShowSnackbar(
@@ -250,26 +271,14 @@ class NavViewModel(
     private fun navigateBack() {
         setupSettingsCollection()
 
-        val navigator = this.navigator
-        val oldRoute = currentRoute()
-        val success = navigator?.pop() ?: false
-
-        if (!success) {
-            viewModelScope.launch { activityEventChannel.send(ActivityEvent.Finish) }
-            return
-        }
-
-        val newRoute = currentRoute()
-        if (newRoute != null) {
-            eventDispatcher.sendEvent(SageEvent.NavigateSuccessTo(newRoute))
-        }
-
+        val navigator = this.navigator ?: return
         if (internalShowSnackbarState.value) {
-            val message = "Popping stack from $oldRoute to $newRoute"
+            val message = "Going back from ${currentRoute()}"
             showSnackbar(
                 SageEvent.ShowSnackbar(message, false, source = "Navigation")
             )
         }
+        navigator.back()
     }
 
     private fun showSystemUi() {

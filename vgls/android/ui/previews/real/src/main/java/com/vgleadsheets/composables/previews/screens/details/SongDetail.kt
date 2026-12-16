@@ -9,7 +9,7 @@ import net.sigmabeta.sage.list.WidthClass
 import com.vgleadsheets.model.generator.FakeModelGenerator
 import net.sigmabeta.sage.ui.StringGenerator
 import com.vgleadsheets.remaster.songs.detail.State
-import com.vgleadsheets.scaffold.currentWindowWidthClassSynthetic
+import net.sigmabeta.sage.ui.list.currentWindowWidthClass
 import com.vgleadsheets.urlinfo.UrlInfo
 import java.util.Random
 
@@ -17,7 +17,7 @@ import java.util.Random
 @Composable
 internal fun SongDetail(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = songScreenState(1)
 
@@ -33,7 +33,7 @@ internal fun SongDetail(
 @Suppress("MagicNumber")
 internal fun SongDetailMultipage(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = songScreenState(3)
 
@@ -48,7 +48,7 @@ internal fun SongDetailMultipage(
 @Composable
 internal fun SongDetailLoading(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = songScreenLoadingState()
 

@@ -54,12 +54,10 @@ import net.sigmabeta.sage.di.AppScope
 import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.settings.GeneralSettingsManager
-import net.sigmabeta.sage.ui.StringProvider
 import com.vgleadsheets.wakelocks.WakeLockManager
 
 @AssistedInject
 class ViewerViewModel(
-    private val stringProvider: StringProvider,
     private val songRepository: SongRepository,
     private val setlistRepository: SetlistRepository,
     private val sheetRetention: SheetRetention,
@@ -180,7 +178,6 @@ class ViewerViewModel(
     private fun resume() {
         isResumed = true
         eventDispatcher.addEventSink(this)
-        updateTitle()
         startTimers()
     }
 
@@ -192,22 +189,6 @@ class ViewerViewModel(
 
     private fun onBackPressed() {
         stopTimers()
-    }
-
-    private fun updateTitle() {
-        val state = internalUiState.value
-        val titleModel = state.title(stringProvider)
-
-        if (titleModel.title != null) {
-            emitEvent(
-                SageEvent.UpdateTitle(
-                    title = titleModel.title,
-                    subtitle = titleModel.subtitle,
-                    shouldShowBack = titleModel.shouldShowBack,
-                    source = "Viewer",
-                )
-            )
-        }
     }
 
     private fun fetchSong(id: Long) {
@@ -265,7 +246,6 @@ class ViewerViewModel(
         checkScreenOnSetting()
         checkScrollFreelySetting()
         startScreenOnManagement()
-        followTitle()
         followAlternates()
         followUpdates()
 
@@ -454,15 +434,6 @@ class ViewerViewModel(
                 hatchet.e("Couldn't follow the Setlist's alternate settings: ${error.message}")
             }
             .flowOn(scheduler.dispatchers.disk)
-            .launchIn(viewModelScope)
-    }
-
-    /** In a Setlist, sends the title again whenever another Song is shown. */
-    private fun followTitle() {
-        internalUiState
-            .map { (it.song as? LCE.Content)?.data?.id }
-            .distinctUntilChanged()
-            .onEach { if (isResumed) updateTitle() }
             .launchIn(viewModelScope)
     }
 

@@ -13,14 +13,14 @@ import net.sigmabeta.sage.list.WidthClass
 import com.vgleadsheets.model.updates.OfflineJobStatus
 import com.vgleadsheets.model.updates.OfflineUpdateResult
 import com.vgleadsheets.remaster.offline.updates.State
-import com.vgleadsheets.scaffold.currentWindowWidthClassSynthetic
+import net.sigmabeta.sage.ui.list.currentWindowWidthClass
 import kotlin.time.Instant
 
 @DevicePreviews
 @Composable
 internal fun OfflineUpdatesList(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = offlineUpdatesContentState()
     ListScreenPreview(
@@ -34,7 +34,7 @@ internal fun OfflineUpdatesList(
 @Composable
 internal fun OfflineUpdatesListLoading(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = State(results = LCE.Loading("fetchResults"))
     ListScreenPreview(
@@ -48,7 +48,7 @@ internal fun OfflineUpdatesListLoading(
 @Composable
 internal fun OfflineUpdatesListEmpty(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = State(results = LCE.Content(emptyList()))
     ListScreenPreview(
@@ -62,7 +62,7 @@ internal fun OfflineUpdatesListEmpty(
 @Composable
 internal fun OfflineUpdatesListError(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = State(
         results = LCE.Error("fetchResults", RuntimeException("Failed to load results."))

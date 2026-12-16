@@ -16,7 +16,6 @@ import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appcomm.SageAction
 import net.sigmabeta.sage.appcomm.SageEvent
-import net.sigmabeta.sage.components.TitleBarModel
 import net.sigmabeta.sage.coroutines.SageDispatchers
 import net.sigmabeta.sage.debug.ShowDebugProvider
 import net.sigmabeta.sage.di.AppScope
@@ -43,7 +42,6 @@ class TopBarViewModel(
     override fun sendInitAction() = Unit
 
     init {
-        eventDispatcher.addEventSink(this)
         loadSelectedPart()
     }
 
@@ -68,73 +66,11 @@ class TopBarViewModel(
                         "TopBar"
                     )
                 )
-
-                is SageAction.AppBack -> eventDispatcher.sendEvent(
-                    SageEvent.NavigateBack(
-                        "TopBar"
-                    )
-                )
             }
         }
     }
 
-    override fun handleEvent(event: SageEvent) {
-        viewModelScope.launch(scheduler.dispatchers.main) {
-            hatchet.v("${this@TopBarViewModel.javaClass.simpleName} - Handling event: $event")
-            when (event) {
-                is SageEvent.NavigateSuccessTo -> updateCurrentDestination(event.destination)
-
-                is SageEvent.HideTopBar -> hideTopBar()
-
-                is SageEvent.HideUiChrome -> hideTopBar()
-
-                is SageEvent.ShowUiChrome -> showTopBar()
-
-                is SageEvent.UpdateTitle -> updateTitle(
-                    TitleBarModel(
-                        event.title,
-                        event.subtitle,
-                        event.shouldShowBack
-                    )
-                )
-            }
-        }
-    }
-
-    private fun updateCurrentDestination(destination: String) = updateState {
-        it.copy(currentDestination = destination)
-    }
-
-    private fun showTopBar() {
-        if (internalUiState.value.visibility == TopBarVisibility.VISIBLE) {
-            return
-        }
-
-        updateState {
-            it.copy(visibility = TopBarVisibility.VISIBLE)
-        }
-    }
-
-    private fun hideTopBar() {
-        if (internalUiState.value.visibility == TopBarVisibility.HIDDEN) {
-            return
-        }
-
-        updateState {
-            it.copy(visibility = TopBarVisibility.HIDDEN)
-        }
-    }
-
-    private fun updateTitle(title: TitleBarModel) {
-        if (internalUiState.value.model == title) {
-            return
-        }
-
-        hatchet.v("Updating title: $title")
-        updateState {
-            it.copy(model = title)
-        }
-    }
+    override fun handleEvent(event: SageEvent) = Unit
 
     private fun loadSelectedPart() {
         selectedPartManager

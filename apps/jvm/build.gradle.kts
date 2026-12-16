@@ -181,7 +181,6 @@ dependencies {
     implementation(projects.features.updates.real)
     implementation(projects.features.viewer.real)
     implementation(projects.features.topbar.real)
-    implementation(projects.features.navbar.real)
 
     // --- SAGE common (KMP) ---
     implementation(libs.sage.common.di)

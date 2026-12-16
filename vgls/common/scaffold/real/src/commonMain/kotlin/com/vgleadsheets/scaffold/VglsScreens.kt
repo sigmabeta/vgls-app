@@ -1,6 +1,5 @@
 package com.vgleadsheets.scaffold
 
-import com.vgleadsheets.composables.DeviceBackHandler
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,15 +43,20 @@ import com.vgleadsheets.ui.viewer.viewerViewModel
 import com.vgleadsheets.ui.viewer.ViewerScreen as ViewerScreenUi
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import dev.zacsweers.metrox.viewmodel.metroViewModel
-import net.sigmabeta.sage.appcomm.SageAction
+import com.vgleadsheets.viewmodel.list.VglsListViewModel
+import net.sigmabeta.sage.components.TitleBarModel
+import net.sigmabeta.sage.ui.composables.LocalSageStringProvider
+import net.sigmabeta.sage.ui.navscaffold.ShellChrome
+import net.sigmabeta.sage.ui.tabshell.RequestShellChrome
+import net.sigmabeta.sage.ui.tabshell.ReportShellTitle
+import net.sigmabeta.sage.ui.tabshell.ShellChromeScreen
 import net.sigmabeta.sage.list.WidthClass
 import net.sigmabeta.sage.ui.voyager.ScreenLifecycleEffect
 
 /**
- * Voyager screen definitions for VGLS. Replaces the AndroidX-nav `NavGraphBuilder` entries
- * (see the deleted `plainViewModelNavEntries` / `*ScreenNavEntry` bodies inlined below). Each
- * [VglsScreen] carries the string [route] that VGLS VMs still emit via `SageEvent.NavigateTo`,
- * and [screenForRoute] parses those strings back into the right screen.
+ * Voyager screen definitions for VGLS. Each [VglsScreen] carries the string [VglsScreen.route] that
+ * VGLS VMs emit via `SageEvent.NavigateTo`, and [screenForRoute] parses those strings back into the
+ * right screen. They are shown inside the app's tab shell (see [RemasterAppUi]).
  *
  * Screens read the display width class from [LocalDisplayWidthClass] (provided by RemasterAppUi)
  * since Voyager's `Screen.Content()` takes no parameters.
@@ -61,7 +65,63 @@ val LocalDisplayWidthClass = staticCompositionLocalOf<WidthClass> {
     error("LocalDisplayWidthClass not provided")
 }
 
-sealed interface VglsScreen : RoutedScreen
+/**
+ * A screen in the app's tab shell. [Content] attaches the shell's navigator to the app's
+ * navigation view model while the screen is composed, then draws [ScreenContent].
+ */
+sealed interface VglsScreen : RoutedScreen {
+    @Composable
+    fun ScreenContent()
+
+    @Composable
+    override fun Content() {
+        AttachShellNavigator()
+        ScreenContent()
+    }
+}
+
+/**
+ * A tab's root: [screen] under a key of its own, so the same screen can still be pushed onto
+ * another tab's stack (Browse links to Favorites and Setlists) without two tabs composing one key.
+ */
+data class TabRootScreen(val screen: VglsScreen) :
+    VglsScreen,
+    ShellChromeScreen {
+    override val route get() = screen.route
+    override val key: ScreenKey get() = "tab:${screen.route}"
+    override val shellChrome get() = (screen as? ShellChromeScreen)?.shellChrome
+    override val shellTitle get() = (screen as? ShellChromeScreen)?.shellTitle
+
+    @Composable
+    override fun ScreenContent() = screen.ScreenContent()
+}
+
+/** A list screen: [viewModel]'s list, with its title reported to the shell's top bar. */
+@Composable
+private fun VglsListScreen(viewModel: VglsListViewModel<*>, route: String) {
+    val state by viewModel.uiStateActual.collectAsStateWithLifecycle()
+    ReportTitle(state.title)
+    ListScreenContent(viewModel, route, LocalDisplayWidthClass.current, Modifier.fillMaxSize())
+}
+
+/** Reports [model] as the screen's top-bar title once it has one; until then the bar shows the app's name. */
+@Composable
+private fun ReportTitle(model: TitleBarModel) {
+    if (model.title != null) {
+        ReportShellTitle(model)
+    }
+}
+
+/**
+ * The viewer hides the top bar and the navigation bar while the app's chrome is hidden (see
+ * [LocalUiChromeHidden]); every other screen keeps them whatever that state says.
+ */
+@Composable
+private fun ViewerChrome() {
+    if (LocalUiChromeHidden.current) {
+        RequestShellChrome(ShellChrome(showTopBar = false, showNavBar = false))
+    }
+}
 
 // region No-arg list screens
 
@@ -69,8 +129,8 @@ data object HomeScreen : VglsScreen {
     override val route = "home"
 
     @Composable
-    override fun Content() {
-        ListScreenContent(metroViewModel<HomeViewModel>(), route, LocalDisplayWidthClass.current, Modifier.fillMaxSize())
+    override fun ScreenContent() {
+        VglsListScreen(metroViewModel<HomeViewModel>(), route)
     }
 }
 
@@ -78,8 +138,8 @@ data object BrowseScreen : VglsScreen {
     override val route = "browse"
 
     @Composable
-    override fun Content() {
-        ListScreenContent(metroViewModel<BrowseViewModel>(), route, LocalDisplayWidthClass.current, Modifier.fillMaxSize())
+    override fun ScreenContent() {
+        VglsListScreen(metroViewModel<BrowseViewModel>(), route)
     }
 }
 
@@ -87,8 +147,8 @@ data object GamesListScreen : VglsScreen {
     override val route = "games"
 
     @Composable
-    override fun Content() {
-        ListScreenContent(metroViewModel<GameListViewModel>(), route, LocalDisplayWidthClass.current, Modifier.fillMaxSize())
+    override fun ScreenContent() {
+        VglsListScreen(metroViewModel<GameListViewModel>(), route)
     }
 }
 
@@ -96,8 +156,8 @@ data object ComposersListScreen : VglsScreen {
     override val route = "composers"
 
     @Composable
-    override fun Content() {
-        ListScreenContent(metroViewModel<ComposerListViewModel>(), route, LocalDisplayWidthClass.current, Modifier.fillMaxSize())
+    override fun ScreenContent() {
+        VglsListScreen(metroViewModel<ComposerListViewModel>(), route)
     }
 }
 
@@ -105,8 +165,8 @@ data object SongsListScreen : VglsScreen {
     override val route = "songs"
 
     @Composable
-    override fun Content() {
-        ListScreenContent(metroViewModel<SongListViewModel>(), route, LocalDisplayWidthClass.current, Modifier.fillMaxSize())
+    override fun ScreenContent() {
+        VglsListScreen(metroViewModel<SongListViewModel>(), route)
     }
 }
 
@@ -114,8 +174,8 @@ data object FavoritesScreen : VglsScreen {
     override val route = "favorites"
 
     @Composable
-    override fun Content() {
-        ListScreenContent(metroViewModel<FavoritesViewModel>(), route, LocalDisplayWidthClass.current, Modifier.fillMaxSize())
+    override fun ScreenContent() {
+        VglsListScreen(metroViewModel<FavoritesViewModel>(), route)
     }
 }
 
@@ -124,12 +184,10 @@ data class SetlistsScreen(val pendingSongId: Long? = null) : VglsScreen {
     override val key: ScreenKey get() = route
 
     @Composable
-    override fun Content() {
-        ListScreenContent(
+    override fun ScreenContent() {
+        VglsListScreen(
             assistedMetroViewModel<SetlistsViewModel, SetlistsViewModel.Factory> { create(pendingSongId) },
             route,
-            LocalDisplayWidthClass.current,
-            Modifier.fillMaxSize(),
         )
     }
 }
@@ -138,8 +196,8 @@ data object DifficultyListScreen : VglsScreen {
     override val route = "difficulties"
 
     @Composable
-    override fun Content() {
-        ListScreenContent(metroViewModel<DifficultyListViewModel>(), route, LocalDisplayWidthClass.current, Modifier.fillMaxSize())
+    override fun ScreenContent() {
+        VglsListScreen(metroViewModel<DifficultyListViewModel>(), route)
     }
 }
 
@@ -147,8 +205,8 @@ data object TagsListScreen : VglsScreen {
     override val route = "tags"
 
     @Composable
-    override fun Content() {
-        ListScreenContent(metroViewModel<TagListViewModel>(), route, LocalDisplayWidthClass.current, Modifier.fillMaxSize())
+    override fun ScreenContent() {
+        VglsListScreen(metroViewModel<TagListViewModel>(), route)
     }
 }
 
@@ -156,8 +214,8 @@ data object PartsScreen : VglsScreen {
     override val route = "parts"
 
     @Composable
-    override fun Content() {
-        ListScreenContent(metroViewModel<PartsListViewModel>(), route, LocalDisplayWidthClass.current, Modifier.fillMaxSize())
+    override fun ScreenContent() {
+        VglsListScreen(metroViewModel<PartsListViewModel>(), route)
     }
 }
 
@@ -165,8 +223,8 @@ data object MenuScreen : VglsScreen {
     override val route = "menu"
 
     @Composable
-    override fun Content() {
-        ListScreenContent(metroViewModel<MenuViewModel>(), route, LocalDisplayWidthClass.current, Modifier.fillMaxSize())
+    override fun ScreenContent() {
+        VglsListScreen(metroViewModel<MenuViewModel>(), route)
     }
 }
 
@@ -174,8 +232,8 @@ data object UpdatesScreen : VglsScreen {
     override val route = "updates"
 
     @Composable
-    override fun Content() {
-        ListScreenContent(metroViewModel<UpdatesViewModel>(), route, LocalDisplayWidthClass.current, Modifier.fillMaxSize())
+    override fun ScreenContent() {
+        VglsListScreen(metroViewModel<UpdatesViewModel>(), route)
     }
 }
 
@@ -183,8 +241,8 @@ data object OfflineScreen : VglsScreen {
     override val route = "offline"
 
     @Composable
-    override fun Content() {
-        ListScreenContent(metroViewModel<OfflineContentViewModel>(), route, LocalDisplayWidthClass.current, Modifier.fillMaxSize())
+    override fun ScreenContent() {
+        VglsListScreen(metroViewModel<OfflineContentViewModel>(), route)
     }
 }
 
@@ -192,8 +250,8 @@ data object OfflineUpdatesScreen : VglsScreen {
     override val route = "offline/updates"
 
     @Composable
-    override fun Content() {
-        ListScreenContent(metroViewModel<OfflineUpdatesViewModel>(), route, LocalDisplayWidthClass.current, Modifier.fillMaxSize())
+    override fun ScreenContent() {
+        VglsListScreen(metroViewModel<OfflineUpdatesViewModel>(), route)
     }
 }
 
@@ -206,12 +264,10 @@ data class GameDetailScreen(val id: Long) : VglsScreen {
     override val key: ScreenKey get() = route
 
     @Composable
-    override fun Content() {
-        ListScreenContent(
+    override fun ScreenContent() {
+        VglsListScreen(
             assistedMetroViewModel<GameDetailViewModel, GameDetailViewModel.Factory> { create(id) },
             route,
-            LocalDisplayWidthClass.current,
-            Modifier.fillMaxSize(),
         )
     }
 }
@@ -221,12 +277,10 @@ data class ComposerDetailScreen(val id: Long) : VglsScreen {
     override val key: ScreenKey get() = route
 
     @Composable
-    override fun Content() {
-        ListScreenContent(
+    override fun ScreenContent() {
+        VglsListScreen(
             assistedMetroViewModel<ComposerDetailViewModel, ComposerDetailViewModel.Factory> { create(id) },
             route,
-            LocalDisplayWidthClass.current,
-            Modifier.fillMaxSize(),
         )
     }
 }
@@ -236,12 +290,10 @@ data class SongDetailScreen(val id: Long) : VglsScreen {
     override val key: ScreenKey get() = route
 
     @Composable
-    override fun Content() {
-        ListScreenContent(
+    override fun ScreenContent() {
+        VglsListScreen(
             assistedMetroViewModel<SongDetailViewModel, SongDetailViewModel.Factory> { create(id) },
             route,
-            LocalDisplayWidthClass.current,
-            Modifier.fillMaxSize(),
         )
     }
 }
@@ -251,12 +303,10 @@ data class DifficultyValuesScreen(val id: Long) : VglsScreen {
     override val key: ScreenKey get() = route
 
     @Composable
-    override fun Content() {
-        ListScreenContent(
+    override fun ScreenContent() {
+        VglsListScreen(
             assistedMetroViewModel<DifficultyValuesViewModel, DifficultyValuesViewModel.Factory> { create(id) },
             route,
-            LocalDisplayWidthClass.current,
-            Modifier.fillMaxSize(),
         )
     }
 }
@@ -266,12 +316,10 @@ data class TagValuesScreen(val id: Long) : VglsScreen {
     override val key: ScreenKey get() = route
 
     @Composable
-    override fun Content() {
-        ListScreenContent(
+    override fun ScreenContent() {
+        VglsListScreen(
             assistedMetroViewModel<TagValuesViewModel, TagValuesViewModel.Factory> { create(id) },
             route,
-            LocalDisplayWidthClass.current,
-            Modifier.fillMaxSize(),
         )
     }
 }
@@ -281,12 +329,10 @@ data class TagValueSongsScreen(val id: Long) : VglsScreen {
     override val key: ScreenKey get() = route
 
     @Composable
-    override fun Content() {
-        ListScreenContent(
+    override fun ScreenContent() {
+        VglsListScreen(
             assistedMetroViewModel<TagValueSongsViewModel, TagValueSongsViewModel.Factory> { create(id) },
             route,
-            LocalDisplayWidthClass.current,
-            Modifier.fillMaxSize(),
         )
     }
 }
@@ -295,19 +341,21 @@ data class TagValueSongsScreen(val id: Long) : VglsScreen {
 
 // region Special screens (inlined from the former *ScreenNavEntry bodies)
 
-data object SearchNavScreen : VglsScreen {
+/** Search draws its own search bar where the top bar would be, so it never shows the top bar. */
+data object SearchNavScreen :
+    VglsScreen,
+    ShellChromeScreen {
     override val route = "search"
+    override val shellChrome = ShellChrome(showTopBar = false)
 
     @Composable
-    override fun Content() {
+    override fun ScreenContent() {
         var searchText by rememberSaveable { mutableStateOf("") }
         val textFieldUpdater = { newText: String -> searchText = newText }
 
         val viewModel = searchViewModel(textFieldUpdater)
 
         ScreenLifecycleEffect(viewModel)
-
-        DeviceBackHandler(true) { viewModel.sendAction(SageAction.DeviceBack) }
 
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         val showDebug by viewModel.showDebug.collectAsStateWithLifecycle()
@@ -328,7 +376,7 @@ data class ViewerNavScreen(val id: Long, val page: Long) : VglsScreen {
     override val key: ScreenKey get() = route
 
     @Composable
-    override fun Content() {
+    override fun ScreenContent() {
         val viewModel = viewerViewModel(
             idArg = id,
             pageArg = page,
@@ -336,10 +384,11 @@ data class ViewerNavScreen(val id: Long, val page: Long) : VglsScreen {
 
         ScreenLifecycleEffect(viewModel)
 
-        DeviceBackHandler(true) { viewModel.sendAction(SageAction.DeviceBack) }
-
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         val showDebug by viewModel.showDebug.collectAsStateWithLifecycle()
+
+        ReportTitle(state.title(LocalSageStringProvider.current))
+        ViewerChrome()
 
         ViewerScreenUi(
             state = state,
@@ -359,7 +408,7 @@ data class SetlistReaderNavScreen(val setlistId: Long, val entryId: Long) : Vgls
     override val key: ScreenKey get() = route
 
     @Composable
-    override fun Content() {
+    override fun ScreenContent() {
         val viewModel = setlistReaderViewModel(
             setlistId = setlistId,
             entryId = entryId,
@@ -367,10 +416,11 @@ data class SetlistReaderNavScreen(val setlistId: Long, val entryId: Long) : Vgls
 
         ScreenLifecycleEffect(viewModel)
 
-        DeviceBackHandler(true) { viewModel.sendAction(SageAction.DeviceBack) }
-
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         val showDebug by viewModel.showDebug.collectAsStateWithLifecycle()
+
+        ReportTitle(state.title(LocalSageStringProvider.current))
+        ViewerChrome()
 
         ViewerScreenUi(
             state = state,
@@ -385,14 +435,14 @@ data object LicensesNavScreen : VglsScreen {
     override val route = "licenses"
 
     @Composable
-    override fun Content() {
+    override fun ScreenContent() {
         val viewModel: LicenseViewModel = metroViewModel()
 
         ScreenLifecycleEffect(viewModel)
 
-        DeviceBackHandler(true) { viewModel.sendAction(SageAction.DeviceBack) }
-
         val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+        ReportTitle(state.title(LocalSageStringProvider.current))
 
         LicenseScreenUi(
             state = state,
@@ -406,12 +456,10 @@ data class SetlistScreen(val id: Long) : VglsScreen {
     override val key: ScreenKey get() = route
 
     @Composable
-    override fun Content() {
-        ListScreenContent(
+    override fun ScreenContent() {
+        VglsListScreen(
             assistedMetroViewModel<SetlistViewModel, SetlistViewModel.Factory> { create(id) },
             route,
-            LocalDisplayWidthClass.current,
-            Modifier.fillMaxSize(),
         )
     }
 }

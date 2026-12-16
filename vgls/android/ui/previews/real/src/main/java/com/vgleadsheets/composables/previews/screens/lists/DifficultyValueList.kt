@@ -10,14 +10,14 @@ import com.vgleadsheets.model.generator.FakeModelGenerator
 import net.sigmabeta.sage.ui.StringGenerator
 import com.vgleadsheets.model.tag.TagValue
 import com.vgleadsheets.remaster.difficulty.values.State
-import com.vgleadsheets.scaffold.currentWindowWidthClassSynthetic
+import net.sigmabeta.sage.ui.list.currentWindowWidthClass
 import java.util.Random
 
 @DevicePreviews
 @Composable
 internal fun DifficultyValueList(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = difficultyValueScreenState()
 
@@ -32,7 +32,7 @@ internal fun DifficultyValueList(
 @Composable
 internal fun DifficultyValueListLoading(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = loadingScreenState()
 
@@ -47,7 +47,7 @@ internal fun DifficultyValueListLoading(
 @Composable
 internal fun DifficultyValueListDark(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = difficultyValueScreenState()
 
@@ -62,7 +62,7 @@ internal fun DifficultyValueListDark(
 @Composable
 internal fun DifficultyValueListDarkLoading(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = loadingScreenState()
 

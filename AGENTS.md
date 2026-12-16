@@ -29,9 +29,10 @@ Android (minSdk 26 / compileSdk 37) and desktop JVM (`:apps:jvm`).
 - **Navigation is Voyager** (`cafe.adriel.voyager`), not AndroidX Navigation
   (removed). There is no `NavHost`/`NavBackStackEntry`/`SavedStateHandle`. Screens are
   Voyager `Screen`s; `vgls/common/scaffold`'s `VglsScreens.kt` maps a route string
-  (`Destination`) to a `Screen` via `screenForRoute`, and `NavViewModel` drives the
-  `Navigator` off the `SageEvent` bus. Screen args are passed to assisted VM factories
-  as typed values.
+  (`Destination`) to a `Screen` via `screenForRoute`. The shell is SAGE's `SageTabShell`
+  (one Voyager stack per tab; tabs in `VglsTabs.kt`), and `NavViewModel` drives its
+  `ShellNavigator` off the `SageEvent` bus. Screen args are passed to assisted VM
+  factories as typed values.
 
 - **KMP source sets**: pure Kotlin → `src/commonMain/kotlin/`. Code that needs `java.*`
   (or is otherwise JVM-bound) → `src/main/java/`, which SAGE's KMP plugin maps to the
