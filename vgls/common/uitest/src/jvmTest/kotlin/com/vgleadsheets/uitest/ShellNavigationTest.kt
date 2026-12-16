@@ -7,8 +7,11 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.unit.dp
+import net.sigmabeta.sage.ui.navscaffold.NAV_BAR_TAG
+import net.sigmabeta.sage.ui.navscaffold.NAV_RAIL_TAG
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** The app's tabs: which show where, Back at a tab's root, and a tab reopening at its root. */
 @OptIn(ExperimentalTestApi::class)
@@ -18,12 +21,12 @@ class ShellNavigationTest {
         setWindowSize(width = COMPACT_WIDTH, height = WINDOW_HEIGHT, reportToApp = true)
         assertExistsWhenShown("VGLeadSheets")
 
-        assertEquals(1, navItems(NAV_BAR, "Home"))
-        assertEquals(1, navItems(NAV_BAR, "Browse"))
-        assertEquals(1, navItems(NAV_BAR, "Search"))
-        assertEquals(0, navItems(NAV_BAR, "Favorites"))
-        assertEquals(0, navItems(NAV_BAR, "Setlists"))
-        assertEquals(0, ui.onAllNodes(hasTestTag(NAV_RAIL)).fetchSemanticsNodes().size)
+        assertEquals(1, navItems(NAV_BAR_TAG, "Home"))
+        assertEquals(1, navItems(NAV_BAR_TAG, "Browse"))
+        assertEquals(1, navItems(NAV_BAR_TAG, "Search"))
+        assertEquals(0, navItems(NAV_BAR_TAG, "Favorites"))
+        assertEquals(0, navItems(NAV_BAR_TAG, "Setlists"))
+        assertEquals(0, ui.onAllNodes(hasTestTag(NAV_RAIL_TAG)).fetchSemanticsNodes().size)
     }
 
     @Test
@@ -32,9 +35,9 @@ class ShellNavigationTest {
         assertExistsWhenShown("VGLeadSheets")
 
         listOf("Home", "Browse", "Favorites", "Setlists", "Search").forEach { label ->
-            assertEquals(1, navItems(NAV_RAIL, label), "$label in the rail")
+            assertEquals(1, navItems(NAV_RAIL_TAG, label), "$label in the rail")
         }
-        assertEquals(0, ui.onAllNodes(hasTestTag(NAV_BAR)).fetchSemanticsNodes().size)
+        assertEquals(0, ui.onAllNodes(hasTestTag(NAV_BAR_TAG)).fetchSemanticsNodes().size)
     }
 
     @Test
@@ -47,7 +50,7 @@ class ShellNavigationTest {
         goBack()
 
         awaitRoute("home")
-        ui.waitUntil(timeoutMillis = SELECTION_TIMEOUT_MS) { selectedNavItems(NAV_RAIL, "Home") == 1 }
+        ui.waitUntil(timeoutMillis = SELECTION_TIMEOUT_MS) { selectedNavItems(NAV_RAIL_TAG, "Home") == 1 }
     }
 
     @Test
@@ -66,6 +69,37 @@ class ShellNavigationTest {
         assertExistsWhenShown("By Composer")
     }
 
+    @Test
+    fun aTabRootLinkSelectsItsTab() = runVglsUiTest {
+        setWindowSize(width = WIDE_WIDTH, height = WINDOW_HEIGHT, reportToApp = true)
+        assertExistsWhenShown("VGLeadSheets")
+
+        assertTrue(openLink("vgleadsheets://favorites"))
+
+        awaitRoute("favorites")
+        ui.waitUntil(timeoutMillis = SELECTION_TIMEOUT_MS) { selectedNavItems(NAV_RAIL_TAG, "Favorites") == 1 }
+    }
+
+    @Test
+    fun aDetailLinkPushesOverTheActiveTabAndBackReturnsToItsRoot() = runVglsUiTest {
+        setWindowSize(width = WIDE_WIDTH, height = WINDOW_HEIGHT, reportToApp = true)
+        assertExistsWhenShown("VGLeadSheets")
+        clickWhenShown("Browse")
+        awaitRoute("browse")
+        val song = songWith { true }
+
+        assertTrue(openLink("vgleadsheets://songs/${song.id}"))
+
+        awaitRoute("songs/${song.id}")
+        assertExistsWhenShown("Add to Setlist")
+
+        goBack()
+
+        awaitRoute("browse")
+        assertExistsWhenShown("By Composer")
+        ui.waitUntil(timeoutMillis = SELECTION_TIMEOUT_MS) { selectedNavItems(NAV_RAIL_TAG, "Browse") == 1 }
+    }
+
     private fun VglsUiTest.navItems(container: String, label: String): Int =
         ui.onAllNodes(hasText(label) and hasAnyAncestor(hasTestTag(container))).fetchSemanticsNodes().size
 
@@ -75,10 +109,6 @@ class ShellNavigationTest {
     }
 
     private companion object {
-        /** SAGE's navigation scaffold tags its bottom bar and rail with these. */
-        const val NAV_BAR = "sage-nav-bar"
-        const val NAV_RAIL = "sage-nav-rail"
-
         val COMPACT_WIDTH = 400.dp
         val WIDE_WIDTH = 1024.dp
         val WINDOW_HEIGHT = 480.dp

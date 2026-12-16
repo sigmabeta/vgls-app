@@ -136,6 +136,7 @@ val harnessDependencies: KotlinDependencyHandler.() -> Unit = {
     implementation(libs.sage.common.ui.strings)
     implementation(libs.sage.common.ui.perfCompose)
     implementation(libs.sage.common.ui.components)
+    implementation(libs.sage.common.ui.navScaffold)
     // The list every list screen draws, for the Home opening spec.
     implementation(libs.sage.common.ui.listScreens)
     implementation(libs.sage.common.list)

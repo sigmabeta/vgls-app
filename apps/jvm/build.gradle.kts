@@ -209,7 +209,6 @@ dependencies {
 
     // --- Voyager navigation ---
     implementation(libs.voyager.navigator)
-    implementation(libs.voyager.transitions)
 
     // --- Ktor (VGLS API) + kotlinx ---
     implementation(libs.ktor.client.core)

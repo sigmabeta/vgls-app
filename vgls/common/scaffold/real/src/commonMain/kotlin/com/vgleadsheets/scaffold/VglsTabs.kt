@@ -3,6 +3,7 @@ package com.vgleadsheets.scaffold
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import cafe.adriel.voyager.core.screen.Screen
@@ -97,7 +98,7 @@ internal val LocalNavViewModel = staticCompositionLocalOf<NavViewModel?> { null 
  * Whether the app's chrome is hidden, as the viewer asks through `SageEvent.HideUiChrome` and every
  * screen undoes through `SageEvent.ShowUiChrome`. Only the viewer acts on it (see `ViewerChrome`).
  */
-internal val LocalUiChromeHidden = staticCompositionLocalOf { false }
+internal val LocalUiChromeHidden = compositionLocalOf { false }
 
 /**
  * Attaches the shell's navigator to the app's navigation view model while the calling screen is

@@ -82,7 +82,7 @@ class ViewerViewModel(
     private var buttonVisibilityTimer: Job? = null
     private var historyTimer: Job? = null
 
-    /** Between Resume and Pause: the title and the play history are only sent then. */
+    /** Between Resume and Pause: the play history is only recorded then. */
     private var isResumed = false
 
     /** In a Setlist, where the reader is; read and written on the main thread. */
