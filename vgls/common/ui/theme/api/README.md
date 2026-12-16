@@ -1,0 +1,23 @@
+# `:vgls:common:ui:theme:api`
+
+> The app theme: colour schemes, Sheet paper colours, typography and Android XML theme resources.
+
+## Contents
+
+- `AppTheme(darkTheme: Boolean?)`: the Compose theme, following the system when `darkTheme` is null,
+  with `VglsLight`, `VglsDark` and `VglsMenu` schemes.
+- `AppThemeMenu`: the menu-specific theme treatment.
+- `LocalSheetColorMode` and `paperColor` / `contentColor` / `contentColorFilter`: map the light, dark
+  and gentle Sheet colour modes onto page colour and ink colour, used by the Sheet renderer and PDF
+  preview.
+- `vglsTypography(brand: Boolean)`: the app's type scale built on SAGE's typography, using the
+  MuseJazz brand face when requested.
+- Android XML themes/colours in `androidMain` resources for the activity window before Compose draws.
+
+## Module facts
+
+- **Plugins:** `sage.kmp` + `sage.compose.kmp` (Android resources enabled); **Targets:** Android +
+  JVM; **Source sets:** `commonMain`, `androidMain` and `jvmTest`.
+- **Dependencies:** `api` on `:vgls:common:model:api`; implementation on `:vgls:common:ui:fonts:real`
+  and SAGE's typography; `androidMain` adds Material and preview tooling.
+- **Tests:** `TypographyTest` pins every typography slot so an unintended scale change is caught.
