@@ -133,7 +133,8 @@ data class State(
 
     private fun State.ctaSection(stringProvider: StringProvider) = composer.sectionWithStandardErrorAndLoading(
         sectionName = SECTION_NAME_CTA,
-        loadingItemCount = 0,
+        loadingType = LoadingType.CTA,
+        loadingItemCount = 2,
         loadingWithHeader = false,
     ) {
         listOf(

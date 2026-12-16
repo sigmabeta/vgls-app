@@ -82,7 +82,8 @@ data class State(
     @Suppress("MagicNumber")
     private fun ctaSection(stringProvider: StringProvider) = game.sectionWithStandardErrorAndLoading(
         sectionName = SECTION_NAME_CTA,
-        loadingItemCount = 0,
+        loadingType = LoadingType.CTA,
+        loadingItemCount = 2,
         loadingWithHeader = false,
         content = {
             listOf(
