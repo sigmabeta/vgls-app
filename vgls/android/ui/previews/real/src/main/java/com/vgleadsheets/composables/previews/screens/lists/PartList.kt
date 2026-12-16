@@ -7,13 +7,13 @@ import com.vgleadsheets.composables.previews.ListScreenPreview
 import net.sigmabeta.sage.list.WidthClass
 import com.vgleadsheets.model.Part
 import com.vgleadsheets.remaster.parts.State
-import com.vgleadsheets.scaffold.currentWindowWidthClassSynthetic
+import net.sigmabeta.sage.ui.list.currentWindowWidthClass
 
 @DevicePreviews
 @Composable
 internal fun PartList(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = songScreenState()
 

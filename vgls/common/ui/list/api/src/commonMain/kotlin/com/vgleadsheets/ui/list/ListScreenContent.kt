@@ -2,7 +2,6 @@ package com.vgleadsheets.ui.list
 
 import com.vgleadsheets.composables.Dimensions
 
-import com.vgleadsheets.composables.DeviceBackHandler
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -12,7 +11,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import net.sigmabeta.sage.ui.composables.Content
 import com.vgleadsheets.viewmodel.list.VglsListViewModel
 import net.sigmabeta.sage.appcomm.ActionSink
-import net.sigmabeta.sage.appcomm.SageAction
 import net.sigmabeta.sage.ui.voyager.ScreenLifecycleEffect
 import net.sigmabeta.sage.components.ListModel
 import net.sigmabeta.sage.list.ListStateActual
@@ -27,7 +25,7 @@ import net.sigmabeta.sage.ui.perf.WithMeasurementScreen
 
 /**
  * Renders a [VglsListViewModel]'s [VglsListViewModel.uiStateActual] as a list or grid
- * (by column count, via [AdaptiveListScreen]), wiring Resume/Pause/DeviceBack. Shared by every
+ * (by column count, via [AdaptiveListScreen]), wiring Resume/Pause. Shared by every
  * per-feature nav entry — the replacement for the old generic `listScreenEntry` that resolved a
  * single `ListViewModel` shell per destination via `BrainProvider`.
  */
@@ -44,8 +42,6 @@ fun ListScreenContent(
         DURATION_THRESHOLD_ERROR_SCREEN_DEVICE,
     ) {
         ScreenLifecycleEffect(viewModel)
-
-        DeviceBackHandler(true) { viewModel.sendAction(SageAction.DeviceBack) }
 
         val state by viewModel.uiStateActual.collectAsStateWithLifecycle()
         val showDebug by viewModel.showDebug.collectAsStateWithLifecycle()

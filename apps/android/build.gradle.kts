@@ -489,7 +489,6 @@ dependencies {
     implementation(projects.vgls.common.licenses.real)
     implementation(projects.vgls.common.viewmodel.base.real)
     implementation(projects.features.topbar.real)
-    implementation(projects.features.navbar.real)
     // WorkManager: VglsApplication provides a Configuration + VglsWorkerFactory (formerly via hilt-work).
     implementation(libs.androidx.work.manager)
 

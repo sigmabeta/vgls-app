@@ -9,14 +9,14 @@ import net.sigmabeta.sage.list.WidthClass
 import com.vgleadsheets.model.generator.FakeModelGenerator
 import net.sigmabeta.sage.ui.StringGenerator
 import com.vgleadsheets.remaster.games.detail.State
-import com.vgleadsheets.scaffold.currentWindowWidthClassSynthetic
+import net.sigmabeta.sage.ui.list.currentWindowWidthClass
 import java.util.Random
 
 @DevicePreviews
 @Composable
 internal fun GameDetail(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = gameScreenState()
 
@@ -31,7 +31,7 @@ internal fun GameDetail(
 @Composable
 internal fun GameDetailLoading(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = gameScreenLoadingState()
 

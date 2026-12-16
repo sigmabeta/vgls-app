@@ -9,14 +9,14 @@ import net.sigmabeta.sage.list.WidthClass
 import com.vgleadsheets.model.generator.FakeModelGenerator
 import net.sigmabeta.sage.ui.StringGenerator
 import com.vgleadsheets.remaster.tags.values.State
-import com.vgleadsheets.scaffold.currentWindowWidthClassSynthetic
+import net.sigmabeta.sage.ui.list.currentWindowWidthClass
 import java.util.Random
 
 @DevicePreviews
 @Composable
 internal fun TagValueList(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = tagValueScreenState()
 
@@ -31,7 +31,7 @@ internal fun TagValueList(
 @Composable
 internal fun TagValueListLoading(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = loadingScreenState()
 

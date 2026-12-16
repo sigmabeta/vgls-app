@@ -9,14 +9,14 @@ import net.sigmabeta.sage.list.WidthClass
 import com.vgleadsheets.model.generator.FakeModelGenerator
 import net.sigmabeta.sage.ui.StringGenerator
 import com.vgleadsheets.remaster.offline.content.State
-import com.vgleadsheets.scaffold.currentWindowWidthClassSynthetic
+import net.sigmabeta.sage.ui.list.currentWindowWidthClass
 import java.util.Random
 
 @DevicePreviews
 @Composable
 internal fun OfflineContentList(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = offlineContentScreenState()
     ListScreenPreview(
@@ -30,7 +30,7 @@ internal fun OfflineContentList(
 @Composable
 internal fun OfflineContentListLoading(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = offlineContentScreenLoadingState()
     ListScreenPreview(

@@ -4,15 +4,14 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import net.sigmabeta.sage.appcomm.LCE
-import com.vgleadsheets.bottombar.NavBarVisibility
 import net.sigmabeta.sage.testing.screenshot.DevicePreviews
 import com.vgleadsheets.composables.previews.ScreenPreview
 import net.sigmabeta.sage.list.WidthClass
 import com.vgleadsheets.model.Part
 import com.vgleadsheets.model.generator.FakeModelGenerator
 import net.sigmabeta.sage.ui.StringGenerator
-import com.vgleadsheets.scaffold.currentWindowWidthClassSynthetic
-import com.vgleadsheets.topbar.TopBarVisibility
+import net.sigmabeta.sage.ui.list.currentWindowWidthClass
+import net.sigmabeta.sage.ui.navscaffold.ShellChrome
 import com.vgleadsheets.ui.viewer.ViewerScreen
 import com.vgleadsheets.ui.viewer.ViewerState
 import java.util.Random
@@ -21,15 +20,14 @@ import java.util.Random
 @Composable
 internal fun Viewer(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = viewerScreenState()
 
     ScreenPreview(
         darkTheme = darkTheme,
         syntheticWidthClass = syntheticWidthClass,
-        topBarVisibility = TopBarVisibility.HIDDEN,
-        navBarVisibility = NavBarVisibility.HIDDEN,
+        chrome = ShellChrome(showTopBar = false, showNavBar = false),
     ) {
         ViewerContent(screenState)
     }
@@ -39,15 +37,14 @@ internal fun Viewer(
 @Composable
 internal fun ViewerLoading(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = loadingScreenState()
 
     ScreenPreview(
         darkTheme = darkTheme,
         syntheticWidthClass = syntheticWidthClass,
-        topBarVisibility = TopBarVisibility.HIDDEN,
-        navBarVisibility = NavBarVisibility.HIDDEN,
+        chrome = ShellChrome(showTopBar = false, showNavBar = false),
     ) {
         ViewerContent(screenState)
     }
@@ -57,7 +54,7 @@ internal fun ViewerLoading(
 @Composable
 internal fun ViewerWithChrome(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = viewerScreenState()
 
@@ -73,7 +70,7 @@ internal fun ViewerWithChrome(
 @Composable
 internal fun ViewerLoadingWithChrome(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = loadingScreenState()
 

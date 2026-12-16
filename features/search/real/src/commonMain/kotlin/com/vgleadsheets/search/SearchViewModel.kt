@@ -122,7 +122,6 @@ class SearchViewModel(
 
     private fun onResume() {
         emitEvent(SageEvent.ShowUiChrome)
-        emitEvent(SageEvent.HideTopBar)
     }
 
     private fun startSearch(query: String) {

@@ -22,11 +22,15 @@ import com.vgleadsheets.pdf.LocalSheetDecoderSource
 import com.vgleadsheets.strings.VglsStringId
 import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.consumeAsFlow
-import net.sigmabeta.sage.ui.perf.LocalLogger
+import net.sigmabeta.sage.ui.desktopwindow.BackKeyHandler
 import net.sigmabeta.sage.ui.desktopwindow.OpenUrlResult
 import net.sigmabeta.sage.ui.desktopwindow.openUrl
 import net.sigmabeta.sage.ui.desktopwindow.rememberPersistedWindowState
+import net.sigmabeta.sage.ui.perf.LocalLogger
+import net.sigmabeta.sage.ui.tabshell.DesktopShellPlatformBack
+import net.sigmabeta.sage.ui.tabshell.LocalShellPlatformBack
 
 /**
  * Compose Multiplatform entry point for the desktop target. Calls the same [RemasterAppUi] the
@@ -36,6 +40,10 @@ import net.sigmabeta.sage.ui.desktopwindow.rememberPersistedWindowState
  * decoder), registered as the process singleton before the first composition.
  */
 fun runDesktop(graph: JvmVglsGraph, args: Array<String> = emptyArray()) = application {
+    val backKeyEvents = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
+    val backKeyHandler = remember(backKeyEvents) { BackKeyHandler { backKeyEvents.tryEmit(Unit) } }
+    val platformBack = remember(backKeyEvents) { DesktopShellPlatformBack(backKeyEvents) }
+
     // Mirror android's ImagesModule: make the graph's PDF ImageLoader the singleton the shared UI's
     // AsyncImage/rememberAsyncImagePainter pick up. Set before any sheet composes.
     SingletonImageLoader.setSafe { graph.imageLoader }
@@ -45,15 +53,19 @@ fun runDesktop(graph: JvmVglsGraph, args: Array<String> = emptyArray()) = applic
         // Source the OS window title from the single string source (app_name), same as Android's
         // manifest android:label — not a hand-typed literal that can drift out of sync.
         title = graph.stringProvider.getString(VglsStringId.APP_NAME),
+        onKeyEvent = backKeyHandler::onKeyEvent,
     ) {
         graph.windowFocus.TrackWindowFocus()
+        // A KeyUp can be delivered to another window after focus loss, so held keys are forgotten as
+        // soon as this window is unfocused.
+        backKeyHandler.TrackWindowFocus()
 
         // AppTheme is applied inside RemasterAppUi so the persisted theme choice (read from the
         // shell's AppUiViewModel) picks the color scheme.
         //
         // The Compose Window has no ViewModelStoreOwner; provide one at the root so the shell's
-        // chrome VMs (NavViewModel/TopBar/NavBar via metroViewModel) resolve. Per-screen stores
-        // are handled inside RemasterAppUi (WithPerScreenViewModelStore from :common:ui:voyager).
+        // chrome VMs (NavViewModel/TopBar via metroViewModel) resolve. The tab shell keeps a
+        // view-model store for each pushed screen.
         val rootStoreOwner = remember {
             object : ViewModelStoreOwner {
                 override val viewModelStore = ViewModelStore()
@@ -63,6 +75,7 @@ fun runDesktop(graph: JvmVglsGraph, args: Array<String> = emptyArray()) = applic
             LocalMetroViewModelFactory provides graph.metroViewModelFactory,
             LocalViewModelStoreOwner provides rootStoreOwner,
             LocalSheetDecoderSource provides graph.sheetDecoderSource,
+            LocalShellPlatformBack provides platformBack,
         ) {
             ProvideVglsRenderers(graph.stringProvider) {
             CompositionLocalProvider(LocalLogger provides graph.hatchet) {

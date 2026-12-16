@@ -138,7 +138,6 @@ include(
     ":features:setlists:real",
     ":features:home:real",
     ":features:menu:real",
-    ":features:navbar:real",
     ":features:offline:content:real",
     ":features:offline:updates:real",
     ":features:parts:real",

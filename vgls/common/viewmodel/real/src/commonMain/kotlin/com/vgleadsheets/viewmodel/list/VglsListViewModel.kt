@@ -7,8 +7,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import net.sigmabeta.sage.appcomm.EventDispatcher
@@ -30,9 +28,7 @@ import net.sigmabeta.sage.logging.Hatchet
  * chrome run through one app-wide [EventDispatcher], so this class forwards [uiEvents] to it. The
  * forwarder is started before the first event is sent, so none is dropped for lack of a collector.
  *
- * Screens send [SageAction.Resume] for every new title, and SAGE's base passes only the first one of a
- * foreground entry. The title therefore follows the state here: while the screen is in the foreground,
- * each new title is sent as a [SageEvent.UpdateTitle].
+ * The screen reads its title from [uiStateActual] and reports it to the app's top bar itself.
  */
 abstract class VglsListViewModel<StateType : ListState> :
     ListViewModel<StateType>(),
@@ -72,7 +68,7 @@ abstract class VglsListViewModel<StateType : ListState> :
         }
     }
 
-    private var titleJob: Job? = null
+    private var isForeground = false
 
     protected open fun handleEvent(event: SageEvent) {}
 
@@ -116,32 +112,16 @@ abstract class VglsListViewModel<StateType : ListState> :
     }
 
     private fun onResume() {
-        if (titleJob != null) return
+        if (isForeground) return
+        isForeground = true
 
         eventDispatcher.addEventSink(this)
         emitEvent(SageEvent.ShowUiChrome)
-        titleJob = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            uiStateActual
-                .map { it.title }
-                .filter { it.title != null }
-                .distinctUntilChanged()
-                .collect { title ->
-                    emitEvent(
-                        SageEvent.UpdateTitle(
-                            title = title.title,
-                            subtitle = title.subtitle,
-                            shouldShowBack = title.shouldShowBack,
-                            source = this@VglsListViewModel.javaClass.simpleName,
-                        )
-                    )
-                }
-        }
     }
 
     private fun onPause() {
         eventDispatcher.removeEventSink(this)
-        titleJob?.cancel()
-        titleJob = null
+        isForeground = false
     }
 
     protected fun <ListType, ReturnType> Flow<List<ListType>>.mapList(

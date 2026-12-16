@@ -38,28 +38,21 @@ class VglsListViewModelTest {
         dispatchers = SageDispatchers(dispatcher, dispatcher, dispatcher, dispatcher),
     )
 
-    private fun TitledViewModel.chromeAndTitles() =
-        bus.sent.filter { it is SageEvent.ShowUiChrome || it is SageEvent.UpdateTitle }
-
-    private fun titles(vararg titles: String) =
-        titles.map { SageEvent.UpdateTitle(title = it, source = "TitledViewModel") }
+    private fun TitledViewModel.chromeEvents() = bus.sent.filter { it is SageEvent.ShowUiChrome }
 
     @Test
-    fun `resume shows the chrome and the title`() = runTest(dispatcher) {
+    fun `resume shows the chrome and listens on the bus`() = runTest(dispatcher) {
         val viewModel = viewModel()
 
         viewModel.sendAction(SageAction.Resume)
         advanceUntilIdle()
 
-        assertEquals(
-            listOf<SageEvent>(SageEvent.ShowUiChrome) + titles("First"),
-            viewModel.chromeAndTitles(),
-        )
+        assertEquals(listOf<SageEvent>(SageEvent.ShowUiChrome), viewModel.chromeEvents())
         assertEquals(listOf<Any>(viewModel), viewModel.bus.sinks)
     }
 
     @Test
-    fun `repeated resumes do not repeat the chrome or the title`() = runTest(dispatcher) {
+    fun `repeated resumes do not repeat the chrome`() = runTest(dispatcher) {
         val viewModel = viewModel()
 
         viewModel.sendAction(SageAction.Resume)
@@ -67,33 +60,27 @@ class VglsListViewModelTest {
         viewModel.sendAction(SageAction.Resume)
         advanceUntilIdle()
 
-        assertEquals(
-            listOf<SageEvent>(SageEvent.ShowUiChrome) + titles("First"),
-            viewModel.chromeAndTitles(),
-        )
+        assertEquals(listOf<SageEvent>(SageEvent.ShowUiChrome), viewModel.chromeEvents())
         assertEquals(listOf<SageAction>(SageAction.Resume), viewModel.handled)
     }
 
     @Test
-    fun `a new title is sent once while the screen stays in the foreground`() = runTest(dispatcher) {
+    fun `the title is not sent on the bus`() = runTest(dispatcher) {
         val viewModel = viewModel()
+        // The screen reads the title from the state it renders.
+        val rendered = viewModel.uiStateActual
         viewModel.sendAction(SageAction.Resume)
         advanceUntilIdle()
 
         viewModel.retitle("Second")
         advanceUntilIdle()
-        // The list screen sends a Resume for every new title.
-        viewModel.sendAction(SageAction.Resume)
-        advanceUntilIdle()
 
-        assertEquals(
-            listOf<SageEvent>(SageEvent.ShowUiChrome) + titles("First", "Second"),
-            viewModel.chromeAndTitles(),
-        )
+        assertTrue(viewModel.bus.sent.none { it is SageEvent.UpdateTitle })
+        assertEquals("Second", rendered.value.title.title)
     }
 
     @Test
-    fun `a pause stops title updates and the next resume shows the screen again`() = runTest(dispatcher) {
+    fun `a pause stops listening and the next resume shows the chrome again`() = runTest(dispatcher) {
         val viewModel = viewModel()
         viewModel.sendAction(SageAction.Resume)
         advanceUntilIdle()
@@ -102,17 +89,12 @@ class VglsListViewModelTest {
         advanceUntilIdle()
         assertTrue(viewModel.bus.sinks.isEmpty())
 
-        viewModel.retitle("Second")
-        advanceUntilIdle()
-        assertEquals(listOf<SageEvent>(SageEvent.ShowUiChrome) + titles("First"), viewModel.chromeAndTitles())
-
         viewModel.sendAction(SageAction.Resume)
         advanceUntilIdle()
 
         assertEquals(
-            listOf<SageEvent>(SageEvent.ShowUiChrome) + titles("First") +
-                listOf<SageEvent>(SageEvent.ShowUiChrome) + titles("Second"),
-            viewModel.chromeAndTitles(),
+            listOf<SageEvent>(SageEvent.ShowUiChrome, SageEvent.ShowUiChrome),
+            viewModel.chromeEvents(),
         )
         assertEquals(listOf<Any>(viewModel), viewModel.bus.sinks)
     }

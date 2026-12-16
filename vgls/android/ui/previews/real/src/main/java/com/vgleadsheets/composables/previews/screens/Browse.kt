@@ -5,7 +5,7 @@ import androidx.compose.runtime.Composable
 import net.sigmabeta.sage.testing.screenshot.DevicePreviews
 import com.vgleadsheets.composables.previews.ListScreenPreview
 import com.vgleadsheets.remaster.browse.State
-import com.vgleadsheets.scaffold.currentWindowWidthClassSynthetic
+import net.sigmabeta.sage.ui.list.currentWindowWidthClass
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.list.WidthClass
 import net.sigmabeta.sage.ui.StringProvider
@@ -15,7 +15,7 @@ import com.vgleadsheets.strings.rememberVglsStringProvider
 @Composable
 internal fun BrowseScreen(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val stringProvider = rememberVglsStringProvider()
     val screenState = browseScreenState(stringProvider)
@@ -30,7 +30,7 @@ internal fun BrowseScreen(
 @Composable
 internal fun BrowseScreenLoading(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    syntheticWidthClass: WidthClass = currentWindowWidthClassSynthetic(),
+    syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = browseScreenLoadingState()
     ListScreenPreview(

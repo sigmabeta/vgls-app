@@ -43,6 +43,7 @@ import coil3.annotation.DelicateCoilApi
 import com.vgleadsheets.model.Part
 import com.vgleadsheets.model.Song
 import com.vgleadsheets.nav.Destination
+import com.vgleadsheets.nav.NavViewModel
 import com.vgleadsheets.pdf.LocalSheetDecoderSource
 import com.vgleadsheets.remaster.home.HomeViewModel
 import com.vgleadsheets.ui.viewer.ViewerTags
@@ -138,12 +139,20 @@ class VglsUiTest internal constructor(
     internal var homeViewModel: HomeViewModel? = null
         private set
 
-    /** The graph's ViewModels, with Home's and the viewer's recorded as they are created. */
+    /** The shell's navigation ViewModel, once the shell has opened, so a spec can open a link. */
+    @Volatile
+    internal var navViewModel: NavViewModel? = null
+        private set
+
+    /** The graph's ViewModels, with Home's, the shell's and the viewer's recorded as they are created. */
     override val viewModelFactory: MetroViewModelFactory = SageMetroViewModelFactory(
-        viewModelProviders = graph.viewModelProviders + (
+        viewModelProviders = graph.viewModelProviders + mapOf(
             HomeViewModel::class to {
                 (graph.viewModelProviders.getValue(HomeViewModel::class)() as HomeViewModel).also { homeViewModel = it }
-            }
+            },
+            NavViewModel::class to {
+                (graph.viewModelProviders.getValue(NavViewModel::class)() as NavViewModel).also { navViewModel = it }
+            },
         ),
         assistedFactoryProviders = graph.assistedFactoryProviders,
         manualAssistedFactoryProviders = graph.manualAssistedFactoryProviders + (
@@ -398,6 +407,34 @@ class VglsUiTest internal constructor(
         eventually("$route is open") { currentRoute == route }
         compose.waitForIdle()
         waitForContent(ADD_TO_SETLIST)
+    }
+
+    /** Waits until the shell reports it is showing [route]. */
+    fun awaitRoute(route: String) {
+        eventually("$route is open") { currentRoute == route }
+        compose.waitForIdle()
+    }
+
+    /**
+     * Opens [text] as an external link does, on the main thread, and returns whether it was a known
+     * link. The shell must be up first: the link goes straight to its attached navigator.
+     */
+    fun openLink(text: String): Boolean {
+        var opened = false
+        compose.runOnUiThread {
+            opened = checkNotNull(navViewModel) { "The shell's NavViewModel is not open yet" }.openLink(text)
+        }
+        compose.waitForIdle()
+        return opened
+    }
+
+    /** Goes back as a screen's own Back does: a `NavigateBack` on the app's event bus. */
+    fun goBack() {
+        compose.runOnUiThread {
+            graph.eventDispatcher.sendEvent(SageEvent.NavigateBack(source = "uitest"))
+        }
+        compose.waitForIdle()
+        pauseForObservation()
     }
 
     /**

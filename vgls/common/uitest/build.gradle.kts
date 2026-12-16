@@ -84,7 +84,6 @@ val harnessDependencies: KotlinDependencyHandler.() -> Unit = {
     implementation(projects.features.updates.real)
     implementation(projects.features.viewer.real)
     implementation(projects.features.topbar.real)
-    implementation(projects.features.navbar.real)
 
     // --- The data layer, over the fake API ---
     implementation(projects.vgls.common.repository.api)
@@ -137,6 +136,7 @@ val harnessDependencies: KotlinDependencyHandler.() -> Unit = {
     implementation(libs.sage.common.ui.strings)
     implementation(libs.sage.common.ui.perfCompose)
     implementation(libs.sage.common.ui.components)
+    implementation(libs.sage.common.ui.navScaffold)
     // The list every list screen draws, for the Home opening spec.
     implementation(libs.sage.common.ui.listScreens)
     implementation(libs.sage.common.list)
