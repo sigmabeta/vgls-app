@@ -4,10 +4,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import net.sigmabeta.sage.appcomm.ActionSink
-import net.sigmabeta.sage.components.SheetPageListModel
 import com.vgleadsheets.composables.subs.CrossfadeSheet
 import com.vgleadsheets.images.LoadingIndicatorConfig
+import com.vgleadsheets.strings.VglsStringId
+import net.sigmabeta.sage.appcomm.ActionSink
+import net.sigmabeta.sage.components.SheetPageListModel
+import net.sigmabeta.sage.ui.composables.text
 
 @Composable
 fun SheetPageItem(
@@ -17,7 +19,10 @@ fun SheetPageItem(
     modifier: Modifier,
     padding: PaddingValues,
 ) {
-    val contentDescription = "${model.title} from ${model.gameName}, page ${model.pageNumber + 1}"
+    val contentDescription = VglsStringId.ACCY_CDESC_VIEWER_PAGE.text(
+        VglsStringId.ACCY_CDESC_VIEWER_SHEET.text(model.title, model.gameName),
+        (model.pageNumber + 1).toString(),
+    )
 
     CrossfadeSheet(
         pdfConfigById = model.pdfConfigById,

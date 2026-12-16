@@ -91,7 +91,7 @@ data class State(
             )
         } else {
             SingleTextListModel(
-                name = "Run offline download job",
+                name = stringProvider.getString(VglsStringId.SETTINGS_LABEL_DEBUG_RUN_OFFLINE_DOWNLOAD),
                 clickAction = Action.RunOfflineDownloadClicked,
             )
         }

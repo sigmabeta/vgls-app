@@ -162,6 +162,7 @@
     <string name="settings_label_debug_generate_records_legacy">Generate user history records (Legacy)</string>
     <string name="settings_label_debug_migrate_records">Migrate user history records</string>
     <string name="settings_label_debug_restart">Restart App</string>
+    <string name="settings_label_debug_run_offline_download">Run offline download job</string>
     <string name="settings_label_offline_updates">Offline Update History</string>
     <string name="settings_caption_clear_usage">Reset your play count history and suggestions</string>
     <string name="settings_caption_clear_sheets">Try this if app can't load sheets</string>
