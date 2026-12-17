@@ -1,12 +1,10 @@
 package com.vgleadsheets.composables.previews
 
 import androidx.compose.runtime.Composable
-import com.vgleadsheets.strings.VglsStringId
 import com.vgleadsheets.strings.generated.resources.Res
 import com.vgleadsheets.strings.generated.resources.allStringResources
+import com.vgleadsheets.strings.vglsStringIds
 import net.sigmabeta.sage.testing.screenshot.rememberPreviewStringProvider
-import net.sigmabeta.sage.ui.SageComponentStringId
-import net.sigmabeta.sage.ui.SageStringId
 import net.sigmabeta.sage.ui.StringProvider
 import net.sigmabeta.sage.ui.stringResourceKey
 import org.jetbrains.compose.resources.stringResource
@@ -22,15 +20,13 @@ import org.jetbrains.compose.resources.stringResource
  * never reach here; they preload via [com.vgleadsheets.strings.loadVglsStrings].
  */
 @Composable
-fun rememberVglsStringProvider(): StringProvider {
-    val ids: List<SageStringId> = VglsStringId.entries + SageComponentStringId.entries
-    return rememberPreviewStringProvider(
+fun rememberVglsStringProvider(): StringProvider =
+    rememberPreviewStringProvider(
         probePath = SENTINEL_RESOURCE_PATH,
-        ids = ids,
+        ids = vglsStringIds,
     ) { id ->
         stringResource(Res.allStringResources.getValue(id.stringResourceKey()))
     }
-}
 
 /** Single .cvr we probe before composition decides which provider to install. */
 private const val SENTINEL_RESOURCE_PATH =

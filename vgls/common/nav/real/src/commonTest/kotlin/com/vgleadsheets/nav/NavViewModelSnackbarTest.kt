@@ -60,7 +60,7 @@ class NavViewModelSnackbarTest {
             },
             hatchet = RecordingHatchet(),
             analytics = FakeAnalytics(),
-            eventDispatcher = RecordingEventDispatcher(),
+            eventDispatcher = NoopEventDispatcher(),
             notifManager = createNotifManager(FakeStorage(), backgroundScope, RecordingHatchet()),
             updateManager = FakeUpdateManager(),
             debugSettingsManager = debugSettingsManager,
@@ -119,7 +119,7 @@ class NavViewModelSnackbarTest {
     }
 }
 
-private class RecordingEventDispatcher : EventDispatcher {
+private class NoopEventDispatcher : EventDispatcher {
     override val sendEvent: (SageEvent) -> Unit = {}
 
     override fun addEventSink(sink: EventSink) = Unit

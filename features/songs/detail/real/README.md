@@ -1,4 +1,4 @@
-# `:features:songs/detail:real`
+# `:features:songs:detail:real`
 
 > The Song detail screen: metadata, Sheet preview, favourite/offline/setlist/YouTube actions and
 > related links.

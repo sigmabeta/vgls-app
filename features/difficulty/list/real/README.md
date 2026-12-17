@@ -1,4 +1,4 @@
-# `:features:difficulty/list:real`
+# `:features:difficulty:list:real`
 
 > The Difficulty list: the catalog's difficulty tag keys.
 

@@ -1,4 +1,4 @@
-# `:vgls:android:storage/common:di`
+# `:vgls:android:storage:common:di`
 
 > The Android binding for SAGE's general `Storage` over Preferences DataStore.
 

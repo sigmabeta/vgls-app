@@ -1,4 +1,4 @@
-# `:features:games/detail:real`
+# `:features:games:detail:real`
 
 > The Game detail screen: a game's songs and composers, with favourite and offline controls.
 

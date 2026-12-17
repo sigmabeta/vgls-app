@@ -1,4 +1,4 @@
-# `:vgls:common/settings:part:real`
+# `:vgls:common:settings:part:real`
 
 > The persisted selected part (the musician's instrument).
 

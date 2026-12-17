@@ -1,4 +1,4 @@
-# `:features:games/list:real`
+# `:features:games:list:real`
 
 > The paged Game list.
 

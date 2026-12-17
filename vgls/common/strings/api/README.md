@@ -7,9 +7,11 @@
 
 - `VglsStringId`: a `@Serializable` enum of the app's string ids (about 240), each named for its
   usage rather than its English text.
+- `vglsStringIds`: the full list of ids the app loads — `VglsStringId.entries` plus SAGE's
+  `SageComponentStringId.entries` — shared by the loader, the preview string provider and its test.
 - `loadVglsStrings()`: reads the module's single `strings.xml` Compose resources through SAGE's
-  `loadStringTable` and maps each id (lowercased enum name) and SAGE's `SageComponentStringId` into
-  a `StringProvider`.
+  `loadStringTable` and maps every id in `vglsStringIds` (lowercased enum name) into a
+  `StringProvider`.
 - `Throwable.imageLoadErrorStringId()`: maps SAGE network/HTTP exceptions to the matching
   `ERROR_IMAGE_*` id for image failures.
 
@@ -27,6 +29,6 @@ only consumer that may depend on SAGE's screenshot harness.
 - **Dependencies:** SAGE's UI strings and connectivity modules (`api`), SAGE's string-resources
   module, JetBrains Compose resources, kotlinx-serialization-core.
 - **Tests:** `VglsStringsTest` (`jvmTest`) asserts through SAGE's `assertStringTableCovers` that the
-  loaded table has non-blank text for every `VglsStringId` and `SageComponentStringId`; strings are
+  loaded table has non-blank text for every id in `vglsStringIds`; strings are
   also rendered and asserted through the UI specs in `:vgls:common:uitest` and the screenshots in
   `:vgls:android:ui:previews:real`.

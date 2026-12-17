@@ -10,6 +10,12 @@
   content.
 - `SectionHeader`, `SheetPageCard`, `SheetPageItem`, `SinglePageCard`: the list and page-card
   composables used by detail and list screens, with `Dimensions.marginSide = 16.dp`.
+- `CrossfadeSheet`: crossfades placeholder → loaded page → error; pins that the page label is shown
+  once so accessibility does not announce duplicates.
+- `PdfThumbnail`, `PlaceholderSheet`, `ReportFirstContent`: renderer integration and first-content
+  reporting for lists.
+- Preview support: `PreviewSheet`, `FakeBitmapDisplayer`, `PdfDisplayer` and preview files, plus a
+  Compose drawable blank staff.
 
 ## Why `SectionHeader` overrides SAGE's built-in renderer
 
@@ -24,12 +30,6 @@ renderer suite (the bordered header was retained rather than replaced by the bui
 the goldens pin it; `SectionHeader` remains the only app-local replacement of a built-in SAGE
 renderer. If SAGE later supports a bordered header variant, the app should use it and delete this
 override.
-- `CrossfadeSheet`: crossfades placeholder → loaded page → error; pins that the page label is shown
-  once so accessibility does not announce duplicates.
-- `PdfThumbnail`, `PlaceholderSheet`, `ReportFirstContent`: renderer integration and first-content
-  reporting for lists.
-- Preview support: `PreviewSheet`, `FakeBitmapDisplayer`, `PdfDisplayer` and preview files, plus a
-  Compose drawable blank staff.
 
 Every feature screen and the shell render through these components; `LocalSheetDecoderSource`
 (`:vgls:common:pdf:api`) supplies decoding.

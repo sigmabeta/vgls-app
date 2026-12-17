@@ -1,4 +1,4 @@
-# `:features:composers/detail:real`
+# `:features:composers:detail:real`
 
 > The Composer detail screen: a composer's catalogue, photo attribution and favourite/offline
 > controls.

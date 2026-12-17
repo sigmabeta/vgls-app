@@ -1,4 +1,4 @@
-# `:features:composers/list:real`
+# `:features:composers:list:real`
 
 > The paged Composer list.
 
