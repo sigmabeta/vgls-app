@@ -1,5 +1,6 @@
 package com.vgleadsheets.remaster.setlists
 
+import androidx.lifecycle.viewModelScope
 import com.vgleadsheets.analytics.VglsAnalytics
 import com.vgleadsheets.analytics.VglsAnalyticsScreen
 import com.vgleadsheets.model.setlist.Setlist
@@ -71,7 +72,7 @@ class SetlistViewModel(
     }
 
     private fun persist(command: SetlistEditCommand) {
-        scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
+        viewModelScope.launch(dispatchers.disk) {
             when (command) {
                 is SetlistEditCommand.Rename -> setlistRepository.rename(idArg, command.name)
 
@@ -106,7 +107,7 @@ class SetlistViewModel(
     }
 
     private fun onOfflineAction(action: SetlistOfflineAction) {
-        scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
+        viewModelScope.launch(dispatchers.disk) {
             when (action) {
                 SetlistOfflineAction.DownloadClicked -> {
                     setlistOfflineKeeper.keep(idArg)

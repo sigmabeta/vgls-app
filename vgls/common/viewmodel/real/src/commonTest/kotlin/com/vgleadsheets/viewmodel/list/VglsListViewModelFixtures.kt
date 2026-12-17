@@ -3,7 +3,6 @@ package com.vgleadsheets.viewmodel.list
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Runnable
-import kotlinx.coroutines.flow.SharedFlow
 import net.sigmabeta.sage.analytics.AnalyticsScreen
 import net.sigmabeta.sage.analytics.AnalyticsScreenId
 import net.sigmabeta.sage.appcomm.EventDispatcher
@@ -77,7 +76,6 @@ class TitledViewModel(
     val bus: RecordingEventDispatcher = RecordingEventDispatcher(),
 ) : VglsListViewModel<TitledState>() {
     override val eventDispatcher: EventDispatcher = bus
-    override val derivationDispatcher: CoroutineDispatcher = dispatchers.computation
     override val stringProvider: StringProvider = FakeStringProvider.ids()
     override val hatchet: Hatchet = RecordingHatchet()
     override val analytics = FakeAnalytics()

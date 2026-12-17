@@ -1,5 +1,6 @@
 package com.vgleadsheets.remaster.composers.detail
 
+import androidx.lifecycle.viewModelScope
 import com.vgleadsheets.analytics.VglsAnalytics
 import com.vgleadsheets.analytics.VglsAnalyticsScreen
 import com.vgleadsheets.appcomm.VglsEvent
@@ -156,7 +157,7 @@ class ComposerDetailViewModel(
         if (composer !is LCE.Content) return
 
         updateIsFavorite(LCE.Loading(LOAD_OPERATION_IS_FAVORITE))
-        scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
+        viewModelScope.launch(dispatchers.disk) {
             favoriteRepository.addFavoriteComposer(composer.data.id)
         }
     }
@@ -167,7 +168,7 @@ class ComposerDetailViewModel(
         if (composer !is LCE.Content) return
 
         updateIsFavorite(LCE.Loading(LOAD_OPERATION_IS_FAVORITE))
-        scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
+        viewModelScope.launch(dispatchers.disk) {
             favoriteRepository.removeFavoriteComposer(composer.data.id)
         }
     }
@@ -178,7 +179,7 @@ class ComposerDetailViewModel(
         if (composer !is LCE.Content) return
 
         updateIsAvailableOffline(LCE.Loading(LOAD_OPERATION_IS_OFFLINE))
-        scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
+        viewModelScope.launch(dispatchers.disk) {
             offlineRepository.addOfflineComposer(composer.data.id)
         }
     }
@@ -189,7 +190,7 @@ class ComposerDetailViewModel(
         if (composer !is LCE.Content) return
 
         updateIsAvailableOffline(LCE.Loading(LOAD_OPERATION_IS_OFFLINE))
-        scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
+        viewModelScope.launch(dispatchers.disk) {
             offlineRepository.removeOfflineComposer(composer.data.id)
         }
     }

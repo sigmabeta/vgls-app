@@ -8,7 +8,8 @@
 - `RemasterAppUi`: applies the app theme, provides the navigation items, system UI and shell, and
   hosts the active route.
 - `VglsScreens`: the `VglsScreen` hierarchy and route mapping (`screenForRoute`, `TabRootScreen`,
-  `LocalDisplayWidthClass`), turning `Destination` routes into ViewModel-backed screens.
+  `LocalDisplayWidthClass`), decoding route strings through SAGE's `:common:route-url` codec
+  (`VglsRouteCodec`) into typed routes and turning them into ViewModel-backed screens.
 - `VglsTabs`: `VglsTabSpec` (`HOME`, `BROWSE`, `FAVORITES`, `SETLISTS`, `SEARCH`; Favorites and
   Setlists are rail-only), `VglsTabSpec.rememberVglsNavItems/Tabs`, and `VglsShellRoutes`.
 - `AppUiViewModel`: holds the theme mode and Sheet colour mode as state flows for the root.
@@ -26,5 +27,6 @@ screens and ViewModels; only the apps call into it.
   and nav `real` modules, UI components/list/theme modules, strings, display settings, viewmodel
   base/real, SAGE's tab shell/voyager/nav scaffold/composables/DI modules and Metro's ViewModel
   integrations.
-- **Tests:** none in this module; the shell and every route are covered by the UI specs in
+- **Tests:** `ScreenForRouteTest` pins `screenForRoute` for every `Destination` (closed set), decoded
+  arguments and unknown routes; the shell and every route are also covered by the UI specs in
   `:vgls:common:uitest` and the screenshots in `:vgls:android:ui:previews:real`.

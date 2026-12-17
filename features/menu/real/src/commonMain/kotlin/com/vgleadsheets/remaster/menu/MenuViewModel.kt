@@ -1,6 +1,7 @@
 package com.vgleadsheets.remaster.menu
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.vgleadsheets.appcomm.VglsEvent
 import com.vgleadsheets.model.SheetColorMode
 import net.sigmabeta.sage.settings.ThemeMode
@@ -120,7 +121,7 @@ class MenuViewModel(
     private fun onClearUsageClicked() {
         updateState { it.copy(usageDbClearStatus = LCE.Loading("clearUsage")) }
 
-        scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
+        viewModelScope.launch(dispatchers.disk) {
             try {
                 songHistoryRepository.clearUsage()
 
@@ -142,7 +143,7 @@ class MenuViewModel(
     private fun onClearSheetsClicked() {
         updateState { it.copy(sheetDbClearStatus = LCE.Loading("clearSheets")) }
 
-        scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
+        viewModelScope.launch(dispatchers.disk) {
             try {
                 dbUpdater.clearSheets()
 

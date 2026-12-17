@@ -15,6 +15,19 @@
 
 Search, the Licenses screen and other non-list screens extend it; `NavViewModel` also uses it.
 
+## Why this base stays
+
+SAGE has no non-list screen ViewModel base to move onto. Its only screen ViewModel base is
+`ListViewModel<StateType : ListState>` in
+`sage/common/list/src/commonMain/kotlin/net/sigmabeta/sage/list/ListViewModel.kt`, which owns a
+`ListState`, derives a `ListStateActual` list/grid snapshot and renders through SAGE's list
+pipeline. The screens here (Search, Viewer, Licenses, TopBar, Nav, SystemUi) own their own
+`SageState`-style state flows rather than `ListState` rows, so they cannot extend `ListViewModel`
+without forcing non-list screens into the list pipeline. `VglsViewModel` is therefore the app's thin
+non-list base until SAGE offers a shared non-list base; `VglsListViewModel` in
+`:vgls:common:viewmodel:real` is the list base and uses SAGE `ListViewModel`'s default scheduler
+wiring directly.
+
 ## Module facts
 
 - **Plugin:** `sage.kmp`; **Targets:** Android + JVM; **Source sets:** `commonMain` and `commonTest`.
