@@ -28,7 +28,7 @@ import net.sigmabeta.sage.list.WidthClass
 import net.sigmabeta.sage.pdf.PdfConfigById
 import net.sigmabeta.sage.ui.Icon
 import net.sigmabeta.sage.ui.StringProvider
-import com.vgleadsheets.strings.rememberVglsStringProvider
+import com.vgleadsheets.composables.previews.rememberVglsStringProvider
 import java.util.Random
 
 @DevicePreviews
