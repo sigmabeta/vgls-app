@@ -5,7 +5,8 @@
 ## Contents
 
 - `NavViewModel` (Metro-contributed `AppScope` ViewModel): handles `NavigateTo`, `NavigateBack`,
-  snackbars, system UI chrome, notifications, the app's `VglsEvent`s, deep links (`openLink`), route
+  snackbars, system UI chrome, notifications, the app's `VglsEvent`s, deep links (`openLink` returns
+  a typed `VglsRoute` from `DeepLink` and keeps it pending until the navigator attaches), route
   reporting, and platform `ActivityEvent`s (`LaunchUrl`, `Finish`, `Restart`). It attaches and
   detaches the shell's navigator while screens compose.
 - `RoutedScreen` and `ShellRoutes`: how VGLS route strings map onto the tab shell's screens and tab

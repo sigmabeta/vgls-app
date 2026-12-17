@@ -29,7 +29,8 @@ Android (minSdk 26 / compileSdk 37) and desktop JVM (`:apps:jvm`).
 - **Navigation is Voyager** (`cafe.adriel.voyager`), not AndroidX Navigation
   (removed). There is no `NavHost`/`NavBackStackEntry`/`SavedStateHandle`. Screens are
   Voyager `Screen`s; `vgls/common/scaffold`'s `VglsScreens.kt` maps a route string
-  (`Destination`) to a `Screen` via `screenForRoute`. The shell is SAGE's `SageTabShell`
+  (`Destination`) to a `Screen` via `screenForRoute`, decoding it through SAGE's
+  `:common:route-url` codec (`VglsRouteCodec`) as deep links also do. The shell is SAGE's `SageTabShell`
   (one Voyager stack per tab; tabs in `VglsTabs.kt`), and `NavViewModel` drives its
   `ShellNavigator` off the `SageEvent` bus. Screen args are passed to assisted VM
   factories as typed values.
@@ -61,6 +62,12 @@ Android (minSdk 26 / compileSdk 37) and desktop JVM (`:apps:jvm`).
 
 - **List rows render through SAGE's `:common:ui:composables`**; VGLS's own rows/images are
   registered in `VglsRenderers` (`vgls/common/ui/components/api`, installed with `ProvideVglsRenderers`).
+  The one deliberate built-in override is the bordered `SectionHeader` (justified in that module's README).
+- **ViewModel bases:** list screens extend `VglsListViewModel`, which uses SAGE `ListViewModel`'s
+  default scheduler/derivation from injected `dispatchers`/`delayManager`; non-list screens extend
+  `VglsViewModel` because SAGE has no non-list base (justified in `vgls/common/viewmodel/base/real/README.md`).
+- **Screenshots:** the single shared previews leaf (`:vgls:android:ui:previews:real`) uses SAGE's
+  screenshot harness; why it stays one module is recorded in its README.
 
 - **The `sage/` submodule** provides the base infrastructure every module builds on:
   `AppScope`/DI, coroutines (`SageDispatchers`), logging (`Hatchet`), base UI

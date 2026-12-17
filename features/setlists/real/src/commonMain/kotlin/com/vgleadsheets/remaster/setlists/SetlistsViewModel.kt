@@ -1,5 +1,6 @@
 package com.vgleadsheets.remaster.setlists
 
+import androidx.lifecycle.viewModelScope
 import com.vgleadsheets.analytics.VglsAnalytics
 import com.vgleadsheets.analytics.VglsAnalyticsScreen
 import com.vgleadsheets.model.setlist.Setlist
@@ -109,7 +110,7 @@ class SetlistsViewModel(
 
     private fun onNewSetlistClicked() {
         val songId = pendingSongId
-        scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
+        viewModelScope.launch(dispatchers.disk) {
             if (songId == null) {
                 val id = setlistRepository.createSetlist(::defaultName)
                 analytics.logSetlistCreate(withSong = false)
@@ -126,7 +127,7 @@ class SetlistsViewModel(
     private fun onSetlistClicked(id: Long) {
         val songId = pendingSongId ?: return openSetlist(id)
         val name = setlistName(id) ?: return
-        scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
+        viewModelScope.launch(dispatchers.disk) {
             setlistRepository.addEntry(id, songId)
             analytics.logSetlistAddSong()
             confirmAddedTo(name)

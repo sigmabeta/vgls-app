@@ -5,10 +5,25 @@
 
 ## Contents
 
-- `VglsRenderers` / `ProvideVglsRenderers`: the composition-local registry of app renderers (Sheet
-  page, placeholder, PDF thumbnail) so shared SAGE screens and previews draw VGLS content.
+- `VglsRenderers` / `ProvideVglsRenderers`: the composition-local registry of app renderers (Section
+  header, Sheet page, placeholder, PDF thumbnail) so shared SAGE screens and previews draw VGLS
+  content.
 - `SectionHeader`, `SheetPageCard`, `SheetPageItem`, `SinglePageCard`: the list and page-card
   composables used by detail and list screens, with `Dimensions.marginSide = 16.dp`.
+
+## Why `SectionHeader` overrides SAGE's built-in renderer
+
+SAGE's `SectionHeaderListModel` default renderer is
+`sage/common/ui/composables/src/commonMain/kotlin/net/sigmabeta/sage/ui/composables/SectionHeader.kt`
+(the `SectionHeaderListModel` branch in `ComposableMapping.kt`). VGLS registers its own
+`com.vgleadsheets.composables.SectionHeader` for `SectionHeaderListModel` in `VglsRenderers`
+(`contentFor`), so section headings keep the app's bordered title treatment (a 2 dp rounded border
+around the heading, titleLarge typography at the app's line height) rather than SAGE's plain heading.
+This is a deliberate product look that was kept when the app moved its list rows onto SAGE's shared
+renderer suite (the bordered header was retained rather than replaced by the built-in renderer), and
+the goldens pin it; `SectionHeader` remains the only app-local replacement of a built-in SAGE
+renderer. If SAGE later supports a bordered header variant, the app should use it and delete this
+override.
 - `CrossfadeSheet`: crossfades placeholder → loaded page → error; pins that the page label is shown
   once so accessibility does not announce duplicates.
 - `PdfThumbnail`, `PlaceholderSheet`, `ReportFirstContent`: renderer integration and first-content

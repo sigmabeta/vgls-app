@@ -1,7 +1,6 @@
 package com.vgleadsheets.viewmodel.list
 
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -18,15 +17,16 @@ import net.sigmabeta.sage.debug.ShowDebugProvider
 import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.list.ListState
 import net.sigmabeta.sage.list.ListViewModel
-import net.sigmabeta.sage.list.SageScheduler
 import net.sigmabeta.sage.logging.Hatchet
 
 /**
  * Base for VGLS list/grid screens: SAGE's [ListViewModel] plus VGLS's own event bus.
  *
- * SAGE's base keeps one-shot events in [uiEvents] and replays none. VGLS's navigation, snackbars and
- * chrome run through one app-wide [EventDispatcher], so this class forwards [uiEvents] to it. The
- * forwarder is started before the first event is sent, so none is dropped for lack of a collector.
+ * The scheduler and derivation dispatcher are SAGE's defaults, built from the injected [dispatchers]
+ * and [delayManager]. SAGE's base keeps one-shot events in [uiEvents] and replays none. VGLS's
+ * navigation, snackbars and chrome run through one app-wide [EventDispatcher], so this class forwards
+ * [uiEvents] to it. The forwarder is started before the first event is sent, so none is dropped for
+ * lack of a collector.
  *
  * The screen reads its title from [uiStateActual] and reports it to the app's top bar itself.
  */
@@ -34,21 +34,10 @@ abstract class VglsListViewModel<StateType : ListState> :
     ListViewModel<StateType>(),
     EventSink {
     protected abstract val hatchet: Hatchet
-    protected abstract val dispatchers: SageDispatchers
-    protected abstract val delayManager: DelayManager
+    abstract override val dispatchers: SageDispatchers
+    abstract override val delayManager: DelayManager
     protected abstract val eventDispatcher: EventDispatcher
     protected abstract val showDebugProvider: ShowDebugProvider
-
-    override val scheduler: SageScheduler by lazy {
-        object : SageScheduler {
-            override val dispatchers = this@VglsListViewModel.dispatchers
-            override val coroutineScope = viewModelScope
-            override val delayManager = this@VglsListViewModel.delayManager
-        }
-    }
-
-    // The same dispatcher as before in production (Default); tests inject theirs through dispatchers.
-    override val derivationDispatcher: CoroutineDispatcher get() = dispatchers.computation
 
     val showDebug by lazy { showDebugProvider.showDebugFlow }
 
@@ -91,8 +80,7 @@ abstract class VglsListViewModel<StateType : ListState> :
     }
 
     override fun sendEvent(event: SageEvent) {
-        val main = scheduler.dispatchers.main
-        viewModelScope.launch(main) {
+        viewModelScope.launch(dispatchers.main) {
             handleEvent(event)
         }
     }
@@ -101,7 +89,7 @@ abstract class VglsListViewModel<StateType : ListState> :
     // emitting thread, so every event is emitted from main. Main runs these in the order they were posted.
     override fun emitEvent(event: SageEvent) {
         eventForwarding
-        viewModelScope.launch(scheduler.dispatchers.main) {
+        viewModelScope.launch(dispatchers.main) {
             super.emitEvent(event)
         }
     }

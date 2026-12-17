@@ -42,6 +42,8 @@ class DeepLinkTest {
         Destination.NONE to null,
     )
 
+    private fun renderedLink(text: String): String? = DeepLink.parse(text)?.render()
+
     @Test
     fun everyDestinationIsLinkableOrJustified() {
         assertEquals(Destination.entries.toSet(), linkTextFor.keys)
@@ -52,7 +54,9 @@ class DeepLinkTest {
     fun everyLinkableDestinationParsesToItsRoute() {
         linkTextFor.forEach { (dest, route) ->
             if (route != null) {
-                assertEquals("link for $dest", route, DeepLink.parse("vgleadsheets://$route"))
+                val parsed = DeepLink.parse("vgleadsheets://$route")
+                assertEquals("destination for $dest", dest, parsed?.destination)
+                assertEquals("link for $dest", route, parsed?.render())
             }
         }
     }
@@ -65,8 +69,20 @@ class DeepLinkTest {
                 ArgType.LONG -> dest.forId(42)
                 else -> dest.forTwoArgs(42, 0)
             }
-            assertEquals("round trip for $dest", route, DeepLink.parse("vgleadsheets://$route"))
+            val parsed = DeepLink.parse("vgleadsheets://$route")
+            assertEquals("destination for $dest", dest, parsed?.destination)
+            assertEquals("round trip for $dest", route, parsed?.render())
         }
+    }
+
+    @Test
+    fun parseReturnsTypedRoutes() {
+        assertEquals(VglsRoute.NoArgs(Destination.HOME), DeepLink.parse("vgleadsheets://home"))
+        assertEquals(VglsRoute.WithId(Destination.GAME_DETAIL, 7), DeepLink.parse("vgleadsheets://games/7"))
+        assertEquals(
+            VglsRoute.WithTwoArgs(Destination.SONG_VIEWER, 7, 0),
+            DeepLink.parse("vgleadsheets://songs/viewer/7/0"),
+        )
     }
 
     @Test
@@ -76,8 +92,8 @@ class DeepLinkTest {
 
     @Test
     fun schemeIsCaseInsensitiveButRouteIsNot() {
-        assertEquals("games/7", DeepLink.parse("VGLeadSheets://games/7"))
-        assertEquals("home", DeepLink.parse("VGLEADSHEETS://home"))
+        assertEquals("games/7", renderedLink("VGLeadSheets://games/7"))
+        assertEquals("home", renderedLink("VGLEADSHEETS://home"))
         assertNull(DeepLink.parse("vgleadsheets://Games/7"))
     }
 
@@ -134,17 +150,26 @@ class DeepLinkTest {
 
     @Test
     fun largestLongIdIsAccepted() {
-        assertEquals("games/9223372036854775807", DeepLink.parse("vgleadsheets://games/9223372036854775807"))
+        assertEquals(
+            VglsRoute.WithId(Destination.GAME_DETAIL, Long.MAX_VALUE),
+            DeepLink.parse("vgleadsheets://games/9223372036854775807"),
+        )
+        assertEquals("games/9223372036854775807", renderedLink("vgleadsheets://games/9223372036854775807"))
     }
 
     @Test
     fun idsAreRenderedCanonically() {
-        assertEquals("games/7", DeepLink.parse("vgleadsheets://games/007"))
+        assertEquals(VglsRoute.WithId(Destination.GAME_DETAIL, 7), DeepLink.parse("vgleadsheets://games/007"))
+        assertEquals("games/7", renderedLink("vgleadsheets://games/007"))
     }
 
     @Test
     fun viewerPageMayBeZero() {
-        assertEquals("songs/viewer/7/0", DeepLink.parse("vgleadsheets://songs/viewer/7/0"))
+        assertEquals(
+            VglsRoute.WithTwoArgs(Destination.SONG_VIEWER, 7, 0),
+            DeepLink.parse("vgleadsheets://songs/viewer/7/0"),
+        )
+        assertEquals("songs/viewer/7/0", renderedLink("vgleadsheets://songs/viewer/7/0"))
     }
 
     @Test

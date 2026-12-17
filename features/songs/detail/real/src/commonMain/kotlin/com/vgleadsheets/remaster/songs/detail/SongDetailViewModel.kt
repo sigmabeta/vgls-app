@@ -1,5 +1,6 @@
 package com.vgleadsheets.remaster.songs.detail
 
+import androidx.lifecycle.viewModelScope
 import com.vgleadsheets.analytics.VglsAnalytics
 import com.vgleadsheets.analytics.VglsAnalyticsScreen
 import com.vgleadsheets.appcomm.VglsEvent
@@ -191,8 +192,8 @@ class SongDetailViewModel(
             .filter { it.song is LCE.Content && it.sheetUrlInfo is LCE.Content }
             .take(1)
             .onEach(::reportSongView)
-            .flowOn(scheduler.dispatchers.network)
-            .launchIn(scheduler.coroutineScope)
+            .flowOn(dispatchers.network)
+            .launchIn(viewModelScope)
     }
 
     fun reportSongView(state: State) {
@@ -217,7 +218,7 @@ class SongDetailViewModel(
         if (song !is LCE.Content) return
 
         updateIsFavorite(LCE.Loading(LOAD_OPERATION_IS_FAVORITE))
-        scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
+        viewModelScope.launch(dispatchers.disk) {
             favoriteRepository.addFavoriteSong(song.data.id)
         }
     }
@@ -228,7 +229,7 @@ class SongDetailViewModel(
         if (song !is LCE.Content) return
 
         updateIsFavorite(LCE.Loading(LOAD_OPERATION_IS_FAVORITE))
-        scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
+        viewModelScope.launch(dispatchers.disk) {
             favoriteRepository.removeFavoriteSong(song.data.id)
         }
     }
@@ -239,7 +240,7 @@ class SongDetailViewModel(
         if (song !is LCE.Content) return
 
         updateIsAvailableOffline(LCE.Loading(LOAD_OPERATION_IS_OFFLINE))
-        scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
+        viewModelScope.launch(dispatchers.disk) {
             offlineRepository.addOfflineSong(song.data.id)
         }
     }
@@ -250,7 +251,7 @@ class SongDetailViewModel(
         if (song !is LCE.Content) return
 
         updateIsAvailableOffline(LCE.Loading(LOAD_OPERATION_IS_OFFLINE))
-        scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
+        viewModelScope.launch(dispatchers.disk) {
             offlineRepository.removeOfflineSong(song.data.id)
         }
     }
@@ -260,7 +261,7 @@ class SongDetailViewModel(
         val song = state.song
         if (song !is LCE.Content) return
 
-        scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
+        viewModelScope.launch(dispatchers.disk) {
             songRepository.toggleAlternate(song.data.id)
         }
     }

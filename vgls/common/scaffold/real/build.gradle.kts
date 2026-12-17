@@ -65,5 +65,11 @@ kotlin {
                 implementation(projects.features.viewer.real)
             }
         }
+
+        named("jvmTest") {
+            dependencies {
+                implementation(libs.junit4)
+            }
+        }
     }
 }

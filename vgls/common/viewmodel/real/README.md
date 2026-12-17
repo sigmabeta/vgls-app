@@ -5,10 +5,12 @@
 ## Contents
 
 - `VglsListViewModel<StateType : ListState>`: extends SAGE's `ListViewModel` and implements its
-  `EventSink`. Forwards `uiEvents` to SAGE's `EventDispatcher`, tracks explicit foreground state,
-  attaches/detaches the activity sink on `Resume`/`Pause` (emitting `ShowUiChrome` on resume), maps
-  `DeviceBack` to `NavigateBack`, and exposes `showDebug`, `internalUiState`, a scheduler,
-  `mapList`, and a derivation dispatcher for computing list state off the main thread.
+  `EventSink`. It supplies the injected `dispatchers` and `delayManager` that SAGE's base uses to
+  build its default scheduler and derivation dispatcher; there is no app-local scheduler wiring.
+  The app-specific parts remain: forwarding `uiEvents` to SAGE's `EventDispatcher`, tracking explicit
+  foreground state and attaching/detaching the activity sink on `Resume`/`Pause` (emitting
+  `ShowUiChrome` on resume), mapping `DeviceBack` to `NavigateBack`, and exposing `showDebug`,
+  `internalUiState` and `mapList`.
 
 Every list, paged-list and detail feature ViewModel builds on it; the UI list module connects its
 lifecycle to the screen.
