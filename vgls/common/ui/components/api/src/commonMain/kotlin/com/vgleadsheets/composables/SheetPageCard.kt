@@ -67,7 +67,7 @@ fun SheetPageCard(
                     EmptyListIndicator(
                         model = EmptyStateListModel(
                             icon = Icon.Warning,
-                            explanation = "No lyrics available for this sheet.",
+                            explanation = VglsStringId.VIEWER_WARNING_NO_LYRICS.text(),
                             showCrossOut = false,
                         ),
                         onBlack = true,

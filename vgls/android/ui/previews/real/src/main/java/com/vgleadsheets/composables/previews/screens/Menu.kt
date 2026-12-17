@@ -9,7 +9,7 @@ import net.sigmabeta.sage.ui.list.currentWindowWidthClass
 import net.sigmabeta.sage.appinfo.AppInfo
 import net.sigmabeta.sage.list.WidthClass
 import net.sigmabeta.sage.ui.StringProvider
-import com.vgleadsheets.strings.rememberVglsStringProvider
+import com.vgleadsheets.composables.previews.rememberVglsStringProvider
 
 @DevicePreviews
 @Composable

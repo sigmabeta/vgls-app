@@ -1,6 +1,7 @@
 package com.vgleadsheets.strings
 
 import kotlinx.serialization.Serializable
+import net.sigmabeta.sage.ui.SageComponentStringId
 import net.sigmabeta.sage.ui.SageStringId
 
 @Serializable
@@ -180,6 +181,7 @@ enum class VglsStringId : SageStringId {
     SETTINGS_LABEL_DEBUG_GENERATE_RECORDS_LEGACY,
     SETTINGS_LABEL_DEBUG_MIGRATE_RECORDS,
     SETTINGS_LABEL_DEBUG_RESTART,
+    SETTINGS_LABEL_DEBUG_RUN_OFFLINE_DOWNLOAD,
 
     SETTINGS_LABEL_OFFLINE_UPDATES,
 
@@ -267,3 +269,6 @@ enum class VglsStringId : SageStringId {
 
     HINT_SEARCH,
 }
+
+/** Every string id the app loads: [VglsStringId] plus SAGE's [SageComponentStringId]. */
+val vglsStringIds: List<SageStringId> = VglsStringId.entries + SageComponentStringId.entries

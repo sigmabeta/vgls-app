@@ -12,6 +12,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.core.screen.ScreenKey
 import com.vgleadsheets.nav.Destination
 import com.vgleadsheets.nav.RoutedScreen
+import com.vgleadsheets.nav.VglsRoute
+import com.vgleadsheets.nav.VglsRouteCodec
 import com.vgleadsheets.remaster.browse.BrowseViewModel
 import com.vgleadsheets.remaster.composers.detail.ComposerDetailViewModel
 import com.vgleadsheets.remaster.composers.list.ComposerListViewModel
@@ -466,73 +468,90 @@ data class SetlistScreen(val id: Long) : VglsScreen {
 
 // endregion
 
-/** `songs/viewer/setlist/<setlistId>/<entryId>`: one more segment than the viewer's own route. */
-private const val SETLIST_READER_SEGMENTS = 5
-
 /**
- * Parses a VGLS route string (as emitted by VMs through `SageEvent.NavigateTo`) into the
- * corresponding [VglsScreen]. Exact matches cover the no-arg / special routes; id-arg routes
- * are disambiguated by their leading segment plus segment count.
+ * Parses a VGLS route string (as emitted by VMs through `SageEvent.NavigateTo`) through the app's
+ * SAGE-backed [VglsRouteCodec] into the typed route, then maps the destination and its typed
+ * arguments to the corresponding [VglsScreen]. A route with no screen throws.
  */
 internal fun screenForRoute(route: String): VglsScreen {
-    val seg = route.split("/")
-    return when (route) {
-        "home" -> HomeScreen
-
-        "browse" -> BrowseScreen
-
-        "games" -> GamesListScreen
-
-        "composers" -> ComposersListScreen
-
-        "songs" -> SongsListScreen
-
-        "favorites" -> FavoritesScreen
-
-        "setlists" -> SetlistsScreen()
-
-        "difficulties" -> DifficultyListScreen
-
-        "tags" -> TagsListScreen
-
-        "parts" -> PartsScreen
-
-        "menu" -> MenuScreen
-
-        "updates" -> UpdatesScreen
-
-        "offline" -> OfflineScreen
-
-        "offline/updates" -> OfflineUpdatesScreen
-
-        "search" -> SearchNavScreen
-
-        "licenses" -> LicensesNavScreen
-
-        else -> when {
-            seg[0] == "games" && seg.size == 2 -> GameDetailScreen(seg[1].toLong())
-
-            seg[0] == "composers" && seg.size == 2 -> ComposerDetailScreen(seg[1].toLong())
-
-            seg[0] == "songs" && seg.size == SETLIST_READER_SEGMENTS && seg[1] == "viewer" && seg[2] == "setlist" ->
-                SetlistReaderNavScreen(seg[3].toLong(), seg[4].toLong())
-
-            seg[0] == "songs" && seg.size == 4 && seg[1] == "viewer" ->
-                ViewerNavScreen(seg[2].toLong(), seg[3].toLong())
-
-            seg[0] == "songs" && seg.size == 2 -> SongDetailScreen(seg[1].toLong())
-
-            seg[0] == "setlists" && seg.size == 3 && seg[1] == "pick" -> SetlistsScreen(seg[2].toLong())
-
-            seg[0] == "setlists" && seg.size == 2 -> SetlistScreen(seg[1].toLong())
-
-            seg[0] == "difficulties" && seg.size == 2 -> DifficultyValuesScreen(seg[1].toLong())
-
-            seg[0] == "tags" && seg.size == 3 && seg[1] == "value" -> TagValueSongsScreen(seg[2].toLong())
-
-            seg[0] == "tags" && seg.size == 2 -> TagValuesScreen(seg[1].toLong())
-
-            else -> error("No Voyager screen for route: $route")
-        }
-    }
+    val parsed = VglsRouteCodec.decode(route) ?: error("No Voyager screen for route: $route")
+    return screenFor(parsed, route)
 }
+
+private fun screenFor(route: VglsRoute, raw: String): VglsScreen = when (route) {
+    is VglsRoute.NoArgs -> noArgsScreen(route.destination, raw)
+    is VglsRoute.WithId -> idScreen(route.destination, route.id, raw)
+    is VglsRoute.WithTwoArgs -> twoArgsScreen(route.destination, route.firstArg, route.secondArg, raw)
+}
+
+private fun noArgsScreen(destination: Destination, raw: String): VglsScreen = when (destination) {
+    Destination.HOME -> HomeScreen
+
+    Destination.BROWSE -> BrowseScreen
+
+    Destination.SEARCH -> SearchNavScreen
+
+    Destination.MENU -> MenuScreen
+
+    Destination.PART_PICKER -> PartsScreen
+
+    Destination.GAMES_LIST -> GamesListScreen
+
+    Destination.COMPOSERS_LIST -> ComposersListScreen
+
+    Destination.SONGS_LIST -> SongsListScreen
+
+    Destination.DIFFICULTY_LIST -> DifficultyListScreen
+
+    Destination.TAGS_LIST -> TagsListScreen
+
+    Destination.FAVORITES -> FavoritesScreen
+
+    Destination.SETLISTS -> SetlistsScreen()
+
+    Destination.LICENSES -> LicensesNavScreen
+
+    Destination.UPDATES -> UpdatesScreen
+
+    Destination.OFFLINE -> OfflineScreen
+
+    Destination.OFFLINE_UPDATES -> OfflineUpdatesScreen
+
+    Destination.NONE,
+    Destination.GAME_DETAIL,
+    Destination.COMPOSER_DETAIL,
+    Destination.SONG_VIEWER,
+    Destination.SETLIST_READER,
+    Destination.SONG_DETAIL,
+    Destination.DIFFICULTY_VALUES_LIST,
+    Destination.TAGS_VALUES_LIST,
+    Destination.TAGS_VALUES_SONG_LIST,
+    Destination.SETLIST_DETAIL,
+    Destination.SETLIST_PICKER,
+    -> noScreen(raw)
+}
+
+private fun idScreen(destination: Destination, id: Long, raw: String): VglsScreen = when (destination) {
+    Destination.GAME_DETAIL -> GameDetailScreen(id)
+    Destination.COMPOSER_DETAIL -> ComposerDetailScreen(id)
+    Destination.SONG_DETAIL -> SongDetailScreen(id)
+    Destination.DIFFICULTY_VALUES_LIST -> DifficultyValuesScreen(id)
+    Destination.TAGS_VALUES_LIST -> TagValuesScreen(id)
+    Destination.TAGS_VALUES_SONG_LIST -> TagValueSongsScreen(id)
+    Destination.SETLIST_DETAIL -> SetlistScreen(id)
+    Destination.SETLIST_PICKER -> SetlistsScreen(id)
+    else -> noScreen(raw)
+}
+
+private fun twoArgsScreen(
+    destination: Destination,
+    firstArg: Long,
+    secondArg: Long,
+    raw: String,
+): VglsScreen = when (destination) {
+    Destination.SONG_VIEWER -> ViewerNavScreen(firstArg, secondArg)
+    Destination.SETLIST_READER -> SetlistReaderNavScreen(firstArg, secondArg)
+    else -> noScreen(raw)
+}
+
+private fun noScreen(route: String): Nothing = error("No Voyager screen for route: $route")

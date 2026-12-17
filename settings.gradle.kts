@@ -1,52 +1,24 @@
 pluginManagement {
-    // SAGE's settings plugin has to come in through pluginManagement; it must be listed before the
-    // `plugins` block below applies it.
+    // SAGE's settings plugin must be resolvable before any catalog exists, so it is included here.
     includeBuild("sage/sage-build-logic/sage-settings")
-    repositories {
-        google()
-        mavenCentral()
-        gradlePluginPortal()
-        maven {
-            url = uri("https://oss.jfrog.org/artifactory/oss-snapshot-local/")
-        } // Gradle license plugin snapshot
-    }
 }
 
+// Copies local.properties into sage/, sets the plugin/library repositories, the `libs` catalog
+// (sage/gradle/libs.versions.toml) and TYPESAFE_PROJECT_ACCESSORS.
 plugins {
-    // Copies local.properties into the submodule, and declares the `libs` catalog, the shared
-    // library repositories and the typesafe project accessors.
     id("sage.settings")
 }
 
 includeBuild("sage/sage-build-logic")
 includeBuild("sage")
 
-// The remote build cache comes from sage.settings: on when GRADLE_CACHE_URL (or the sage.buildCache.url
-// property) is set. Only CI pushes, and only with GRADLE_CACHE_PASSWORD set; everyone else reads anonymously.
-sageSettings {
-    // Auto-publishes build scans on CI only; locally nothing is uploaded unless you pass `--scan`.
-    publishBuildScansOnCi()
-}
-
-buildCache {
-    // Local cache: fast within-build / same-machine reuse, at the repo-relative `build-cache` path.
-    local {
-        directory = File(rootDir, "build-cache")
-    }
-}
-
-// Google, Maven Central, the `libs` catalog and FAIL_ON_PROJECT_REPOS come from sage.settings; these
-// are VGLS's own additions.
+// Google, Maven Central, the `libs` catalog and FAIL_ON_PROJECT_REPOS come from sage.settings. The
+// only additional repository is JitPack, where SupportSQLite (`libs.support.sqlite`, from SAGE's
+// catalog) is published.
 dependencyResolutionManagement {
     repositories {
-        // For SupportSQLite
         maven {
             url = uri("https://jitpack.io")
-        }
-
-        // For Telephoto
-        maven {
-            setUrl("https://oss.sonatype.org/content/repositories/snapshots/")
         }
     }
 }

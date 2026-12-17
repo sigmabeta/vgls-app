@@ -11,6 +11,7 @@ kotlin {
         named("commonMain") {
             dependencies {
                 api(libs.sage.common.nav)
+                api(libs.sage.common.route.url)
             }
         }
 

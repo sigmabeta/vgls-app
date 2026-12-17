@@ -365,12 +365,6 @@ android {
         animationsDisabled = true
     }
 
-    lint {
-        checkDependencies = true
-        ignoreTestSources = true
-        checkReleaseBuilds = false
-    }
-
     buildFeatures {
         // The app generates its own BuildConfig without the per-commit version fields; see GenerateBuildConfig.
         buildConfig = false

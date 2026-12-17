@@ -1,6 +1,5 @@
 package com.vgleadsheets.nav
 
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -81,7 +80,7 @@ class NavViewModel(
     lateinit var snackbarHostState: SnackbarHostState
 
     /** A link that arrived before the navigator was attached (a fresh launch), waiting for it. */
-    private var pendingLink: String? = null
+    private var pendingLink: VglsRoute? = null
 
     private val activityEventChannel = Channel<ActivityEvent>()
     val activityEvents: ReceiveChannel<ActivityEvent> = activityEventChannel
@@ -130,12 +129,15 @@ class NavViewModel(
      */
     fun openLink(text: String): Boolean {
         val route = DeepLink.parse(text) ?: return false
-        if (navigator == null) {
+        return if (navigator == null) {
             pendingLink = route
+            true
         } else {
-            navigateInternal(route, topLevel = true)
+            route.render()?.let { destination ->
+                navigateInternal(destination, topLevel = true)
+                true
+            } ?: false
         }
-        return true
     }
 
     /**
@@ -169,9 +171,13 @@ class NavViewModel(
 
     private fun openPendingLink() {
         val route = pendingLink ?: return
-        if (navigator == null || routes == null) return
-        pendingLink = null
-        navigateInternal(route, topLevel = true)
+        if (navigator != null && routes != null) {
+            pendingLink = null
+            val destination = route.render()
+            if (destination != null) {
+                navigateInternal(destination, topLevel = true)
+            }
+        }
     }
 
     private fun setupSettingsCollection() {
@@ -214,7 +220,7 @@ class NavViewModel(
 
     private fun showSnackbar(snackbarEvent: SageEvent.ShowSnackbar) {
         snackbarScope.launch {
-            snackbarHostState.showSageSnackbar(snackbarEvent, SnackbarDuration.Short)
+            snackbarHostState.showSageSnackbar(snackbarEvent)
         }
     }
 

@@ -1,5 +1,6 @@
 package com.vgleadsheets.remaster.games.detail
 
+import androidx.lifecycle.viewModelScope
 import com.vgleadsheets.analytics.VglsAnalytics
 import com.vgleadsheets.analytics.VglsAnalyticsScreen
 import com.vgleadsheets.model.Composer
@@ -151,7 +152,7 @@ class GameDetailViewModel(
         if (game !is LCE.Content) return
 
         updateIsFavorite(LCE.Loading(LOAD_OPERATION_IS_FAVORITE))
-        scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
+        viewModelScope.launch(dispatchers.disk) {
             favoriteRepository.addFavoriteGame(game.data.id)
         }
     }
@@ -162,7 +163,7 @@ class GameDetailViewModel(
         if (game !is LCE.Content) return
 
         updateIsFavorite(LCE.Loading(LOAD_OPERATION_IS_FAVORITE))
-        scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
+        viewModelScope.launch(dispatchers.disk) {
             favoriteRepository.removeFavoriteGame(game.data.id)
         }
     }
@@ -173,7 +174,7 @@ class GameDetailViewModel(
         if (game !is LCE.Content) return
 
         updateIsAvailableOffline(LCE.Loading(LOAD_OPERATION_IS_OFFLINE))
-        scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
+        viewModelScope.launch(dispatchers.disk) {
             offlineRepository.addOfflineGame(game.data.id)
         }
     }
@@ -184,7 +185,7 @@ class GameDetailViewModel(
         if (game !is LCE.Content) return
 
         updateIsAvailableOffline(LCE.Loading(LOAD_OPERATION_IS_OFFLINE))
-        scheduler.coroutineScope.launch(scheduler.dispatchers.disk) {
+        viewModelScope.launch(dispatchers.disk) {
             offlineRepository.removeOfflineGame(game.data.id)
         }
     }
