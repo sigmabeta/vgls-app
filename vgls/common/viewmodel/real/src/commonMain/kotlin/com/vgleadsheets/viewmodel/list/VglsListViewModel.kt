@@ -34,8 +34,8 @@ abstract class VglsListViewModel<StateType : ListState> :
     ListViewModel<StateType>(),
     EventSink {
     protected abstract val hatchet: Hatchet
-    protected abstract val dispatchers: SageDispatchers
-    protected abstract val delayManager: DelayManager
+    protected abstract override val dispatchers: SageDispatchers
+    protected abstract override val delayManager: DelayManager
     protected abstract val eventDispatcher: EventDispatcher
     protected abstract val showDebugProvider: ShowDebugProvider
 
