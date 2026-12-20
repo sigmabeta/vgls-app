@@ -2,14 +2,16 @@ package com.vgleadsheets.composables.previews.screens
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
-import net.sigmabeta.sage.testing.screenshot.DevicePreviews
 import com.vgleadsheets.composables.previews.ListScreenPreview
 import com.vgleadsheets.remaster.menu.State
-import net.sigmabeta.sage.ui.list.currentWindowWidthClass
+import com.vgleadsheets.remaster.menu.menuContributionOf
+import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.appinfo.AppInfo
 import net.sigmabeta.sage.list.WidthClass
-import net.sigmabeta.sage.ui.StringProvider
-import com.vgleadsheets.composables.previews.rememberVglsStringProvider
+import net.sigmabeta.sage.settings.ThemeMode
+import net.sigmabeta.sage.testing.screenshot.DevicePreviews
+import net.sigmabeta.sage.ui.list.currentWindowWidthClass
+import net.sigmabeta.sage.ui.settings.SageSettingsState
 
 @DevicePreviews
 @Composable
@@ -17,10 +19,8 @@ internal fun MenuScreen(
     darkTheme: Boolean = isSystemInDarkTheme(),
     syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
-    val stringProvider = rememberVglsStringProvider()
-    val screenState = menuScreenState(stringProvider)
     ListScreenPreview(
-        screenState = screenState,
+        screenState = menuScreenState(),
         syntheticWidthClass = syntheticWidthClass,
         darkTheme = darkTheme
     )
@@ -32,40 +32,50 @@ internal fun MenuScreenLoading(
     darkTheme: Boolean = isSystemInDarkTheme(),
     syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
-    val screenState = menuScreenLoadingState()
     ListScreenPreview(
-        screenState = screenState,
+        screenState = menuScreenLoadingState(),
         syntheticWidthClass = syntheticWidthClass,
         darkTheme = darkTheme
     )
 }
 
 @Suppress("MagicNumber")
-private fun menuScreenState(stringProvider: StringProvider): State {
-    val screenState = State(
+private fun menuScreenState() = SageSettingsState(
+    appState = State(
         keepScreenOn = true,
         scrollFreelyInPortrait = true,
         appInfo = appInfo(),
-        debugClickCount = 0,
-        shouldShowDebug = true,
+        debugShouldUseFakeApi = false,
         debugShouldDelay = true,
         debugShouldShowNavSnackbars = true,
+        debugShouldShowRenderOverlay = false,
         songRecordsGenerated = 0,
         songRecordsGeneratedLegacy = 0,
         songRecordsMigrated = 0,
-    )
-    return screenState
-}
+    ),
+    contributionOf = menuContributionOf,
+    themeMode = ThemeMode.SYSTEM,
+    listItemOverlay = false,
+    developerVisible = true,
+    appInfo = appInfo(),
+)
 
 @Suppress("MagicNumber")
-private fun menuScreenLoadingState(): State {
-    val screenState = State(
+private fun menuScreenLoadingState() = SageSettingsState(
+    appState = State(
+        refreshCheckStatus = LCE.Loading("updateCheck"),
+        usageDbClearStatus = LCE.Loading("clearUsage"),
+        sheetDbClearStatus = LCE.Loading("clearSheets"),
         songRecordsGenerated = null,
         songRecordsGeneratedLegacy = null,
         songRecordsMigrated = null,
-    )
-    return screenState
-}
+        offlineDownloadStatus = LCE.Loading("offlineDownload"),
+    ),
+    contributionOf = menuContributionOf,
+    themeMode = ThemeMode.SYSTEM,
+    listItemOverlay = false,
+    developerVisible = true,
+)
 
 private fun appInfo() = AppInfo(
     isDebug = true,

@@ -1,26 +1,29 @@
 # `:features:menu:real`
 
-> The Settings/Menu screen: display and app settings, update checks, maintenance and debug tools.
+> The Settings screen backed by SAGE's shared settings screen: standard general settings plus the
+> app's appearance, data, about and developer contributions.
 
 ## Contents
 
-- `MenuViewModel` (Metro-contributed): combines app info, time, display managers
-  (`ThemeManager`, `SheetColorManager`, `SheetScrollManager`), general and debug settings, history and
-  user-content helpers, the offline work scheduler and the app version reporter into `State`, and
-  handles `Action`.
-- Settings actions cover theme mode, Sheet colour mode, keep-screen-on, free scrolling in portrait,
-  check-for-updates, clear usage data and clear Sheets, opening the Licenses, Website, IGDB, Privacy
-  and What's New links, debug toggles, generating/migrating user content, restarting the app, and
-  starting offline downloads/updates.
-- `State` exposes every section of the list; `Action` includes navigation and events sent through
-  SAGE's `EventDispatcher`.
+- `MenuViewModel` (Metro-contributed): subclasses SAGE's `SageSettingsViewModel`, observing the app's
+  display and debug managers into `State` and handling `Action`. Its rows build through the single
+  `menuContributionOf` contribution: Sheet colors and Sheet-viewer toggles in Appearance, the App
+  Data section, links and diagnostics in About, and debug toggles/actions in Developer. SAGE owns
+  the Theme row, Version/Build date rows, Developer unlock and list-item overlay.
+- `State` holds the app-specific state rendered into the contributed rows; `Action` carries the
+  app's row actions and navigation events forwarded through SAGE's `EventDispatcher`.
+- The theme is SAGE's shared theme (`setting.general.theme`), migrated once from the legacy
+  `setting.display.theme` key by `ThemeSettingsMigration`.
 
-`:vgls:common:scaffold:real` maps the `menu` route and its top-bar entry point to it.
+`:vgls:common:scaffold:real` maps the `menu` route and its top-bar entry point to it as a tabless
+screen hosted by `SageSettingsContent`.
 
 ## Module facts
 
-- **Plugins:** `sage.kmp` + `metro`; **Targets:** Android + JVM; **Source set:** `commonMain`.
-- **Dependencies:** `api` on appinfo, SAGE list/time/general settings, model, nav, repository,
-  offline real, display settings, strings, viewmodel real and SAGE UI components; implementation on
-  appcomm API, Metro ViewModel support and SAGE DI.
-- **Tests:** none in this module; the menu is exercised by the UI specs and screenshots.
+- **Plugins:** `sage.kmp` + `metro`; **Targets:** Android + JVM; **Source sets:** `commonMain` and
+  `jvmTest`.
+- **Dependencies:** `api` on appinfo, SAGE list/time/general settings/UI settings screen, model,
+  nav, repository, offline real, display settings, strings, viewmodel real and SAGE UI components;
+  implementation on appcomm API, Metro ViewModel support and SAGE DI.
+- **Tests:** `MenuContributionTest` checks the contributed rows, their slots and unique ids; the
+  screen is also exercised by the UI specs and screenshots.

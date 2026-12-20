@@ -22,10 +22,18 @@ kotlin {
                 api(libs.sage.common.settings.general)
                 api(libs.sage.common.time)
                 api(libs.sage.common.ui.components)
+                api(libs.sage.common.ui.settingsScreen)
                 api(projects.vgls.common.strings.api)
                 api(projects.vgls.common.viewmodel.real)
                 implementation(libs.metrox.viewmodel)
                 implementation(libs.sage.common.di)
+            }
+        }
+
+        named("jvmTest") {
+            dependencies {
+                implementation(kotlin("test"))
+                implementation(libs.sage.testing.testSupport)
             }
         }
     }

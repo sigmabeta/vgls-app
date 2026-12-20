@@ -8,7 +8,8 @@
 - `VglsStringId`: a `@Serializable` enum of the app's string ids (about 240), each named for its
   usage rather than its English text.
 - `vglsStringIds`: the full list of ids the app loads — `VglsStringId.entries` plus SAGE's
-  `SageComponentStringId.entries` — shared by the loader, the preview string provider and its test.
+  `SageComponentStringId.entries` and `SageSettingsStringId.entries` — shared by the loader, the
+  preview string provider and its test.
 - `loadVglsStrings()`: reads the module's single `strings.xml` Compose resources through SAGE's
   `loadStringTable` and maps every id in `vglsStringIds` (lowercased enum name) into a
   `StringProvider`.

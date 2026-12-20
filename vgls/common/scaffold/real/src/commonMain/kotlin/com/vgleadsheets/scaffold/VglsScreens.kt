@@ -49,9 +49,11 @@ import com.vgleadsheets.viewmodel.list.VglsListViewModel
 import net.sigmabeta.sage.components.TitleBarModel
 import net.sigmabeta.sage.ui.composables.LocalSageStringProvider
 import net.sigmabeta.sage.ui.navscaffold.ShellChrome
+import net.sigmabeta.sage.ui.settings.SageSettingsContent
 import net.sigmabeta.sage.ui.tabshell.RequestShellChrome
 import net.sigmabeta.sage.ui.tabshell.ReportShellTitle
 import net.sigmabeta.sage.ui.tabshell.ShellChromeScreen
+import net.sigmabeta.sage.ui.tabshell.TablessScreen
 import net.sigmabeta.sage.list.WidthClass
 import net.sigmabeta.sage.ui.voyager.ScreenLifecycleEffect
 
@@ -104,6 +106,20 @@ private fun VglsListScreen(viewModel: VglsListViewModel<*>, route: String) {
     val state by viewModel.uiStateActual.collectAsStateWithLifecycle()
     ReportTitle(state.title)
     ListScreenContent(viewModel, route, LocalDisplayWidthClass.current, Modifier.fillMaxSize())
+}
+
+/** The shared SAGE settings screen hosted with the app's title report, lifecycle and row cap. */
+@Composable
+private fun VglsSettingsScreen(viewModel: MenuViewModel) {
+    ScreenLifecycleEffect(viewModel)
+    val state by viewModel.uiStateActual.collectAsStateWithLifecycle()
+    ReportTitle(state.title)
+    SageSettingsContent(
+        state = state,
+        actionSink = viewModel,
+        widthClass = LocalDisplayWidthClass.current,
+        modifier = Modifier.fillMaxSize(),
+    )
 }
 
 /** Reports [model] as the screen's top-bar title once it has one; until then the bar shows the app's name. */
@@ -221,12 +237,12 @@ data object PartsScreen : VglsScreen {
     }
 }
 
-data object MenuScreen : VglsScreen {
+data object MenuScreen : VglsScreen, TablessScreen {
     override val route = "menu"
 
     @Composable
     override fun ScreenContent() {
-        VglsListScreen(metroViewModel<MenuViewModel>(), route)
+        VglsSettingsScreen(metroViewModel<MenuViewModel>())
     }
 }
 

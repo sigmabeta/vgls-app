@@ -200,6 +200,7 @@ dependencies {
     implementation(libs.sage.common.ui.iconsApi)
     implementation(libs.sage.common.ui.iconsReal)
     implementation(libs.sage.common.ui.perfCompose)
+    implementation(libs.sage.common.ui.settingsScreen)
     implementation(libs.sage.common.ui.desktopWindow)
 
     // --- Metro ViewModel plumbing ---

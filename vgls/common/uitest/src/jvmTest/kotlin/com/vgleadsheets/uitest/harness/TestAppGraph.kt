@@ -45,7 +45,6 @@ import com.vgleadsheets.repository.UpdateManager
 import com.vgleadsheets.repository.DbUpdater
 import com.vgleadsheets.settings.display.SheetColorManager
 import com.vgleadsheets.settings.display.SheetScrollManager
-import com.vgleadsheets.settings.display.ThemeManager
 import com.vgleadsheets.settings.part.SelectedPartManager
 import com.vgleadsheets.strings.loadVglsStrings
 import com.vgleadsheets.timers.TimerScale
@@ -402,10 +401,6 @@ interface TestAppGraph : ViewModelGraph {
     @Provides
     @SingleIn(AppScope::class)
     fun provideSheetScrollManager(storage: Storage): SheetScrollManager = SheetScrollManager(storage)
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideThemeManager(storage: Storage): ThemeManager = ThemeManager(storage)
 
     @Provides
     @SingleIn(AppScope::class)

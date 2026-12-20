@@ -22,6 +22,8 @@ dependencies {
     implementation(libs.sage.common.ui.iconsReal)
     implementation(libs.sage.common.ui.listScreens)
     implementation(libs.sage.common.ui.navScaffold)
+    implementation(libs.sage.common.ui.settingsScreen)
+    implementation(libs.sage.common.settings.general)
     implementation(projects.vgls.common.strings.api)
     implementation(libs.sage.android.ui.strings)
     implementation(projects.vgls.common.ui.theme.api)
