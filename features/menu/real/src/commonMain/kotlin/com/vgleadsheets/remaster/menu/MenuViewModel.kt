@@ -97,12 +97,16 @@ class MenuViewModel(
             if (current.debugShouldDelay == value) current else current.copy(debugShouldDelay = value)
         }
         observeApp(debugSettingsManager.getShouldShowSnackbars()) { current, value ->
-            if (current.debugShouldShowNavSnackbars == value) current else {
+            if (current.debugShouldShowNavSnackbars == value) {
+                current
+            } else {
                 current.copy(debugShouldShowNavSnackbars = value)
             }
         }
         observeApp(debugSettingsManager.getShouldShowRenderOverlay()) { current, value ->
-            if (current.debugShouldShowRenderOverlay == value) current else {
+            if (current.debugShouldShowRenderOverlay == value) {
+                current
+            } else {
                 current.copy(debugShouldShowRenderOverlay = value)
             }
         }

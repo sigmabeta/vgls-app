@@ -90,7 +90,7 @@ private fun previewSeed(info: Any?): String = if (info is PdfConfigById) {
 private val HERO_MAX_HEIGHT = 384.dp
 
 /** VGLS's additions to SAGE's renderer suite: bordered section headers, the sheet rows, PDF images and preview art. */
-fun VglsRenderers(showListItemDebugOverlay: Boolean = false): SageRenderers = SageRenderers(
+fun vglsRenderers(showListItemDebugOverlay: Boolean = false): SageRenderers = SageRenderers(
     style = SageRendererStyle(heroMaxHeight = HERO_MAX_HEIGHT),
     contentFor = { model ->
         when (model) {
@@ -115,6 +115,6 @@ fun ProvideVglsRenderers(
     showListItemDebugOverlay: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val renderers = remember(showListItemDebugOverlay) { VglsRenderers(showListItemDebugOverlay) }
+    val renderers = remember(showListItemDebugOverlay) { vglsRenderers(showListItemDebugOverlay) }
     ProvideSageRenderers(stringProvider, renderers, content)
 }

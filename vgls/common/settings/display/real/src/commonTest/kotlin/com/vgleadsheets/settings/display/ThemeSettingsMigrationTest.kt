@@ -51,7 +51,9 @@ class ThemeSettingsMigrationTest {
     @Test
     fun `a missing legacy choice or unrecognised legacy text is not copied`() = runTest {
         listOf(null, "", "light", "Dark", "AUTO").forEach { legacy ->
-            val storage = if (legacy == null) FakeStorage() else {
+            val storage = if (legacy == null) {
+                FakeStorage()
+            } else {
                 FakeStorage(mapOf("setting.display.theme" to legacy))
             }
 
