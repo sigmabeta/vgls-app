@@ -215,8 +215,6 @@
     <string name="cta_viewer_retry">Retry</string>
     <string name="cta_viewer_skip">Skip</string>
     <string name="viewer_setlist_ended">Nothing left to read in this Setlist.</string>
-    <string name="tag_caption_and_others">" and %1$d more…"</string>
-    <string name="tag_caption_separator">", "</string>
     <string name="difficulty_one">Easy</string>
     <string name="difficulty_two">Medium</string>
     <string name="difficulty_three">Hard</string>

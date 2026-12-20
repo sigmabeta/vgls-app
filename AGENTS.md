@@ -68,6 +68,8 @@ Android (minSdk 26 / compileSdk 37) and desktop JVM (`:apps:jvm`).
   `VglsViewModel` because SAGE has no non-list base (justified in `vgls/common/viewmodel/base/real/README.md`).
 - **Screenshots:** the single shared previews leaf (`:vgls:android:ui:previews:real`) uses SAGE's
   screenshot harness; why it stays one module is recorded in its README.
+- **UI guidelines:** follow [`sage/docs/ui-guidelines.md`](sage/docs/ui-guidelines.md) for the
+  shell, top bar, list rows, settings and shared components.
 
 - **The `sage/` submodule** provides the base infrastructure every module builds on:
   `AppScope`/DI, coroutines (`SageDispatchers`), logging (`Hatchet`), base UI
