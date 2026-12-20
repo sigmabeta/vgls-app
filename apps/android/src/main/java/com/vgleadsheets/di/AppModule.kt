@@ -28,6 +28,7 @@ import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appinfo.AppInfo
 import net.sigmabeta.sage.coroutines.SageDispatchers
+import net.sigmabeta.sage.debug.ListItemOverlayProvider
 import net.sigmabeta.sage.debug.RenderOverlayProvider
 import net.sigmabeta.sage.debug.ShowDebugProvider
 import net.sigmabeta.sage.events.EventDispatcherReal
@@ -78,6 +79,18 @@ fun provideStringProvider(): StringProvider = runBlocking { MapStringProvider(lo
         coroutineScope: CoroutineScope,
         dispatchers: SageDispatchers,
     ): RenderOverlayProvider = RenderOverlayProvider(
+        debugSettingsManager,
+        coroutineScope,
+        dispatchers,
+    )
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideListItemOverlayProvider(
+        debugSettingsManager: DebugSettingsManager,
+        coroutineScope: CoroutineScope,
+        dispatchers: SageDispatchers,
+    ): ListItemOverlayProvider = ListItemOverlayProvider(
         debugSettingsManager,
         coroutineScope,
         dispatchers,

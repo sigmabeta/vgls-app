@@ -3,6 +3,8 @@ package com.vgleadsheets.uitest
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
@@ -170,11 +172,14 @@ class VglsUiTest internal constructor(
      */
     @Composable
     override fun Content() {
+        val showListItemDebugOverlay by graph.listItemOverlayProvider
+            .showListItemOverlayFlow
+            .collectAsState()
         CompositionLocalProvider(
             LocalSheetDecoderSource provides graph.sheetDecoderSource,
             LocalTimerScale provides graph.timerScale,
         ) {
-            ProvideVglsRenderers(graph.stringProvider) {
+            ProvideVglsRenderers(graph.stringProvider, showListItemDebugOverlay) {
                 window.Host { RemasterAppUi(modifier = Modifier.fillMaxSize()) }
             }
         }

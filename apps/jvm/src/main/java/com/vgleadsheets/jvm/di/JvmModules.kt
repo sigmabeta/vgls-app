@@ -32,6 +32,7 @@ import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appdirs.appDataDir
 import net.sigmabeta.sage.appinfo.AppInfo
 import net.sigmabeta.sage.coroutines.SageDispatchers
+import net.sigmabeta.sage.debug.ListItemOverlayProvider
 import net.sigmabeta.sage.debug.RenderOverlayProvider
 import net.sigmabeta.sage.debug.ShowDebugProvider
 import net.sigmabeta.sage.di.AppScope
@@ -143,6 +144,14 @@ object JvmAppModule {
         coroutineScope: CoroutineScope,
         dispatchers: SageDispatchers,
     ): RenderOverlayProvider = RenderOverlayProvider(debugSettingsManager, coroutineScope, dispatchers)
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideListItemOverlayProvider(
+        debugSettingsManager: DebugSettingsManager,
+        coroutineScope: CoroutineScope,
+        dispatchers: SageDispatchers,
+    ): ListItemOverlayProvider = ListItemOverlayProvider(debugSettingsManager, coroutineScope, dispatchers)
 
     @Provides
     @SingleIn(AppScope::class)

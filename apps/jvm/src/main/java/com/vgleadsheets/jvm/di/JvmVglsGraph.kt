@@ -7,6 +7,7 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metrox.viewmodel.ViewModelGraph
 import net.sigmabeta.sage.coroutines.bindings.AppScopeBindings
 import net.sigmabeta.sage.coroutines.bindings.JvmDispatcherBindings
+import net.sigmabeta.sage.debug.ListItemOverlayProvider
 import net.sigmabeta.sage.di.AppScope
 import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.pdf.DocumentRegionDecoderSource
@@ -29,6 +30,7 @@ interface JvmVglsGraph : ViewModelGraph {
     // metroViewModelFactory is inherited from ViewModelGraph (as in the Android VglsAppGraph).
     val hatchet: Hatchet
     val stringProvider: StringProvider
+    val listItemOverlayProvider: ListItemOverlayProvider
 
     // Holds the persisted window size.
     val storage: Storage

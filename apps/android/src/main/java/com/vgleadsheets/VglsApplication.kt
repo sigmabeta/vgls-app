@@ -14,6 +14,7 @@ import com.vgleadsheets.remaster.ActivityDependencyInitializer
 import com.vgleadsheets.remaster.ActivityGraph
 import dev.zacsweers.metro.createGraphFactory
 import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
+import net.sigmabeta.sage.debug.ListItemOverlayProvider
 import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.pdf.DocumentRegionDecoderSource
 import net.sigmabeta.sage.ui.StringProvider
@@ -55,6 +56,7 @@ class VglsApplication :
         get() = appGraph.sheetDecoderSource
     override val metroViewModelFactory: MetroViewModelFactory get() = appGraph.metroViewModelFactory
     override val stringProvider: StringProvider get() = appGraph.stringProvider
+    override val listItemOverlayProvider: ListItemOverlayProvider get() = appGraph.listItemOverlayProvider
     override val firstContentEnabled: Boolean get() = BuildConfig.BENCHMARK
 
     override fun bindActivity(activity: Activity) = appGraph.wakeLockManager.bindActivity(activity)

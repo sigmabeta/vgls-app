@@ -11,6 +11,7 @@ import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metrox.viewmodel.ViewModelGraph
+import net.sigmabeta.sage.debug.ListItemOverlayProvider
 import net.sigmabeta.sage.di.AppScope
 import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.pdf.DocumentRegionDecoderSource
@@ -36,6 +37,7 @@ interface VglsAppGraph : ViewModelGraph {
 
     // Handed to ProvideVglsRenderers at the Compose root (Android + Desktop mirror).
     val stringProvider: StringProvider
+    val listItemOverlayProvider: ListItemOverlayProvider
 
     // Concrete impl so VglsApplication can bind/unbind the current Activity for window flags.
     val wakeLockManager: WakeLockManagerImpl

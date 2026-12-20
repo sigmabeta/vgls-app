@@ -77,7 +77,11 @@ internal fun ScreenPreview(
 private fun vglsTheme(darkTheme: Boolean, stringProvider: StringProvider): PreviewTheme = { content ->
     AppTheme(darkTheme = darkTheme) {
         CompositionLocalProvider(LocalLogger provides BasicHatchet()) {
-            ProvideVglsRenderers(stringProvider, content)
+            ProvideVglsRenderers(
+                stringProvider = stringProvider,
+                showListItemDebugOverlay = false,
+                content = content,
+            )
         }
     }
 }

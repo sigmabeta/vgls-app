@@ -2,6 +2,7 @@ package com.vgleadsheets.composables
 
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -89,7 +90,7 @@ private fun previewSeed(info: Any?): String = if (info is PdfConfigById) {
 private val HERO_MAX_HEIGHT = 384.dp
 
 /** VGLS's additions to SAGE's renderer suite: bordered section headers, the sheet rows, PDF images and preview art. */
-val VglsRenderers = SageRenderers(
+fun VglsRenderers(showListItemDebugOverlay: Boolean = false): SageRenderers = SageRenderers(
     style = SageRendererStyle(heroMaxHeight = HERO_MAX_HEIGHT),
     contentFor = { model ->
         when (model) {
@@ -104,13 +105,16 @@ val VglsRenderers = SageRenderers(
     imageContentFor = { sourceInfo ->
         if (sourceInfo.info is PdfConfigById) pdfImageContent else null
     },
+    showListItemDebugOverlay = showListItemDebugOverlay,
 )
 
 /** Installs [VglsRenderers] and [stringProvider] for everything in [content]. */
 @Composable
 fun ProvideVglsRenderers(
     stringProvider: StringProvider,
+    showListItemDebugOverlay: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    ProvideSageRenderers(stringProvider, VglsRenderers, content)
+    val renderers = remember(showListItemDebugOverlay) { VglsRenderers(showListItemDebugOverlay) }
+    ProvideSageRenderers(stringProvider, renderers, content)
 }
