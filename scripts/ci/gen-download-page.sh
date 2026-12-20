@@ -75,7 +75,7 @@ one_channel() {
     button ':material-android: Download the APK (sideload) :material-download:' "$apk" ' .md-button--primary'
   fi
 
-  printf '\n### Desktop\n\nSelf-contained installers with a bundled Java runtime, so there is nothing else to install.\n'
+  printf '\n### Desktop\n\nWindows and macOS installers bundle a Java runtime. Linux packages use Java 17 or newer from the system, which apt and dnf install automatically; a plain `dpkg -i` or `rpm -i` needs it already installed.\n'
   if [ -z "$deb$rpm$msi$dmg" ]; then
     printf '\nNo desktop installer in this release.\n\n'
     return 0
