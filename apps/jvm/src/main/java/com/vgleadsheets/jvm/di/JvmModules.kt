@@ -14,7 +14,6 @@ import com.vgleadsheets.notif.createNotifManager
 import com.vgleadsheets.repository.UpdateManager
 import com.vgleadsheets.settings.display.SheetColorManager
 import com.vgleadsheets.settings.display.SheetScrollManager
-import com.vgleadsheets.settings.display.ThemeManager
 import com.vgleadsheets.settings.part.SelectedPartManager
 import com.vgleadsheets.strings.loadVglsStrings
 import com.vgleadsheets.timers.TimerScale
@@ -32,6 +31,7 @@ import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appdirs.appDataDir
 import net.sigmabeta.sage.appinfo.AppInfo
 import net.sigmabeta.sage.coroutines.SageDispatchers
+import net.sigmabeta.sage.debug.ListItemOverlayProvider
 import net.sigmabeta.sage.debug.RenderOverlayProvider
 import net.sigmabeta.sage.debug.ShowDebugProvider
 import net.sigmabeta.sage.di.AppScope
@@ -146,6 +146,14 @@ object JvmAppModule {
 
     @Provides
     @SingleIn(AppScope::class)
+    fun provideListItemOverlayProvider(
+        debugSettingsManager: DebugSettingsManager,
+        coroutineScope: CoroutineScope,
+        dispatchers: SageDispatchers,
+    ): ListItemOverlayProvider = ListItemOverlayProvider(debugSettingsManager, coroutineScope, dispatchers)
+
+    @Provides
+    @SingleIn(AppScope::class)
     fun provideNotifManager(
         storage: Storage,
         coroutineScope: CoroutineScope,
@@ -200,10 +208,6 @@ object JvmAppModule {
     @Provides
     @SingleIn(AppScope::class)
     fun provideSheetScrollManager(storage: Storage): SheetScrollManager = SheetScrollManager(storage = storage)
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideThemeManager(storage: Storage): ThemeManager = ThemeManager(storage = storage)
 
     @Provides
     @SingleIn(AppScope::class)

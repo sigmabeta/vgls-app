@@ -23,6 +23,8 @@ dependencies {
 
     // ThemeMode.darkOverride for the system bar icons.
     implementation(libs.sage.common.settings.general)
+    // ListItemOverlayProvider, collected at the Compose root for the list-item debug overlay.
+    implementation(libs.sage.common.debug)
 
     // StringProvider type, handed to ProvideVglsRenderers at the Compose root.
     implementation(projects.vgls.common.strings.api)

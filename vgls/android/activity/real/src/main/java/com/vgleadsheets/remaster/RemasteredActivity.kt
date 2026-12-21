@@ -7,6 +7,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowInsetsCompat
@@ -80,6 +82,9 @@ class RemasteredActivity : ComponentActivity() {
         setupSystemUiListener(windowInsetController)
 
         setContent {
+            val showListItemDebugOverlay by activityGraph.listItemOverlayProvider
+                .showListItemOverlayFlow
+                .collectAsState()
             // AppTheme is applied inside RemasterAppUi so the persisted theme choice (read from the
             // shell's AppUiViewModel) picks the color scheme.
             CompositionLocalProvider(
@@ -87,7 +92,7 @@ class RemasteredActivity : ComponentActivity() {
                 LocalMetroViewModelFactory provides activityGraph.metroViewModelFactory,
                 LocalFirstContentReporter provides firstContentReporter,
             ) {
-                ProvideVglsRenderers(stringProvider) {
+                ProvideVglsRenderers(stringProvider, showListItemDebugOverlay) {
                 CompositionLocalProvider(LocalLogger provides hatchet) {
                     RemasterAppUi(
                         modifier = Modifier

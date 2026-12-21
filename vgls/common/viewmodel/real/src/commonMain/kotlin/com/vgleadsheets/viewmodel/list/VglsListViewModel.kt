@@ -1,9 +1,7 @@
 package com.vgleadsheets.viewmodel.list
 
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import com.vgleadsheets.viewmodel.VglsScreenEvents
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -24,9 +22,8 @@ import net.sigmabeta.sage.logging.Hatchet
  *
  * The scheduler and derivation dispatcher are SAGE's defaults, built from the injected [dispatchers]
  * and [delayManager]. SAGE's base keeps one-shot events in [uiEvents] and replays none. VGLS's
- * navigation, snackbars and chrome run through one app-wide [EventDispatcher], so this class forwards
- * [uiEvents] to it. The forwarder is started before the first event is sent, so none is dropped for
- * lack of a collector.
+ * navigation, snackbars and chrome run through one app-wide [EventDispatcher], so [VglsScreenEvents]
+ * forwards [uiEvents] to it, registers the screen on resume, shows the chrome and maps `DeviceBack`.
  *
  * The screen reads its title from [uiStateActual] and reports it to the app's top bar itself.
  */
@@ -44,38 +41,21 @@ abstract class VglsListViewModel<StateType : ListState> :
     /** The typed state, for a screen that reads what it last showed. */
     protected val internalUiState: StateFlow<StateType> get() = state
 
-    private val eventForwarding: Job by lazy {
-        // Unconfined and UNDISPATCHED, so the collector is subscribed before the first event is emitted:
-        // SAGE's buffer no longer drops events for a busy collector, but it still drops events sent
-        // before anyone is collecting. Unconfined delivers on the emitting thread, which emitEvent
-        // keeps on main.
-        viewModelScope.launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
-            uiEvents.collect { event ->
-                hatchet.d("Emitting event: $event")
-                eventDispatcher.sendEvent(event)
-            }
-        }
+    private val screenEvents by lazy {
+        VglsScreenEvents(
+            owner = this,
+            dispatchers = dispatchers,
+            eventDispatcher = eventDispatcher,
+            hatchet = hatchet,
+            sink = this,
+            uiEvents = { uiEvents },
+        )
     }
-
-    private var isForeground = false
 
     protected open fun handleEvent(event: SageEvent) {}
 
     override fun sendAction(action: SageAction) {
-        eventForwarding
-
-        // Device back only navigates; the screen never sees it.
-        if (action is SageAction.DeviceBack) {
-            emitEvent(SageEvent.NavigateBack(this.javaClass.simpleName))
-            return
-        }
-
-        when (action) {
-            is SageAction.Resume -> onResume()
-            is SageAction.Pause -> onPause()
-            else -> Unit
-        }
-
+        if (screenEvents.handleAction(action, this.javaClass.simpleName, ::emitEvent)) return
         super.sendAction(action)
     }
 
@@ -85,31 +65,13 @@ abstract class VglsListViewModel<StateType : ListState> :
         }
     }
 
-    // The app's EventDispatcher and its sinks are main-thread only, and the forwarder delivers on the
-    // emitting thread, so every event is emitted from main. Main runs these in the order they were posted.
     override fun emitEvent(event: SageEvent) {
-        eventForwarding
-        viewModelScope.launch(dispatchers.main) {
-            super.emitEvent(event)
-        }
+        screenEvents.emit({ super.emitEvent(it) }, event)
     }
 
     override fun onCleared() {
-        eventDispatcher.removeEventSink(this)
+        screenEvents.onCleared()
         super.onCleared()
-    }
-
-    private fun onResume() {
-        if (isForeground) return
-        isForeground = true
-
-        eventDispatcher.addEventSink(this)
-        emitEvent(SageEvent.ShowUiChrome)
-    }
-
-    private fun onPause() {
-        eventDispatcher.removeEventSink(this)
-        isForeground = false
     }
 
     protected fun <ListType, ReturnType> Flow<List<ListType>>.mapList(

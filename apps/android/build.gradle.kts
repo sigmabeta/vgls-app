@@ -453,6 +453,7 @@ dependencies {
     implementation(projects.vgls.common.downloader.real)
     implementation(projects.vgls.common.downloader.fake)
     implementation(libs.sage.common.debug)
+    implementation(libs.sage.common.ui.settingsScreen)
     implementation(libs.sage.common.events)
     implementation(projects.vgls.common.network.api)
     implementation(projects.vgls.common.network.real)

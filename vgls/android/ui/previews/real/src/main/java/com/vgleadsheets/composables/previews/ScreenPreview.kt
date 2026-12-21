@@ -54,12 +54,16 @@ internal fun ListScreenPreview(
     )
 }
 
-/** A screen that draws its own rows, inside the same theme and shell as [ListScreenPreview]. */
+/**
+ * A screen that draws its own rows, inside the same theme and shell as [ListScreenPreview]. Pass
+ * [title] when the screen reports one to the shell's top bar; without it the bar shows the app name.
+ */
 @Composable
 internal fun ScreenPreview(
     darkTheme: Boolean,
     chrome: ShellChrome = ShellChrome.Default,
     syntheticWidthClass: WidthClass,
+    title: TitleBarModel? = null,
     content: @Composable (StringProvider) -> Unit,
 ) {
     val stringProvider = rememberVglsStringProvider()
@@ -68,7 +72,7 @@ internal fun ScreenPreview(
         stringProvider = stringProvider,
         theme = vglsTheme(darkTheme, stringProvider),
         syntheticWidthClass = syntheticWidthClass,
-        chrome = vglsChrome(chrome),
+        chrome = vglsChrome(chrome, title),
         fillScreen = false,
         content = content,
     )
@@ -77,7 +81,11 @@ internal fun ScreenPreview(
 private fun vglsTheme(darkTheme: Boolean, stringProvider: StringProvider): PreviewTheme = { content ->
     AppTheme(darkTheme = darkTheme) {
         CompositionLocalProvider(LocalLogger provides BasicHatchet()) {
-            ProvideVglsRenderers(stringProvider, content)
+            ProvideVglsRenderers(
+                stringProvider = stringProvider,
+                showListItemDebugOverlay = false,
+                content = content,
+            )
         }
     }
 }
@@ -87,8 +95,12 @@ private fun vglsTheme(darkTheme: Boolean, stringProvider: StringProvider): Previ
  * with the app's tabs (none selected) and top bar, showing the parts of [chrome] the screen keeps.
  * Previews have no navigator, so this draws the Voyager-free scaffold the tab shell is built on.
  */
-private fun vglsChrome(chrome: ShellChrome): PreviewChrome = { title, syntheticWidthClass, content ->
+private fun vglsChrome(
+    chrome: ShellChrome,
+    titleOverride: TitleBarModel? = null,
+): PreviewChrome = { title, syntheticWidthClass, content ->
     val topBarScroll = rememberTopBarScroll()
+    val shownTitle = titleOverride ?: title
 
     SageNavScaffold(
         navItems = rememberVglsNavItems(),
@@ -99,9 +111,9 @@ private fun vglsChrome(chrome: ShellChrome): PreviewChrome = { title, syntheticW
         topBarScroll = topBarScroll,
         topBar = {
             SageTopBar(
-                titleContent = { TopBarTitle(title) },
+                titleContent = { TopBarTitle(shownTitle) },
                 scroll = topBarScroll,
-                leading = previewLeading(title),
+                leading = previewLeading(shownTitle),
                 centered = true,
                 colors = vglsTopBarColors(),
                 actions = { PartPickerAction(selectedPart = null, onClick = { }) },

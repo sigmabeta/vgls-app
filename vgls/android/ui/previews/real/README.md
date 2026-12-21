@@ -5,8 +5,9 @@
 ## Contents
 
 - `src/main/java`: `ScreenPreview` / `ListScreenPreview` scaffold composables, per-screen preview
-  fixtures for Browse, Home, Menu, Search, the Viewer, the detail screens, lists, the parts picker
-  and the collage, and `VglsPreviewStrings.kt` (`rememberVglsStringProvider()` over SAGE's
+  fixtures for Browse, Home, Menu (SAGE's shared settings screen with the app's contribution),
+  Search, the Viewer, the detail screens, lists, the parts picker and the collage, and
+  `VglsPreviewStrings.kt` (`rememberVglsStringProvider()` over SAGE's
   `rememberPreviewStringProvider`); a bundled test PDF (`Xenoblade Chronicles 3 - Chain Attack.pdf`)
   stands in for a real Sheet.
 - `src/test/java`: 21 `*Screenshots.kt` classes (46 `@Test` methods) rendering those fixtures with

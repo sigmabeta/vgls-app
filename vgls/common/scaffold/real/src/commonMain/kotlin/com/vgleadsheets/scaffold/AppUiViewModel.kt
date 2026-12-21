@@ -3,9 +3,8 @@ package com.vgleadsheets.scaffold
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vgleadsheets.model.SheetColorMode
-import net.sigmabeta.sage.settings.ThemeMode
 import com.vgleadsheets.settings.display.SheetColorManager
-import com.vgleadsheets.settings.display.ThemeManager
+import com.vgleadsheets.settings.display.ThemeSettingsMigration
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
@@ -13,11 +12,16 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import net.sigmabeta.sage.coroutines.SageDispatchers
 import net.sigmabeta.sage.di.AppScope
+import net.sigmabeta.sage.settings.GeneralSettingsManager
+import net.sigmabeta.sage.settings.ThemeMode
+import net.sigmabeta.sage.storage.common.Storage
 
 /**
- * Exposes the shell-wide display settings as hot [StateFlow]s for the app root to apply: the app
- * theme drives `AppTheme`, and the sheet color scheme is provided via
+ * Exposes the shell-wide display settings as hot [StateFlow]s for the app root to apply: the shared
+ * SAGE theme drives `AppTheme`, and the sheet color scheme is provided via
  * [com.vgleadsheets.ui.theme.LocalSheetColorMode]. Lives at the shell (not a feature) because every
  * screen reads them.
  */
@@ -26,11 +30,19 @@ import net.sigmabeta.sage.di.AppScope
 @Inject
 class AppUiViewModel(
     sheetColorManager: SheetColorManager,
-    themeManager: ThemeManager,
+    generalSettingsManager: GeneralSettingsManager,
+    storage: Storage,
+    dispatchers: SageDispatchers,
 ) : ViewModel() {
-    val themeMode: StateFlow<ThemeMode> = themeManager.themeModeFlow()
+    val themeMode: StateFlow<ThemeMode> = generalSettingsManager.getThemeMode()
         .stateIn(viewModelScope, SharingStarted.Eagerly, ThemeMode.DEFAULT)
 
     val sheetColorMode: StateFlow<SheetColorMode> = sheetColorManager.sheetColorModeFlow()
         .stateIn(viewModelScope, SharingStarted.Eagerly, SheetColorMode.LIGHT)
+
+    init {
+        viewModelScope.launch(dispatchers.disk) {
+            ThemeSettingsMigration(storage, generalSettingsManager).migrateIfNeeded()
+        }
+    }
 }

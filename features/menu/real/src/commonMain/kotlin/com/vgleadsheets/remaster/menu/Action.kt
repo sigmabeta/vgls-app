@@ -1,12 +1,9 @@
 package com.vgleadsheets.remaster.menu
 
 import com.vgleadsheets.model.SheetColorMode
-import net.sigmabeta.sage.settings.ThemeMode
 import net.sigmabeta.sage.appcomm.SageAction
 
 sealed class Action : SageAction() {
-    data class DropdownExpandClicked(val settingId: String) : Action()
-    data class ThemeModeSelected(val mode: ThemeMode) : Action()
     data class SheetColorModeSelected(val mode: SheetColorMode) : Action()
     data object CheckUpdatesClicked : Action()
     data object ClearUsageClicked : Action()
@@ -18,7 +15,6 @@ sealed class Action : SageAction() {
     data object IgdbClicked : Action()
     data object PrivacyLinkClicked : Action()
     data object WhatsNewClicked : Action()
-    data object BuildDateClicked : Action()
 
     data object FakeApiClicked : Action()
     data object DebugDelayClicked : Action()

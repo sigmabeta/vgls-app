@@ -2,6 +2,7 @@ package com.vgleadsheets.remaster
 
 import android.app.Activity
 import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
+import net.sigmabeta.sage.debug.ListItemOverlayProvider
 import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.pdf.DocumentRegionDecoderSource
 import net.sigmabeta.sage.ui.StringProvider
@@ -22,6 +23,9 @@ interface ActivityGraph {
 
     /** Handed to `ProvideVglsRenderers` at the Compose root so composables resolve `text()`. */
     val stringProvider: StringProvider
+
+    /** Collected at the Compose root for the list-item debug overlay. */
+    val listItemOverlayProvider: ListItemOverlayProvider
 
     /** Backs `metroViewModel()` / `assistedMetroViewModel()` in composition and `by viewModels { }`. */
     val metroViewModelFactory: MetroViewModelFactory

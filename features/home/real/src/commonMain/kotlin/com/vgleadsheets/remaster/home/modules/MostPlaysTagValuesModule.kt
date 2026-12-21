@@ -11,7 +11,7 @@ import com.vgleadsheets.strings.VglsStringId
 import kotlinx.coroutines.flow.map
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.components.LoadingType
-import net.sigmabeta.sage.components.SmallTextListModel
+import net.sigmabeta.sage.components.NameCaptionListModel
 import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.ui.StringProvider
 import dev.zacsweers.metro.Inject
@@ -46,9 +46,10 @@ class MostPlaysTagValuesModule(
                     items = pairs
                         .map { it.second }
                         .map { tagValue ->
-                            SmallTextListModel(
+                            NameCaptionListModel(
                                 dataId = tagValue.id,
-                                name = "${tagValue.tagKeyName}: ${tagValue.name}",
+                                name = tagValue.name,
+                                caption = tagValue.tagKeyName,
                                 clickAction = Action.MostPlaysTagValueClicked(tagValue.id),
                             )
                         },

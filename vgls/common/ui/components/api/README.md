@@ -5,9 +5,9 @@
 
 ## Contents
 
-- `VglsRenderers` / `ProvideVglsRenderers`: the composition-local registry of app renderers (Section
-  header, Sheet page, placeholder, PDF thumbnail) so shared SAGE screens and previews draw VGLS
-  content.
+- `vglsRenderers(showListItemDebugOverlay)` / `ProvideVglsRenderers`: the composition-local registry
+  of app renderers (Section header, Sheet page, placeholder, PDF thumbnail) so shared SAGE screens
+  and previews draw VGLS content. `showListItemDebugOverlay` passes SAGE's debug-row overlay through.
 - `SectionHeader`, `SheetPageCard`, `SheetPageItem`, `SinglePageCard`: the list and page-card
   composables used by detail and list screens, with `Dimensions.marginSide = 16.dp`.
 - `CrossfadeSheet`: crossfades placeholder → loaded page → error; pins that the page label is shown
@@ -22,7 +22,7 @@
 SAGE's `SectionHeaderListModel` default renderer is
 `sage/common/ui/composables/src/commonMain/kotlin/net/sigmabeta/sage/ui/composables/SectionHeader.kt`
 (the `SectionHeaderListModel` branch in `ComposableMapping.kt`). VGLS registers its own
-`com.vgleadsheets.composables.SectionHeader` for `SectionHeaderListModel` in `VglsRenderers`
+`com.vgleadsheets.composables.SectionHeader` for `SectionHeaderListModel` in `vglsRenderers`
 (`contentFor`), so section headings keep the app's bordered title treatment (a 2 dp rounded border
 around the heading, titleLarge typography at the app's line height) rather than SAGE's plain heading.
 This is a deliberate product look that was kept when the app moved its list rows onto SAGE's shared

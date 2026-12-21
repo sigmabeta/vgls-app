@@ -2,6 +2,7 @@ package com.vgleadsheets.strings
 
 import kotlinx.serialization.Serializable
 import net.sigmabeta.sage.ui.SageComponentStringId
+import net.sigmabeta.sage.ui.SageSettingsStringId
 import net.sigmabeta.sage.ui.SageStringId
 
 @Serializable
@@ -25,7 +26,6 @@ enum class VglsStringId : SageStringId {
     SCREEN_TITLE_BROWSE_FAVORITES,
     SCREEN_TITLE_SETLISTS,
     SCREEN_TITLE_SEARCH,
-    SCREEN_TITLE_SETTINGS,
     SCREEN_TITLE_OFFLINE,
     SCREEN_TITLE_UPDATES,
     SCREEN_TITLE_LICENSES,
@@ -46,10 +46,6 @@ enum class VglsStringId : SageStringId {
     SECTION_HEADER_ABOUT_SONG,
     SECTION_HEADER_ABOUT_COMPOSER,
     SECTION_HEADER_SETTINGS_DATA,
-    SECTION_HEADER_SETTINGS_DISPLAY,
-    SECTION_HEADER_SETTINGS_SHEET_VIEWER,
-    SECTION_HEADER_SETTINGS_ABOUT,
-    SECTION_HEADER_SETTINGS_DEBUG,
 
     CTA_FAVORITE_ADD,
     CTA_FAVORITE_REMOVE,
@@ -151,14 +147,9 @@ enum class VglsStringId : SageStringId {
     PART_LONG_VOCAL,
 
     SETTINGS_LABEL_CHECK_FOR_UPDATES,
-    SETTINGS_LABEL_OFFLINE,
     SETTINGS_LABEL_CLEAR_USAGE,
     SETTINGS_LABEL_CLEAR_SHEETS,
     SETTINGS_LABEL_KEEP_SCREEN_ON,
-    SETTINGS_LABEL_THEME,
-    SETTINGS_THEME_LIGHT,
-    SETTINGS_THEME_DARK,
-    SETTINGS_THEME_SYSTEM,
     SETTINGS_LABEL_SHEET_COLORS,
     SETTINGS_SHEET_COLOR_LIGHT,
     SETTINGS_SHEET_COLOR_DARK,
@@ -170,9 +161,7 @@ enum class VglsStringId : SageStringId {
     SETTINGS_LABEL_PRIVACY,
     SETTINGS_LABEL_APP_WHATS_NEW,
     SETTINGS_LABEL_APP_BRANCH,
-    SETTINGS_LABEL_APP_VERSION_NAME,
     SETTINGS_LABEL_APP_VERSION_CODE,
-    SETTINGS_LABEL_APP_BUILD_DATE,
     SETTINGS_LABEL_DEBUG_FAKE_API,
     SETTINGS_LABEL_DEBUG_DELAY,
     SETTINGS_LABEL_DEBUG_NAV_SNACKBARS,
@@ -270,5 +259,6 @@ enum class VglsStringId : SageStringId {
     HINT_SEARCH,
 }
 
-/** Every string id the app loads: [VglsStringId] plus SAGE's [SageComponentStringId]. */
-val vglsStringIds: List<SageStringId> = VglsStringId.entries + SageComponentStringId.entries
+/** Every string id the app loads: [VglsStringId] plus SAGE's component and settings ids. */
+val vglsStringIds: List<SageStringId> =
+    VglsStringId.entries + SageComponentStringId.entries + SageSettingsStringId.entries
