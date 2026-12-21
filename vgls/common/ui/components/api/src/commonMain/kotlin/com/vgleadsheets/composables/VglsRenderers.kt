@@ -108,7 +108,7 @@ fun vglsRenderers(showListItemDebugOverlay: Boolean = false): SageRenderers = Sa
     showListItemDebugOverlay = showListItemDebugOverlay,
 )
 
-/** Installs [VglsRenderers] and [stringProvider] for everything in [content]. */
+/** Installs the renderers from [vglsRenderers] and [stringProvider] for everything in [content]. */
 @Composable
 fun ProvideVglsRenderers(
     stringProvider: StringProvider,

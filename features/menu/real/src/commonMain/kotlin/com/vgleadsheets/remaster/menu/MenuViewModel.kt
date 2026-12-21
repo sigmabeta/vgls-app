@@ -13,13 +13,11 @@ import com.vgleadsheets.repository.history.UserContentMigrator
 import com.vgleadsheets.settings.display.SheetColorManager
 import com.vgleadsheets.settings.display.SheetScrollManager
 import com.vgleadsheets.strings.VglsStringId
+import com.vgleadsheets.viewmodel.VglsScreenEvents
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
@@ -28,6 +26,7 @@ import kotlinx.coroutines.launch
 import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.analytics.AnalyticsScreen
 import net.sigmabeta.sage.appcomm.EventDispatcher
+import net.sigmabeta.sage.appcomm.EventSink
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.appcomm.SageAction
 import net.sigmabeta.sage.appcomm.SageEvent
@@ -67,20 +66,23 @@ class MenuViewModel(
     appInfo = appInfo,
     contributionOf = menuContributionOf,
     initialAppState = State(appInfo = appInfo),
-) {
+),
+    EventSink {
     override val screenIdentifier = AnalyticsScreen.SETTINGS
 
-    private val eventForwarding: Job by lazy {
-        viewModelScope.launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
-            uiEvents.collect { event ->
-                hatchet.d("Emitting event: $event")
-                eventDispatcher.sendEvent(event)
-            }
-        }
+    private val screenEvents by lazy {
+        VglsScreenEvents(
+            owner = this,
+            dispatchers = dispatchers,
+            eventDispatcher = eventDispatcher,
+            hatchet = hatchet,
+            sink = this,
+            uiEvents = { uiEvents },
+        )
     }
 
     init {
-        eventForwarding
+        screenEvents.ensureForwarding()
         observeApp(generalSettingsManager.getKeepScreenOn()) { current, value ->
             if (current.keepScreenOn == value) current else current.copy(keepScreenOn = value)
         }
@@ -120,11 +122,20 @@ class MenuViewModel(
             .launchIn(viewModelScope)
     }
 
+    override fun sendAction(action: SageAction) {
+        if (screenEvents.handleAction(action, this.javaClass.simpleName, ::emitEvent)) return
+        super.sendAction(action)
+    }
+
+    override fun sendEvent(event: SageEvent) = Unit
+
     override fun emitEvent(event: SageEvent) {
-        eventForwarding
-        viewModelScope.launch(dispatchers.main) {
-            super.emitEvent(event)
-        }
+        screenEvents.emit({ super.emitEvent(it) }, event)
+    }
+
+    override fun onCleared() {
+        screenEvents.onCleared()
+        super.onCleared()
     }
 
     override fun handleAppAction(action: SageAction) {
@@ -150,7 +161,6 @@ class MenuViewModel(
             is Action.RestartAppClicked -> onRestartAppClicked()
             is Action.RunOfflineDownloadClicked -> onRunOfflineDownloadClicked()
             is Action.OfflineUpdatesClicked -> onOfflineUpdatesClicked()
-            is SageAction.DeviceBack -> emitEvent(SageEvent.NavigateBack(this.javaClass.simpleName))
             else -> Unit
         }
     }

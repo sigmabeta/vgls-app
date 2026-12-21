@@ -49,6 +49,9 @@ import com.vgleadsheets.viewmodel.list.VglsListViewModel
 import net.sigmabeta.sage.components.TitleBarModel
 import net.sigmabeta.sage.ui.composables.LocalSageStringProvider
 import net.sigmabeta.sage.ui.navscaffold.ShellChrome
+import net.sigmabeta.sage.ui.perf.DURATION_THRESHOLD_ERROR_SCREEN_DEVICE
+import net.sigmabeta.sage.ui.perf.DURATION_THRESHOLD_WARNING_SCREEN_DEVICE
+import net.sigmabeta.sage.ui.perf.WithMeasurementScreen
 import net.sigmabeta.sage.ui.settings.SageSettingsContent
 import net.sigmabeta.sage.ui.tabshell.RequestShellChrome
 import net.sigmabeta.sage.ui.tabshell.ReportShellTitle
@@ -108,18 +111,24 @@ private fun VglsListScreen(viewModel: VglsListViewModel<*>, route: String) {
     ListScreenContent(viewModel, route, LocalDisplayWidthClass.current, Modifier.fillMaxSize())
 }
 
-/** The shared SAGE settings screen hosted with the app's title report, lifecycle and row cap. */
+/** The shared SAGE settings screen hosted with the app's title report, lifecycle, timing and row cap. */
 @Composable
-private fun VglsSettingsScreen(viewModel: MenuViewModel) {
-    ScreenLifecycleEffect(viewModel)
-    val state by viewModel.uiStateActual.collectAsStateWithLifecycle()
-    ReportTitle(state.title)
-    SageSettingsContent(
-        state = state,
-        actionSink = viewModel,
-        widthClass = LocalDisplayWidthClass.current,
-        modifier = Modifier.fillMaxSize(),
-    )
+private fun VglsSettingsScreen(viewModel: MenuViewModel, screenName: String) {
+    WithMeasurementScreen(
+        screenName,
+        DURATION_THRESHOLD_WARNING_SCREEN_DEVICE,
+        DURATION_THRESHOLD_ERROR_SCREEN_DEVICE,
+    ) {
+        ScreenLifecycleEffect(viewModel)
+        val state by viewModel.uiStateActual.collectAsStateWithLifecycle()
+        ReportTitle(state.title)
+        SageSettingsContent(
+            state = state,
+            actionSink = viewModel,
+            widthClass = LocalDisplayWidthClass.current,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
 }
 
 /** Reports [model] as the screen's top-bar title once it has one; until then the bar shows the app's name. */
@@ -242,7 +251,7 @@ data object MenuScreen : VglsScreen, TablessScreen {
 
     @Composable
     override fun ScreenContent() {
-        VglsSettingsScreen(metroViewModel<MenuViewModel>())
+        VglsSettingsScreen(metroViewModel<MenuViewModel>(), route)
     }
 }
 

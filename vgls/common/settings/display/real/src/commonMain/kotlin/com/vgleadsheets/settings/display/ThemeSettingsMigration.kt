@@ -23,6 +23,7 @@ class ThemeSettingsMigration(
     }
 
     private companion object {
+        // Must match GeneralSettingsManager's private theme key; a shared migration helper is planned in SAGE.
         const val SETTING_THEME_MODE = "setting.general.theme"
         const val LEGACY_SETTING_THEME_MODE = "setting.display.theme"
     }

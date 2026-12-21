@@ -61,11 +61,14 @@ Android (minSdk 26 / compileSdk 37) and desktop JVM (`:apps:jvm`).
     only). See its README.
 
 - **List rows render through SAGE's `:common:ui:composables`**; VGLS's own rows/images are
-  registered in `VglsRenderers` (`vgls/common/ui/components/api`, installed with `ProvideVglsRenderers`).
-  The one deliberate built-in override is the bordered `SectionHeader` (justified in that module's README).
+  registered in `vglsRenderers(showListItemDebugOverlay)` (`vgls/common/ui/components/api`, installed with
+  `ProvideVglsRenderers`). The one deliberate built-in override is the bordered `SectionHeader`
+  (justified in that module's README).
 - **ViewModel bases:** list screens extend `VglsListViewModel`, which uses SAGE `ListViewModel`'s
-  default scheduler/derivation from injected `dispatchers`/`delayManager`; non-list screens extend
-  `VglsViewModel` because SAGE has no non-list base (justified in `vgls/common/viewmodel/base/real/README.md`).
+  default scheduler/derivation from injected `dispatchers`/`delayManager`; the Settings screen extends
+  SAGE's `SageSettingsViewModel` directly (both share `VglsScreenEvents` for event forwarding, back
+  handling and foreground chrome); non-list screens extend `VglsViewModel` because SAGE has no
+  non-list base (justified in `vgls/common/viewmodel/base/real/README.md`).
 - **Screenshots:** the single shared previews leaf (`:vgls:android:ui:previews:real`) uses SAGE's
   screenshot harness; why it stays one module is recorded in its README.
 - **UI guidelines:** follow [`sage/docs/ui-guidelines.md`](sage/docs/ui-guidelines.md) for the

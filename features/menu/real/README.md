@@ -25,5 +25,6 @@ screen hosted by `SageSettingsContent`.
 - **Dependencies:** `api` on appinfo, SAGE list/time/general settings/UI settings screen, model,
   nav, repository, offline real, display settings, strings, viewmodel real and SAGE UI components;
   implementation on appcomm API, Metro ViewModel support and SAGE DI.
-- **Tests:** `MenuContributionTest` checks the contributed rows, their slots and unique ids; the
-  screen is also exercised by the UI specs and screenshots.
+- **Tests:** `MenuContributionTest` checks the contributed rows, their slots and unique ids;
+  `MenuViewModelTest` covers the event-bus bridge (foreground chrome, back navigation, event
+  forwarding) and settings actions; the screen is also exercised by the UI specs and screenshots.
