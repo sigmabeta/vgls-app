@@ -8,9 +8,9 @@
 - `RemasterAppUi`: applies the app theme, provides the navigation items, system UI and shell, and
   hosts the active route.
 - `VglsScreens`: the `VglsScreen` hierarchy and route mapping (`screenForRoute`, `TabRootScreen`,
-  `LocalDisplayWidthClass`), decoding route strings through SAGE's `:common:route-url` codec
-  (`VglsRouteCodec`) into typed routes and turning them into ViewModel-backed screens. The `menu`
-  route is `MenuScreen`, a `TablessScreen` hosting SAGE's shared settings screen
+  `LocalDisplayWidthClass`), mapping typed routes onto ViewModel-backed screens and decoding route
+  strings through SAGE's `:common:route-url` codec (`VglsRouteCodec`) when a string arrives. The
+  `menu` route is `MenuScreen`, a `TablessScreen` hosting SAGE's shared settings screen
   (`SageSettingsContent`).
 - `VglsTabs`: `VglsTabSpec` (`HOME`, `BROWSE`, `FAVORITES`, `SETLISTS`, `SEARCH`; Favorites and
   Setlists are rail-only), `VglsTabSpec.rememberVglsNavItems/Tabs`, and `VglsShellRoutes`.

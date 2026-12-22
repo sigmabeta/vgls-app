@@ -10,6 +10,7 @@ import cafe.adriel.voyager.core.screen.Screen
 import com.vgleadsheets.nav.NavViewModel
 import com.vgleadsheets.nav.RoutedScreen
 import com.vgleadsheets.nav.ShellRoutes
+import com.vgleadsheets.nav.VglsRoute
 import com.vgleadsheets.strings.VglsStringId
 import net.sigmabeta.sage.ui.vector
 import net.sigmabeta.sage.ui.composables.text
@@ -81,9 +82,14 @@ internal fun rememberVglsTabs(): List<ShellTab> {
 
 /** VGLS's routes on the tab shell: [screenForRoute] for screens, [VglsTabSpec] for tab roots. */
 internal object VglsShellRoutes : ShellRoutes {
-    override fun screenFor(route: String): Screen = screenForRoute(route)
+    override fun screenFor(route: VglsRoute): Screen = screenForRoute(route)
 
-    override fun tabKeyFor(route: String): String? = VglsTabSpec.entries.firstOrNull { it.key == route }?.key
+    override fun tabKeyFor(route: VglsRoute): String? =
+        if (route is VglsRoute.NoArgs) {
+            VglsTabSpec.entries.firstOrNull { it.key == route.destination.destName }?.key
+        } else {
+            null
+        }
 
     override fun routeOf(target: ShellTarget): String? {
         val screen = target.screen ?: VglsTabSpec.entries.firstOrNull { it.key == target.tabKey }?.root

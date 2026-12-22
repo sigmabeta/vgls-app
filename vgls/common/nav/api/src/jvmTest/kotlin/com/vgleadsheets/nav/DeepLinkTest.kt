@@ -76,6 +76,21 @@ class DeepLinkTest {
     }
 
     @Test
+    fun routeBuildersKeepTheCurrentLinkStrings() {
+        linkTextFor.forEach { (dest, current) ->
+            if (current != null) {
+                val built = when (dest.argType) {
+                    ArgType.NONE -> dest.noArgs()
+                    ArgType.LONG -> dest.forId(7)
+                    ArgType.TWO -> dest.forTwoArgs(7, 9)
+                    else -> error("Unhandled arg type ${dest.argType} for $dest")
+                }
+                assertEquals("route for $dest", current, built)
+            }
+        }
+    }
+
+    @Test
     fun parseReturnsTypedRoutes() {
         assertEquals(VglsRoute.NoArgs(Destination.HOME), DeepLink.parse("vgleadsheets://home"))
         assertEquals(VglsRoute.WithId(Destination.GAME_DETAIL, 7), DeepLink.parse("vgleadsheets://games/7"))

@@ -7,7 +7,8 @@
 - `Destination`: every route descriptor (`home`, `browse`, `search`, `menu`, `parts`, `games`,
   `composers`, `songs`, `songs/viewer`, `songs/viewer/setlist`, `difficulties`, `tags`, `tags/value`,
   `favorites`, `setlists`, `setlists/pick`, `licenses`, `updates`, `offline`, `offline/updates`) with
-  no-arg/one-id/two-arg route-string builders, templates and `isImplemented`.
+  no-arg/one-id/two-arg route-string builders that encode their typed route through
+  `VglsRouteCodec`, templates and `isImplemented`.
 - `VglsRoute` / `VglsRouteCodec`: the typed route wrapper (destination plus typed args) and its
   rules on SAGE's `:common:route-url` `RouteUrlCodec`. Rules are generated from
   `Destination.destName.split('/')` literals and `ArgType` (`NONE` none, `LONG` one
@@ -28,6 +29,7 @@ entry points hand deep links to `NavViewModel`.
 
 - **Plugin:** `sage.kmp`; **Targets:** Android + JVM; **Source sets:** `commonMain` and `jvmTest`.
 - **Dependencies:** SAGE's `:common:nav` and `:common:route-url` (`api`); JUnit 4 in tests.
-- **Tests:** `DeepLinkTest` pins linkability, typed parsing, case rules, id/page parsing and
-  rejection cases; `DestinationTest` pins route builders and templates; `VglsRouteCodecTest` pins
-  every destination's decode/encode/canonical form, bounds and malformed route rejection.
+- **Tests:** `DeepLinkTest` pins linkability, typed parsing, case rules, id/page parsing, the
+  current link strings and rejection cases; `DestinationTest` pins route builders and templates;
+  `VglsRouteCodecTest` pins every destination's decode/encode/canonical form, builder round trips,
+  bounds and malformed route rejection.

@@ -6,10 +6,11 @@
 
 - `NavViewModel` (Metro-contributed `AppScope` ViewModel): handles `NavigateTo`, `NavigateBack`,
   snackbars, system UI chrome, notifications, the app's `VglsEvent`s, deep links (`openLink` returns
-  a typed `VglsRoute` from `DeepLink` and keeps it pending until the navigator attaches), route
-  reporting, and platform `ActivityEvent`s (`LaunchUrl`, `Finish`, `Restart`). It attaches and
-  detaches the shell's navigator while screens compose.
-- `RoutedScreen` and `ShellRoutes`: how VGLS route strings map onto the tab shell's screens and tab
+  a typed `VglsRoute` from `DeepLink`, keeps it pending until the navigator attaches, and navigates by
+  that typed route without re-encoding it), route reporting, and platform `ActivityEvent`s
+  (`LaunchUrl`, `Finish`, `Restart`). It attaches and detaches the shell's navigator while screens
+  compose.
+- `RoutedScreen` and `ShellRoutes`: how typed VGLS routes map onto the tab shell's screens and tab
   roots (implemented by the scaffold module).
 - `NavState`, `SystemUiVisibility`, `ActivityEvent`, and `getYoutubeSearchUrlForQuery` (URL-encoding
   the YouTube search link).

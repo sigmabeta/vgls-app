@@ -133,10 +133,8 @@ class NavViewModel(
             pendingLink = route
             true
         } else {
-            route.render()?.let { destination ->
-                navigateInternal(destination, topLevel = true)
-                true
-            } ?: false
+            navigateInternal(route, routeText = null, topLevel = true)
+            true
         }
     }
 
@@ -173,10 +171,7 @@ class NavViewModel(
         val route = pendingLink ?: return
         if (navigator != null && routes != null) {
             pendingLink = null
-            val destination = route.render()
-            if (destination != null) {
-                navigateInternal(destination, topLevel = true)
-            }
+            navigateInternal(route, routeText = null, topLevel = true)
         }
     }
 
@@ -225,27 +220,31 @@ class NavViewModel(
     }
 
     private fun navigateTo(destination: String) {
-        navigateInternal(destination, topLevel = false)
+        navigateInternal(VglsRouteCodec.decode(destination), routeText = destination, topLevel = false)
     }
 
     private fun currentRoute(): String? = navigator?.let { routes?.routeOf(it.route) }
 
     /**
-     * Pushes [destination]'s screen onto the active tab. With [topLevel] (a link from outside the app)
-     * a tab root's route selects that tab instead.
+     * Pushes [route]'s screen onto the active tab. With [topLevel] (a link from outside the app)
+     * a tab root's route selects that tab instead. [routeText] is the route string an event named,
+     * when the call came from one; links and pending links carry only the typed route.
      */
     @Suppress("SwallowedException", "ReturnCount")
-    private fun navigateInternal(destination: String, topLevel: Boolean) {
+    private fun navigateInternal(route: VglsRoute?, routeText: String?, topLevel: Boolean) {
         val navigator = this.navigator ?: return
         val routes = this.routes ?: return
         try {
-            if (currentRoute() == destination) {
-                hatchet.w("Destination $destination matches current location; ignoring navigation request.")
+            if (route == null) {
+                error("No Voyager screen for route: $routeText")
+            }
+            if (currentRoute()?.let(VglsRouteCodec::decode) == route) {
+                hatchet.w("Destination ${routeLabel(route)} matches current location; ignoring navigation request.")
                 return
             }
 
             if (internalShowSnackbarState.value) {
-                val message = "Navigating to $destination"
+                val message = "Navigating to ${routeLabel(route)}"
                 hatchet.v(message)
                 showSnackbar(
                     SageEvent.ShowSnackbar(message, false, source = "Navigation")
@@ -254,18 +253,18 @@ class NavViewModel(
 
             setupSettingsCollection()
 
-            val tabKey = if (topLevel) routes.tabKeyFor(destination) else null
+            val tabKey = if (topLevel) routes.tabKeyFor(route) else null
             if (tabKey != null) {
                 navigator.navigateTo(ShellTarget(tabKey))
             } else {
-                navigator.push(routes.screenFor(destination))
+                navigator.push(routes.screenFor(route))
             }
         } catch (ex: IllegalStateException) {
             sendEvent(
                 SageEvent.ShowSnackbar(
                     message = stringProvider.getStringOneArg(
                         VglsStringId.SNACKBAR_UNIMPLEMENTED_SCREEN,
-                        destination
+                        routeText ?: route?.render() ?: route.toString()
                     ),
                     withDismissAction = true,
                     source = "Navigation"
@@ -273,6 +272,8 @@ class NavViewModel(
             )
         }
     }
+
+    private fun routeLabel(route: VglsRoute): String = route.render() ?: route.toString()
 
     private fun navigateBack() {
         setupSettingsCollection()
