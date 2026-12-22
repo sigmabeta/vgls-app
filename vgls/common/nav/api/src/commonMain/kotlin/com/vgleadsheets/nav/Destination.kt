@@ -53,6 +53,10 @@ enum class Destination(
         else -> "$destName/{$ARG_TEMPLATE_ONE}"
     }
 
-    private fun encode(route: VglsRoute): String =
-        checkNotNull(VglsRouteCodec.encode(route)) { "Route has no URL: $route" }
+    /**
+     * The route string for [route]. A route with no URL falls back to the typed route's `toString()`,
+     * which never decodes, so navigating to it ends in the unimplemented-screen snackbar instead of
+     * a crash.
+     */
+    private fun encode(route: VglsRoute): String = VglsRouteCodec.encode(route) ?: route.toString()
 }

@@ -77,18 +77,14 @@ class VglsRouteCodecTest {
     }
 
     @Test
-    fun builderHelpersRejectRoutesWithNoUrl() {
-        listOf(
-            { Destination.GAME_DETAIL.forId(0) },
-            { Destination.SONG_VIEWER.forTwoArgs(7, -1) },
-            { Destination.HOME.forId(1) },
-        ).forEach { build ->
-            try {
-                val built = build()
-                throw AssertionError("Expected a route with no URL, but built $built")
-            } catch (expected: IllegalStateException) {
-                assertEquals("Route has no URL", expected.message?.substringBefore(':'))
-            }
+    fun builderHelpersGiveUndecodableTextForRoutesWithNoUrl() {
+        val built = listOf(
+            Destination.GAME_DETAIL.forId(0),
+            Destination.SONG_VIEWER.forTwoArgs(7, -1),
+            Destination.HOME.forId(1),
+        )
+        built.forEach { route ->
+            assertNull("$route should not decode", VglsRouteCodec.decode(route))
         }
     }
 

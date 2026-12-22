@@ -8,7 +8,8 @@
   `composers`, `songs`, `songs/viewer`, `songs/viewer/setlist`, `difficulties`, `tags`, `tags/value`,
   `favorites`, `setlists`, `setlists/pick`, `licenses`, `updates`, `offline`, `offline/updates`) with
   no-arg/one-id/two-arg route-string builders that encode their typed route through
-  `VglsRouteCodec`, templates and `isImplemented`.
+  `VglsRouteCodec` (falling back to the typed route's text when it has no URL), templates and
+  `isImplemented`.
 - `VglsRoute` / `VglsRouteCodec`: the typed route wrapper (destination plus typed args) and its
   rules on SAGE's `:common:route-url` `RouteUrlCodec`. Rules are generated from
   `Destination.destName.split('/')` literals and `ArgType` (`NONE` none, `LONG` one
@@ -32,4 +33,4 @@ entry points hand deep links to `NavViewModel`.
 - **Tests:** `DeepLinkTest` pins linkability, typed parsing, case rules, id/page parsing, the
   current link strings and rejection cases; `DestinationTest` pins route builders and templates;
   `VglsRouteCodecTest` pins every destination's decode/encode/canonical form, builder round trips,
-  bounds and malformed route rejection.
+  undecodable text for routes with no URL, bounds and malformed route rejection.

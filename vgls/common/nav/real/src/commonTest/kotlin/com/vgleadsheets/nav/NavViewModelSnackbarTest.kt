@@ -2,6 +2,7 @@ package com.vgleadsheets.nav
 
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import cafe.adriel.voyager.core.screen.Screen
 import com.vgleadsheets.model.time.Time
 import com.vgleadsheets.notif.createNotifManager
 import com.vgleadsheets.repository.UpdateManager
@@ -30,11 +31,15 @@ import net.sigmabeta.sage.testing.FakeAnalytics
 import net.sigmabeta.sage.testing.FakeStorage
 import net.sigmabeta.sage.testing.FakeStringProvider
 import net.sigmabeta.sage.testing.RecordingHatchet
+import net.sigmabeta.sage.ui.StringProvider
+import net.sigmabeta.sage.ui.tabshell.ShellNavigator
+import net.sigmabeta.sage.ui.tabshell.ShellTarget
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NavViewModelSnackbarTest {
@@ -50,7 +55,10 @@ class NavViewModelSnackbarTest {
         Dispatchers.resetMain()
     }
 
-    private fun TestScope.viewModel(): NavViewModel {
+    private fun TestScope.viewModel(
+        eventDispatcher: EventDispatcher = NoopEventDispatcher(),
+        stringProvider: StringProvider = FakeStringProvider.ids(),
+    ): NavViewModel {
         val dispatchers = SageDispatchers(dispatcher, dispatcher, dispatcher, dispatcher)
         val debugSettingsManager = DebugSettingsManager(FakeStorage())
         val viewModel = NavViewModel(
@@ -60,11 +68,11 @@ class NavViewModelSnackbarTest {
             },
             hatchet = RecordingHatchet(),
             analytics = FakeAnalytics(),
-            eventDispatcher = NoopEventDispatcher(),
+            eventDispatcher = eventDispatcher,
             notifManager = createNotifManager(FakeStorage(), backgroundScope, RecordingHatchet()),
             updateManager = FakeUpdateManager(),
             debugSettingsManager = debugSettingsManager,
-            stringProvider = FakeStringProvider.ids(),
+            stringProvider = stringProvider,
             showDebugProvider = ShowDebugProvider(debugSettingsManager, backgroundScope, dispatchers),
         )
         viewModel.snackbarScope = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
@@ -87,6 +95,25 @@ class NavViewModelSnackbarTest {
 
         val data = assertNotNull(viewModel.snackbarHostState.currentSnackbarData)
         assertEquals(SnackbarDuration.Short, data.visuals.duration)
+        data.dismiss()
+        runCurrent()
+    }
+
+    @Test
+    fun `a route with no URL pushes no screen and shows the unimplemented screen snackbar`() = runTest(dispatcher) {
+        val navigator = RecordingNavigator()
+        val routes = RecordingShellRoutes()
+        val viewModel = viewModel(stringProvider = FakeStringProvider.prefixed())
+        viewModel.routes = routes
+        viewModel.attachNavigator(navigator)
+
+        viewModel.sendEvent(SageEvent.NavigateTo(Destination.GAME_DETAIL.forId(0), source = "test"))
+        runCurrent()
+
+        assertEquals(emptyList(), navigator.pushed)
+        assertEquals(0, routes.screenRequests)
+        val data = assertNotNull(viewModel.snackbarHostState.currentSnackbarData)
+        assertTrue(data.visuals.message.startsWith("SNACKBAR_UNIMPLEMENTED_SCREEN:"), data.visuals.message)
         data.dismiss()
         runCurrent()
     }
@@ -125,6 +152,38 @@ private class NoopEventDispatcher : EventDispatcher {
     override fun addEventSink(sink: EventSink) = Unit
 
     override fun removeEventSink(sink: EventSink) = Unit
+}
+
+private class RecordingNavigator : ShellNavigator {
+    val pushed = mutableListOf<Screen>()
+    override val route = ShellTarget("home")
+    override val canPop = false
+
+    override fun push(screen: Screen) {
+        pushed += screen
+    }
+
+    override fun pop() = false
+
+    override fun back() = Unit
+
+    override fun selectTab(key: String) = Unit
+
+    override fun navigateTo(target: ShellTarget) = Unit
+}
+
+private class RecordingShellRoutes : ShellRoutes {
+    var screenRequests = 0
+        private set
+
+    override fun screenFor(route: VglsRoute): Screen {
+        screenRequests++
+        error("Unexpected screen request for $route")
+    }
+
+    override fun tabKeyFor(route: VglsRoute): String? = null
+
+    override fun routeOf(target: ShellTarget): String? = null
 }
 
 private class FakeUpdateManager : UpdateManager {
