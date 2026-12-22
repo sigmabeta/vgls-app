@@ -1,21 +1,33 @@
 exit: 0
 --- stdout
-Running 12 verification task(s); logs -> build/verification/logs
+Running 18 verification task(s); logs -> build/verification/logs
+──▶ daemon-args      sage/scripts/check-daemon-args.sh
+    PASS in Ns
 ──▶ strings          sage/scripts/check-user-facing-strings.sh --string-id-type VglsStringId
+    PASS in Ns
+──▶ download-page    scripts/tests/gen-download-page-test.sh
+    PASS in Ns
+──▶ shell-test       scripts/tests/verify-test.sh
     PASS in Ns
 ──▶ ktlint           ./gradlew ktlintCheck --continue
     PASS in Ns
 ──▶ detekt           ./gradlew detekt --continue
     PASS in Ns
+──▶ android-api      ./gradlew androidApiCheck --continue
+    PASS in Ns
 ──▶ screenshot       ./gradlew :vgls:android:ui:previews:real:verifyPaparazziDebug --continue
     PASS in Ns
 ──▶ host-test        ./gradlew hostTest --continue
     PASS in Ns
-──▶ shared-build     ./gradlew :apps:jvm:classes
+──▶ ui-scaled        ./gradlew :vgls:common:uitest:jvmTest -Pvgls.uitest.timerScale=0.04
+    PASS in Ns
+──▶ shared-build     ./gradlew :apps:jvm:createDistributable
     PASS in Ns
 ──▶ benchmark-compile ./gradlew :apps:android:compileBenchmarkKotlin
     PASS in Ns
 ──▶ benchmark-module ./gradlew :benchmark:compileBenchmarkKotlin
+    PASS in Ns
+──▶ device-test-compile ./gradlew deviceTestCompile --continue
     PASS in Ns
 ──▶ apk              ./gradlew :apps:android:assembleDebug
     PASS in Ns
@@ -31,14 +43,20 @@ Verification summary — DATE
 
   TASK             RESULT     TIME
   ----             ------     ----
+  daemon-args      PASS Ns
   strings          PASS Ns
+  download-page    PASS Ns
+  shell-test       PASS Ns
   ktlint           PASS Ns
   detekt           PASS Ns
+  android-api      PASS Ns
   screenshot       PASS Ns
   host-test        PASS Ns
+  ui-scaled        PASS Ns
   shared-build     PASS Ns
   benchmark-compile PASS Ns
   benchmark-module PASS Ns
+  device-test-compile PASS Ns
   apk              PASS Ns
   apk-release      PASS Ns
   device-ui        PASS Ns
@@ -63,14 +81,20 @@ Verification summary — DATE
 
   TASK             RESULT     TIME
   ----             ------     ----
+  daemon-args      PASS Ns
   strings          PASS Ns
+  download-page    PASS Ns
+  shell-test       PASS Ns
   ktlint           PASS Ns
   detekt           PASS Ns
+  android-api      PASS Ns
   screenshot       PASS Ns
   host-test        PASS Ns
+  ui-scaled        PASS Ns
   shared-build     PASS Ns
   benchmark-compile PASS Ns
   benchmark-module PASS Ns
+  device-test-compile PASS Ns
   apk              PASS Ns
   apk-release      PASS Ns
   device-ui        PASS Ns
@@ -92,18 +116,24 @@ Artifacts under build/verification/:
 ./apk/app-debug.apk
 ./device-startup/result.json
 ./device-ui/result.json
+./logs/android-api.log
 ./logs/apk-release.log
 ./logs/apk.log
 ./logs/benchmark-compile.log
 ./logs/benchmark-module.log
+./logs/daemon-args.log
 ./logs/detekt.log
 ./logs/device-startup.log
+./logs/device-test-compile.log
 ./logs/device-ui.log
+./logs/download-page.log
 ./logs/host-test.log
 ./logs/ktlint.log
 ./logs/screenshot.log
 ./logs/shared-build.log
+./logs/shell-test.log
 ./logs/strings.log
+./logs/ui-scaled.log
 ./paparazzi/mod-a/failures/diff.png
 ./reports/mod-a/detekt/detekt.html
 ./summary.txt

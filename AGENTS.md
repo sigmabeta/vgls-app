@@ -96,9 +96,9 @@ scripts/ci/verify.sh                    # the full CI-mirroring suite (see below
 ```
 
 - **`scripts/ci/verify.sh`** runs the same tasks CI does (ktlint, detekt, Paparazzi, the JVM unit
-  tests, the UI specs again with scaled timers (`ui-scaled`, `-Pvgls.uitest.timerScale=0.04`), a JVM
-  shared build, android-lint, debug APK, the Android device-test compiles, the download-page script
-  test), independently (one failure
+  tests, a JVM shared build, android-lint, debug APK, the Android device-test compiles, the
+  download-page script test), plus the UI specs again with scaled timers (`ui-scaled`,
+  `-Pvgls.uitest.timerScale=0.04`), independently (one failure
   doesn't stop the rest), and collates logs/reports/APK under `build/verification/` with a pass/fail
   summary. Run it before any `git push`, and only push if it reports `OVERALL: PASS`.
   `scripts/ci/verify.sh --list` / `--skip-apps` / `--rerun` / `<task-name>…` scope it.
@@ -136,8 +136,8 @@ scripts/ci/verify.sh                    # the full CI-mirroring suite (see below
 `git push` is forbidden unless **all three** hold — no exceptions, no "it's a tiny change":
 
 1. **`scripts/ci/verify.sh` passes** (`OVERALL: PASS`) — the full CI-mirroring suite (ktlint, detekt,
-   Paparazzi, JVM unit tests, the scaled-timer UI specs, JVM shared build, android-lint, the device-test
-   compiles, debug APK).
+   Paparazzi, JVM unit tests, the local-only scaled-timer UI specs, JVM shared build, android-lint, the
+   device-test compiles, debug APK).
 2. **`scripts/dev/paparazzi-diff.sh` has been run and its summary presented to the user for approval** —
    report the most-divergent snapshots (AE%) and whether each change is intended; **the human must
    approve the screenshot changes** (and, if goldens need updating, explicitly OK the re-record —

@@ -8,8 +8,7 @@
 # run gives you the full picture. Differences from CI, on purpose:
 #   - The Gradle daemon is left on (faster local reruns; CI uses --no-daemon in throwaway containers).
 #   - --max-workers is left at the machine default.
-#   - The scaled-timer UI specs (`ui-scaled`) run every time here, while CI runs them only on pushes
-#     to main (pull request jobs skip them).
+#   - The scaled-timer UI specs (`ui-scaled`) run every time here; CI does not run them.
 #   - Both `apk` (assembleDebug) and `apk-release` (assembleRelease) run. Release builds locally now
 #     that Firebase is optional (no google-services.json -> Noop backend) and signing falls back to
 #     the committed dev keystore — so the release APK is dev-signed, not upload-signed.
@@ -64,6 +63,8 @@ VERIFY_TASKS=(
   "strings|shell|sage/scripts/check-user-facing-strings.sh --string-id-type VglsStringId"
   # The download page generator against stub `gh` fixtures: no network, no build, no token.
   "download-page|shell|scripts/tests/gen-download-page-test.sh"
+  # This runner's own script test: the task list, flags, skips and failures against stubs.
+  "shell-test|shell|scripts/tests/verify-test.sh"
   "ktlint|gradle|ktlintCheck --continue"
   "detekt|gradle|detekt --continue"
   # Every sage.jvm module's main classes against the Android API at min SDK (SAGE's convention plugins).
