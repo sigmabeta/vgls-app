@@ -13,7 +13,7 @@
 - `State` holds the app-specific state rendered into the contributed rows; `Action` carries the
   app's row actions and navigation events forwarded through SAGE's `EventDispatcher`.
 - The theme is SAGE's shared theme (`setting.general.theme`), migrated once from the legacy
-  `setting.display.theme` key by `ThemeSettingsMigration`.
+  `setting.display.theme` key by `vglsGeneralSettingsManager` (`:vgls:common:settings:display:real`).
 
 `:vgls:common:scaffold:real` maps the `menu` route and its top-bar entry point to it as a tabless
 screen hosted by `SageSettingsContent`.

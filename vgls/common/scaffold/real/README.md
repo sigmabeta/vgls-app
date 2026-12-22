@@ -14,8 +14,7 @@
   (`SageSettingsContent`).
 - `VglsTabs`: `VglsTabSpec` (`HOME`, `BROWSE`, `FAVORITES`, `SETLISTS`, `SEARCH`; Favorites and
   Setlists are rail-only), `VglsTabSpec.rememberVglsNavItems/Tabs`, and `VglsShellRoutes`.
-- `AppUiViewModel`: holds the shared SAGE theme mode (migrating the legacy display theme once) and
-  Sheet colour mode as state flows for the root.
+- `AppUiViewModel`: holds the shared SAGE theme mode and Sheet colour mode as state flows for the root.
 - `SystemUiState` / `SystemUiViewModel`: system-bar visibility events from the shell.
 
 It depends on every feature's `real` module because it is the single place mapping routes to those

@@ -45,6 +45,7 @@ import com.vgleadsheets.repository.UpdateManager
 import com.vgleadsheets.repository.DbUpdater
 import com.vgleadsheets.settings.display.SheetColorManager
 import com.vgleadsheets.settings.display.SheetScrollManager
+import com.vgleadsheets.settings.display.vglsGeneralSettingsManager
 import com.vgleadsheets.settings.part.SelectedPartManager
 import com.vgleadsheets.strings.loadVglsStrings
 import com.vgleadsheets.timers.TimerScale
@@ -384,7 +385,8 @@ interface TestAppGraph : ViewModelGraph {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideGeneralSettingsManager(storage: Storage): GeneralSettingsManager = GeneralSettingsManager(storage)
+    fun provideGeneralSettingsManager(storage: Storage): GeneralSettingsManager =
+        vglsGeneralSettingsManager(storage)
 
     @Provides
     @SingleIn(AppScope::class)

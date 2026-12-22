@@ -5,10 +5,11 @@
 
 ## Contents
 
-- `ThemeSettingsMigration`: copies the legacy `setting.display.theme` choice into SAGE's shared
-  theme setting (`setting.general.theme`) once, when the shared setting is unset. The app reads and
-  writes the shared theme through SAGE's `GeneralSettingsManager`; the shared settings screen owns
-  the Theme row.
+- `vglsGeneralSettingsManager(storage)`: the `GeneralSettingsManager` every app graph provides. It is
+  SAGE's `migratedGeneralSettingsManager` with the app's legacy theme key: the first read of the theme
+  copies the old `setting.display.theme` choice into the shared `setting.general.theme` when that is
+  unset. A value already on the shared key wins, blank included. The shared settings screen owns the
+  Theme row.
 - `SheetColorManager`: stores `setting.display.sheet_color` (default `LIGHT`) as `SheetColorMode`
   (`LIGHT`, `DARK`, `GENTLE`).
 - `SheetScrollManager`: stores `setting.display.sheet_scroll_free_portrait` (default `false`).
@@ -23,5 +24,5 @@ screen edits the theme, Sheet colours and scroll setting through app-contributed
   `commonTest`.
 - **Dependencies:** coroutines, `:vgls:common:model:api` and SAGE's general settings and storage
   common modules (`api`).
-- **Tests:** `ThemeSettingsMigrationTest` and `SheetScrollManagerTest` pin the theme migration rule
+- **Tests:** `VglsGeneralSettingsTest` and `SheetScrollManagerTest` pin the legacy theme key and values
   and the scroll setting's default and update propagation.
