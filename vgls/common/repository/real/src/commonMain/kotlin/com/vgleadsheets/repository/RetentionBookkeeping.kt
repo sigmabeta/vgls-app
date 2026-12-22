@@ -27,9 +27,12 @@ internal class UpdateClaims<K : Any>(private val backoffMs: Long) {
         return true
     }
 
+    /** Whether [owner]'s update of [key] still has the claim. */
+    fun holds(key: K, owner: Any): Boolean = updating[key] === owner
+
     /** [owner]'s update of [key] is over, however it ended; a claim it never got stays its claimer's. */
     fun finish(key: K, owner: Any) {
-        if (updating[key] === owner) updating.remove(key)
+        if (holds(key, owner)) updating.remove(key)
     }
 
     fun succeeded(key: K) {

@@ -16,6 +16,9 @@ REPO="$(cd "$HERE/../.." && pwd)"
 . "$REPO/sage/scripts/app-test/harness.sh"
 
 app_test_init "$REPO"
+# verify.sh's shell-test row runs this script with VERIFY_OUT possibly set (the outer run's output
+# folder). It must not leak into the inner runs; the verify-out case sets its own below.
+unset VERIFY_OUT
 
 # The stub rm first on PATH: a missing output-folder guard shows up as a recorded call, not as damage.
 mkdir -p "$APP_TEST_TMP/bin"
@@ -23,9 +26,24 @@ cp "$APP_TEST_SAGE/scripts/tests/stubs/rm" "$APP_TEST_TMP/bin/rm"
 chmod +x "$APP_TEST_TMP/bin/rm"
 app_test_path_prepend "$APP_TEST_TMP/bin"
 
+# A hermetic sage checkout for the scratch app. The real submodule's commit may be on no remote
+# branch (as in a detached checkout) or have local changes, which verify.sh would warn about; this
+# copy of the scripts has origin/main at HEAD and a clean tree.
+HERMETIC_SAGE="$APP_TEST_TMP/sage"
+mkdir -p "$HERMETIC_SAGE"
+cp -R "$APP_TEST_SAGE/scripts" "$HERMETIC_SAGE/scripts"
+cp "$APP_TEST_SAGE/gradle.properties" "$HERMETIC_SAGE/gradle.properties"
+printf 'build/\n' >"$HERMETIC_SAGE/.gitignore"
+git -C "$HERMETIC_SAGE" init -q -b main
+git -C "$HERMETIC_SAGE" add -A
+git -C "$HERMETIC_SAGE" commit -q -m sage
+git -C "$HERMETIC_SAGE" update-ref refs/remotes/origin/main HEAD
+
 # The files the app's real build leaves, which verify.sh collects.
 export STUB_OUTPUTS="mod-a/build/reports/detekt/detekt.html
 mod-a/build/paparazzi/failures/diff.png
+mod-a/build/uitest-failures-scaled/failure.png
+mod-a/build/test-results-scaled/jvmTest/TEST-a.xml
 sage/build/reports/submodule-only.txt
 apps/android/build/outputs/apk/debug/app-debug.apk
 apps/android/build/outputs/apk/release/app-release.apk"
@@ -45,16 +63,26 @@ device_stub() {
   git -C "$APP" commit -q -m "stub device-$1"
 }
 
-# new_case <name> [no-sage]: a fresh app root holding the real scripts/ci/verify.sh and the device
-# stubs. `no-sage` leaves the submodule out, for the not-initialised case.
+# new_case <name> [no-sage|real-sage]: a fresh app root holding the real scripts/ci/verify.sh and
+# the device stubs. `no-sage` leaves the submodule out, for the not-initialised case; `real-sage`
+# copies it in as a real directory rather than a symlink, so artifact sweeps can see inside it.
 new_case() {
   if [ "${2:-}" = no-sage ]; then
     app_test_new_app "$1" --no-sage
   else
     app_test_new_app "$1"
+    /bin/rm "$APP/sage"
+    if [ "${2:-}" = real-sage ]; then
+      mkdir -p "$APP/sage"
+      cp -R "$HERMETIC_SAGE/." "$APP/sage/"
+    else
+      ln -s "$HERMETIC_SAGE" "$APP/sage"
+    fi
     export STUB_RM_SAFE="$APP_TEST_CASE"
     device_stub ui
     device_stub startup
+    app_test_stub scripts/tests/gen-download-page-test.sh
+    app_test_stub scripts/tests/verify-test.sh
     # The daemon-args task compares the app's gradle.properties with SAGE's, so the stub root needs
     # the canonical pair.
     grep -E '^(org\.gradle\.jvmargs|kotlin\.daemon\.jvmargs)=' "$REPO/sage/gradle.properties" >"$APP/gradle.properties"
@@ -68,7 +96,7 @@ new_case list
 app_test_run -- --list
 assert_rc "--list exits 0" 0 "$RC"
 assert_eq "--list prints the task names in order" \
-  "daemon-args strings ktlint detekt screenshot host-test shared-build benchmark-compile benchmark-module apk apk-release device-ui device-startup" \
+  "daemon-args strings download-page shell-test ktlint detekt android-api screenshot host-test ui-scaled shared-build benchmark-compile benchmark-module device-test-compile apk apk-release device-ui device-startup" \
   "$(printf '%s' "$OUT" | tr '\n' ' ' | sed 's/ $//')"
 
 new_case unknown-option
@@ -76,7 +104,7 @@ app_test_run -- --bogus
 assert_rc "an unknown option exits 2" 2 "$RC"
 
 # ---- a full passing run ---------------------------------------------------
-new_case passing
+new_case passing real-sage
 app_test_run --
 assert_rc "a passing run exits 0" 0 "$RC"
 assert_golden passing
@@ -88,6 +116,8 @@ assert_file "debug APK collated" "$APP/build/verification/apk/app-debug.apk"
 assert_file "release APK collated" "$APP/build/verification/apk-release/app-release.apk"
 assert_no_file "the submodule's own build is pruned" "$APP/build/verification/reports/sage"
 assert_contains "host-test runs" "$CALLS" "gradlew hostTest --continue --build-cache"
+assert_contains "download-page runs" "$CALLS" "gen-download-page-test.sh"
+assert_contains "shell-test runs" "$CALLS" "verify-test.sh"
 assert_contains "benchmark-compile runs" "$CALLS" "gradlew :apps:android:compileBenchmarkKotlin"
 assert_contains "benchmark-module runs" "$CALLS" "gradlew :benchmark:compileBenchmarkKotlin"
 assert_no_file "no device output without the device tasks" "$APP/build/verification/device-ui"
@@ -137,7 +167,7 @@ assert_rc "--skip-apps exits 0" 0 "$RC"
 assert_contains "--skip-apps keeps the benchmark compiles" "$CALLS" ":benchmark:compileBenchmarkKotlin"
 assert_no_file "--skip-apps builds no APK" "$APP/build/verification/apk"
 assert_no_file "--skip-apps builds no release APK" "$APP/build/verification/apk-release"
-assert_contains "--skip-apps keeps the light tasks" "$CALLS" ":apps:jvm:classes"
+assert_contains "--skip-apps keeps the light tasks" "$CALLS" ":apps:jvm:createDistributable"
 
 new_case rerun
 app_test_run -- --rerun detekt

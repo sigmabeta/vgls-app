@@ -52,10 +52,12 @@ Run the desktop app (Compose Multiplatform, JVM):
 
 ## Checks
 
-`scripts/ci/verify.sh` runs the same checks CI does (ktlint, detekt, Paparazzi screenshot tests, the
-JVM unit tests, the UI specs a second time with the app's UI timers scaled to 4% (`ui-scaled`,
-`-Pvgls.uitest.timerScale=0.04`), the desktop build, Android lint, the Android device-test compiles
-and a debug APK) and prints a pass/fail summary.
+`scripts/ci/verify.sh` mirrors CI's checks (ktlint, detekt, the Android API check, Paparazzi
+screenshot tests, the JVM unit tests, the desktop build, the benchmark and Android device-test
+compiles, and the debug and release APKs), plus local-only rows CI does not run (the download-page
+and verify-runner script tests, and the UI specs a second time with the app's UI timers scaled to 4%,
+`ui-scaled`, `-Pvgls.uitest.timerScale=0.04`), and prints a pass/fail summary. It does not run
+Android lint; CI's `android-lint` job runs `:apps:android:lintRelease`.
 
 ```sh
 scripts/ci/verify.sh

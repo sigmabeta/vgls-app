@@ -46,12 +46,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import net.sigmabeta.sage.connectivity.NetworkStatus
 import net.sigmabeta.sage.connectivity.NetworkStatusProvider
@@ -117,6 +118,9 @@ class RetentionRig(root: File) : Closeable {
 
     /** Runs the updates the retention starts in the background; cancelled on [close]. */
     private val updates = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Everything that may be reading the databases when the rig closes them. */
+    private val background = mutableListOf(updates)
 
     /** Whether the app is in the foreground; background Sheet updates and the upkeep only run while it is. */
     val foreground = MutableStateFlow(true)
@@ -187,7 +191,10 @@ class RetentionRig(root: File) : Closeable {
         }
     }
 
-    /** The kept Setlists' upkeep as the apps build it, always online and gated by [foreground]. */
+    /**
+     * The kept Setlists' upkeep as the apps build it, always online and gated by [foreground]. It runs
+     * in [scope], which [restart] and [close] stop.
+     */
     fun upkeep(scope: CoroutineScope) = SetlistUpkeep(
         repository = RealSetlistOfflineRepository(
             userContent.setlistUpkeep,
@@ -204,7 +211,7 @@ class RetentionRig(root: File) : Closeable {
             override suspend fun checkApiAvailability() = Unit
         },
         foreground = foreground,
-        scope = scope,
+        scope = scope.also { background += it },
         dispatchers = dispatchers,
         hatchet = BasicHatchet(),
     )
@@ -248,6 +255,7 @@ class RetentionRig(root: File) : Closeable {
     }
 
     fun restart() {
+        stopBackgroundWork()
         userContent.close()
         userContent = UserContentStore.open(userContentFile, clock)
         store = newStore()
@@ -256,9 +264,17 @@ class RetentionRig(root: File) : Closeable {
     }
 
     override fun close() {
-        updates.cancel()
+        stopBackgroundWork()
         userContent.close()
         catalog.close()
+    }
+
+    /**
+     * Cuts the background work off and waits until it has stopped: closing a database while a query
+     * runs in it crashes the JVM in SQLite's native code.
+     */
+    private fun stopBackgroundWork() = runBlocking {
+        background.flatMap { it.coroutineContext.job.children }.forEach { it.cancelAndJoin() }
     }
 
     /** Opens [path] as a reader would on Windows: until [closeAll], it can be neither replaced nor deleted. */

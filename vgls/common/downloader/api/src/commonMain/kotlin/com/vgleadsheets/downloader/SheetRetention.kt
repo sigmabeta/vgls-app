@@ -83,6 +83,8 @@ interface SheetRetention {
      * once [beforeDownload] allows it; else a fresh [download] once [beforeDownload] (which throws
      * when downloading is not possible, such as with no network) allows it. A retained copy may have
      * other Pages than the catalog says, so the reader takes its Pages from the opened document.
+     * [beforeDownload] is asked when the download is about to start, which for a background update can
+     * be after this returns; it must not block, since other updates' bookkeeping waits for it.
      */
     suspend fun open(songId: Long, file: SheetFile, beforeDownload: () -> Unit = {}): SheetFileResult
 
