@@ -23,7 +23,8 @@ The previews already use SAGE's shared screenshot harness (`:testing:screenshot-
 `ScreenshotTest`, `ScreenshotDevices.matrix`, `DevicePreviews`, `ListScreenPreview`, `ScreenPreview`,
 `PreviewChrome`, `ChromePadding`). `ScreenPreview.kt` is the app's thin equivalent of the sample's
 `core/ui/previews`: it wraps the harness with VGLS's `AppTheme`, string provider, `ProvideVglsRenderers`
-and the app's `SageNavScaffold`/top-bar shell (`vglsChrome`), so every golden shows real app chrome.
+and SAGE's `SageTabShellChrome` with the app's own tabs and top bar options (`vglsChrome`), so every
+golden shows real app chrome.
 
 Keeping of all screens in this one Android-only leaf, rather than a `:screenshot` module per feature
 as in the sample, is intentional: VGLS features are `:real`-only modules already aggregated by
@@ -37,8 +38,8 @@ stay in one place (`src/test/snapshots/images`) and must not be re-recorded with
 - **Plugins:** `ksp` + `sage.screenshot`; **Target:** Android only; **Source sets:** `src/main` and
   `src/test`.
 - **Dependencies:** the `features:all:di` aggregator (so every ViewModel is on the classpath),
-  topbar, model, kotlinx-datetime, bitmaps/images/pdf, images, model, scaffold, UI
-  components/theme/components, strings, icons, SAGE's list-screens/nav-scaffold/components/perf/
-  composables and screenshot harness; KSP generates the screenshot harness wiring.
+  model, kotlinx-datetime, bitmaps/images/pdf, images, model, scaffold, UI
+  components/theme/components, strings, icons, SAGE's list-screens/nav-scaffold/tab-shell/components/
+  perf/composables and screenshot harness; KSP generates the screenshot harness wiring.
 - **Tests:** the 21 screenshot classes in `src/test/java` cover the screens and rendered states;
   snapshots live in `src/test/snapshots/images`.

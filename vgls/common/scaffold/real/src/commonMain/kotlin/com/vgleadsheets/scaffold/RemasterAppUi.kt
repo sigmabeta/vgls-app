@@ -96,10 +96,10 @@ fun RemasterAppUi(
 
 /**
  * The app's top bar on the shell: a centred title over the screen's subtitle, the app's colours, and
- * the selected part, which opens the part picker.
+ * the selected part, which opens the part picker. Previews draw the shell's chrome with it too.
  */
 @Composable
-internal fun rememberVglsTopBarOptions(
+fun rememberVglsTopBarOptions(
     selectedPart: String?,
     onMenu: () -> Unit,
     onOpenPartPicker: () -> Unit,
