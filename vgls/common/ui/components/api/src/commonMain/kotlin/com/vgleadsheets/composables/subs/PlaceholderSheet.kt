@@ -16,8 +16,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import com.vgleadsheets.images.LoadingIndicatorConfig
-import net.sigmabeta.sage.images.PdfSize
-import kotlinx.collections.immutable.toImmutableList
 
 @Composable
 @Suppress("UNUSED_PARAMETER")

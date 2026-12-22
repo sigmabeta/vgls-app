@@ -14,7 +14,6 @@ import com.vgleadsheets.model.updates.OfflineJobStatus
 import com.vgleadsheets.model.updates.OfflineUpdateResult
 import com.vgleadsheets.remaster.offline.updates.State
 import net.sigmabeta.sage.ui.list.currentWindowWidthClass
-import kotlin.time.Instant
 
 @DevicePreviews
 @Composable

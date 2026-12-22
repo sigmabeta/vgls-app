@@ -20,7 +20,6 @@ import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.time.TimeProvider
 import net.sigmabeta.sage.ui.Icon
 import net.sigmabeta.sage.ui.StringProvider
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import dev.zacsweers.metro.Inject
 
