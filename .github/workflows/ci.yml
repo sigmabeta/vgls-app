@@ -77,6 +77,9 @@ jobs:
       # the distributable also keeps the packaging config (compose.desktop nativeDistributions) honest on
       # every change rather than only at release time.
       - name: Compile shared JVM code and assemble the desktop app image
+        env:
+          # What the app shows as its branch, as in build-dist.yml.
+          VGLS_BUILD_BRANCH: ${{ github.ref_name }}
         run: ./gradlew :apps:jvm:createDistributable --build-cache --no-daemon --max-workers=4
 
   host-test:
