@@ -13,7 +13,6 @@ import cafe.adriel.voyager.core.screen.ScreenKey
 import com.vgleadsheets.nav.Destination
 import com.vgleadsheets.nav.RoutedScreen
 import com.vgleadsheets.nav.VglsRoute
-import com.vgleadsheets.nav.VglsRouteCodec
 import com.vgleadsheets.remaster.browse.BrowseViewModel
 import com.vgleadsheets.remaster.composers.detail.ComposerDetailViewModel
 import com.vgleadsheets.remaster.composers.list.ComposerListViewModel
@@ -62,9 +61,9 @@ import net.sigmabeta.sage.ui.voyager.ScreenLifecycleEffect
 
 /**
  * Voyager screen definitions for VGLS. Each [VglsScreen] carries the string [VglsScreen.route] that
- * VGLS VMs emit via `SageEvent.NavigateTo`, and [screenForRoute] maps typed routes (and the strings
- * decoded into them) to the right screen. They are shown inside the app's tab shell (see
- * [RemasterAppUi]).
+ * VGLS VMs emit via `SageEvent.NavigateTo`; `NavViewModel` in `:vgls:common:nav:real` decodes those
+ * strings into typed [VglsRoute]s, and [screenForRoute] maps a typed route to the right screen. They
+ * are shown inside the app's tab shell (see [RemasterAppUi]).
  *
  * Screens read the display width class from [LocalDisplayWidthClass] (provided by RemasterAppUi)
  * since Voyager's `Screen.Content()` takes no parameters.
@@ -493,15 +492,6 @@ data class SetlistScreen(val id: Long) : VglsScreen {
 }
 
 // endregion
-
-/**
- * Parses a VGLS route string (as emitted by VMs through `SageEvent.NavigateTo`) through the app's
- * SAGE-backed [VglsRouteCodec] into the typed route, then maps it to its [VglsScreen].
- */
-internal fun screenForRoute(route: String): VglsScreen {
-    val parsed = VglsRouteCodec.decode(route) ?: error("No Voyager screen for route: $route")
-    return screenForRoute(parsed)
-}
 
 /**
  * Maps a typed [route] and its destination arguments to the corresponding [VglsScreen]. A route
