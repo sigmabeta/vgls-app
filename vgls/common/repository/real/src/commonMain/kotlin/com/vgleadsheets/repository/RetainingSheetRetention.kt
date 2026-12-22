@@ -70,7 +70,8 @@ import okio.Path
  * @param confined runs the bookkeeping, one coroutine at a time (`limitedParallelism(1)`).
  * @param foreground whether the app's UI is in the foreground; background updates only run while it
  *   is, and leaving the foreground cuts one in flight off. A cut-off is no failure and does not back
- *   off: the update keeps its claim and runs again when the app returns.
+ *   off: the update keeps its claim and runs again when the app returns, unless it had already been
+ *   refused (no network), which ends it.
  */
 class RetainingSheetRetention(
     private val store: SheetFileStore,
@@ -170,7 +171,11 @@ class RetainingSheetRetention(
         }
     }
 
-    /** Runs [update] while the [foreground] signal allows it, retrying after a cut-off on return. */
+    /**
+     * Runs [update] while the [foreground] signal allows it, retrying after a cut-off on return. An
+     * update refused before the cut-off is over: it has given its claim up, so a retry could run
+     * beside the update of an open that claimed the Sheet since.
+     */
     private suspend fun updateWhileForeground(
         songId: Long,
         file: SheetFile,
@@ -198,6 +203,7 @@ class RetainingSheetRetention(
             } catch (e: CancellationException) {
                 currentCoroutineContext().ensureActive()
                 if (!backgrounded.value) throw e
+                if (!bookkeeping { claims.holds(key, owner) }) return
             }
         }
     }
