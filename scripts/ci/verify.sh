@@ -63,6 +63,8 @@ VERIFY_TASKS=(
   "strings|shell|sage/scripts/check-user-facing-strings.sh --string-id-type VglsStringId"
   # The download page generator against stub `gh` fixtures: no network, no build, no token.
   "download-page|shell|scripts/tests/gen-download-page-test.sh"
+  # This runner's own script test: the task list, flags, skips and failures against stubs.
+  "shell-test|shell|scripts/tests/verify-test.sh"
   "ktlint|gradle|ktlintCheck --continue"
   "detekt|gradle|detekt --continue"
   # Every sage.jvm module's main classes against the Android API at min SDK (SAGE's convention plugins).
