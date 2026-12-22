@@ -162,7 +162,7 @@ class RetainingSheetRetention(
             try {
                 val now = now()
                 if (bookkeeping { claims.claim(key, owner, now) }) {
-                    updateWhileForeground(songId, file, key, beforeDownload)
+                    updateWhileForeground(songId, file, key, owner, beforeDownload)
                 }
             } finally {
                 bookkeeping { claims.finish(key, owner) }
@@ -175,6 +175,7 @@ class RetainingSheetRetention(
         songId: Long,
         file: SheetFile,
         key: RetainedSheet,
+        owner: Any,
         beforeDownload: () -> Unit,
     ) {
         while (true) {
@@ -190,7 +191,7 @@ class RetainingSheetRetention(
                             }
                         }
                     }
-                    update(songId, file, key, beforeDownload)
+                    update(songId, file, key, owner, beforeDownload)
                     watching.cancel()
                 }
                 return
@@ -203,12 +204,25 @@ class RetainingSheetRetention(
 
     /**
      * Downloads the update once [beforeDownload] allows it. Not being able to download (no network)
-     * is no failure: the next open tries again. A failed download is logged and backs off for
+     * is no failure: the next open tries again. So [owner] gives its claim up in the same step that
+     * refuses it; between the two, an open whose download is allowed by then would find the Sheet
+     * still claimed and its update would never run. A failed download is logged and backs off for
      * [UPDATE_BACKOFF_MS].
      */
     @Suppress("TooGenericExceptionCaught") // a failed update leaves the older copy, read meanwhile
-    private suspend fun update(songId: Long, file: SheetFile, key: RetainedSheet, beforeDownload: () -> Unit) {
-        val allowed = runCatching(beforeDownload).onFailure { if (it is CancellationException) throw it }.isSuccess
+    private suspend fun update(
+        songId: Long,
+        file: SheetFile,
+        key: RetainedSheet,
+        owner: Any,
+        beforeDownload: () -> Unit,
+    ) {
+        val allowed = bookkeeping {
+            runCatching(beforeDownload).onFailure {
+                claims.finish(key, owner)
+                if (it is CancellationException) throw it
+            }.isSuccess
+        }
         if (!allowed) return
         try {
             keepCurrent(songId, file)

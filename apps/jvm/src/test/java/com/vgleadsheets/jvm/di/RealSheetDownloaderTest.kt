@@ -57,21 +57,10 @@ class RealSheetDownloaderTest {
             val old = partC(OLD_FILE)
             val new = partC(NEW_FILE)
             val other = partC(OTHER_FILE)
-            rig.publish(
-                apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1),
-                apiSong(OTHER_ID, OTHER_FILE, pageCount = 1, lastModified = V1),
-            )
-            rig.server.pages[OLD_FILE] = 2
-            rig.server.pages[NEW_FILE] = 3
-            rig.refresh()
-            rig.markOffline(SONG_ID)
             val downloader = downloader(rig)
-            assertEquals(result(rig, old, SheetSourceType.NETWORK), downloader.getSheet(config(SONG_ID)))
-            rig.publish(
-                apiSong(SONG_ID, NEW_FILE, pageCount = 3, lastModified = V2),
-                apiSong(OTHER_ID, OTHER_FILE, pageCount = 1, lastModified = V1),
-            )
-            rig.refresh()
+            rig.keepSongThenRenameItsSheet(downloader)
+            // The offline open's update may only get to run once online: hold it until the next open.
+            rig.server.hold()
 
             network.value = NetworkStatus.ONLINE_API_UNREACHABLE
             assertEquals(result(rig, old, SheetSourceType.DISK), downloader.getSheet(config(SONG_ID)))
@@ -84,11 +73,47 @@ class RealSheetDownloaderTest {
             // Online, the retained copy still opens at once, and its update lands in the background.
             network.value = NetworkStatus.ONLINE
             assertEquals(result(rig, old, SheetSourceType.DISK), downloader.getSheet(config(SONG_ID)))
+            rig.server.release()
             withTimeout(AWAIT_MS) { while (!rig.exists(new)) delay(POLL_MS) }
             assertEquals(result(rig, new, SheetSourceType.DISK), downloader.getSheet(config(SONG_ID)))
             assertEquals(3, rig.pagesOf(new))
             assertEquals(result(rig, other, SheetSourceType.NETWORK), downloader.getSheet(config(OTHER_ID)))
         }
+    }
+
+    @Test
+    fun anUpdateAskedForOfflineThatOnlyRunsOnceOnlineIsServedByTheNextOpen() = runBlocking {
+        RetentionRig(temp.root).use { rig ->
+            val old = partC(OLD_FILE)
+            val new = partC(NEW_FILE)
+            val downloader = downloader(rig)
+            rig.keepSongThenRenameItsSheet(downloader)
+
+            // In the background the update waits, so it asks for the network only on return.
+            rig.foreground.value = false
+            network.value = NetworkStatus.ONLINE_API_UNREACHABLE
+            assertEquals(result(rig, old, SheetSourceType.DISK), downloader.getSheet(config(SONG_ID)))
+            network.value = NetworkStatus.ONLINE
+            rig.foreground.value = true
+            withTimeout(AWAIT_MS) { while (!rig.exists(new)) delay(POLL_MS) }
+
+            assertEquals(result(rig, new, SheetSourceType.DISK), downloader.getSheet(config(SONG_ID)))
+            assertEquals(3, rig.pagesOf(new))
+        }
+    }
+
+    /** Keeps the Song and opens its Sheet, then refreshes a catalog that gives it a new file and Pages. */
+    private suspend fun RetentionRig.keepSongThenRenameItsSheet(downloader: RealSheetDownloader) {
+        val other = apiSong(OTHER_ID, OTHER_FILE, pageCount = 1, lastModified = V1)
+        publish(apiSong(SONG_ID, OLD_FILE, pageCount = 2, lastModified = V1), other)
+        server.pages[OLD_FILE] = 2
+        server.pages[NEW_FILE] = 3
+        refresh()
+        markOffline(SONG_ID)
+        val opened = downloader.getSheet(config(SONG_ID))
+        assertEquals(result(this, partC(OLD_FILE), SheetSourceType.NETWORK), opened)
+        publish(apiSong(SONG_ID, NEW_FILE, pageCount = 3, lastModified = V2), other)
+        refresh()
     }
 
     private suspend fun downloader(rig: RetentionRig): RealSheetDownloader {

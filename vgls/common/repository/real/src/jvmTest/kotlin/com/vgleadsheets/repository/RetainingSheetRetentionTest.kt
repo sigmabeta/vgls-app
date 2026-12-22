@@ -9,9 +9,12 @@ import com.vgleadsheets.downloader.file
 import com.vgleadsheets.model.RetainedSheet
 import com.vgleadsheets.testing.stub
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -24,7 +27,10 @@ import net.sigmabeta.sage.time.TimeProvider
 import okio.Path.Companion.toPath
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -306,6 +312,80 @@ class RetainingSheetRetentionTest {
         retention.sweepOrphans()
         assertEquals(1, pendingReads.get())
         assertEquals(listOf(orphan), deleted.toList())
+    }
+
+    @Test
+    fun anUpdateAllowedWhileAnEarlierOneIsBeingRefusedStillRuns() = runBlocking {
+        val rig = UpdateRig()
+        val refusing = CountDownLatch(1)
+        rig.retention.open(KEPT_SONGS, rig.new) {
+            // Offline when asked, and the network returns before this update has given its claim up.
+            rig.onBookkeeping = refusing::countDown
+            rig.asked.complete(Unit)
+            check(refusing.await(PROMPT_MS, TimeUnit.MILLISECONDS)) { "No other update asked for the claim." }
+            throw IOException("No network.")
+        }
+        withTimeout(PROMPT_MS) { rig.asked.await() }
+
+        rig.retention.open(KEPT_SONGS, rig.new) { }
+
+        withTimeout(PROMPT_MS) { rig.updated.await() }
+    }
+
+    /**
+     * A retention with a kept Song whose [new] Sheet is not in the store yet, so each open serves its
+     * [old] copy and asks for the update; [updated] completes once one is fetched. Its bookkeeping
+     * runs in the order it is asked for, and [onBookkeeping] is called once each has its place.
+     */
+    private inner class UpdateRig {
+        val new = SheetFile(fileName = "Game - New", partApiId = "C", isAlternate = false)
+        val asked = CompletableDeferred<Unit>()
+        val updated = CompletableDeferred<Unit>()
+
+        @Volatile
+        var onBookkeeping: () -> Unit = {}
+
+        private val old = new.copy(fileName = "Game - Old")
+        private val confined = object : CoroutineDispatcher() {
+            private val inner = Dispatchers.Default.limitedParallelism(1)
+
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                val then = onBookkeeping
+                inner.dispatch(context, block)
+                then()
+            }
+        }
+
+        val retention = RetainingSheetRetention(
+            store = object : SheetFileStore by stub<SheetFileStore>(fallback = unused) {
+                override fun isReadable(file: SheetFile) = file == old
+
+                override fun pathOf(file: SheetFile) = "/pdfs/${file.fileName}/C.pdf".toPath()
+
+                override suspend fun ensure(file: SheetFile) = true.also { updated.complete(Unit) }
+
+                override suspend fun deleteIf(file: SheetFile, unwanted: suspend () -> Boolean) = false
+            },
+            records = object : RetainedSheetDataSource by stub<RetainedSheetDataSource>(fallback = unused) {
+                override suspend fun getOne(songId: Long, partApiId: String, isAlternate: Boolean) = RetainedSheet(
+                    songId = songId,
+                    partApiId = partApiId,
+                    isAlternate = isAlternate,
+                    fileName = old.fileName,
+                    verifiedAt = 0,
+                    outdated = true,
+                )
+
+                override suspend fun record(sheet: RetainedSheet) = Unit
+            },
+            pendingChanges = NoPendingChanges,
+            protectedSongs = { setOf(KEPT_SONGS) },
+            fileNames = stub<CatalogFileNames>(fallback = unused),
+            timeProvider = stub<TimeProvider>("now" to { Instant.fromEpochMilliseconds(0) }, fallback = unused),
+            hatchet = RecordingHatchet(),
+            updates = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            confined = confined,
+        )
     }
 
     /**
