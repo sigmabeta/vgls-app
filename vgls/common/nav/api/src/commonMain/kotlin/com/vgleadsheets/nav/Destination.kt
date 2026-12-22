@@ -47,7 +47,6 @@ enum class Destination(
     fun noArgs(): String = encode(VglsRoute.NoArgs(this))
     fun forId(id: Long): String = encode(VglsRoute.WithId(this, id))
     fun forTwoArgs(id: Long, second: Long): String = encode(VglsRoute.WithTwoArgs(this, id, second))
-    fun forString(arg: String) = "$destName/$arg"
     fun template(): String = when (argType) {
         ArgType.NONE -> destName
         ArgType.TWO -> "$destName/{$ARG_TEMPLATE_ONE}/{$ARG_TEMPLATE_TWO}"
