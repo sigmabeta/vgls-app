@@ -111,7 +111,7 @@ internal fun rememberVglsTopBarOptions(
         ShellTopBarOptions(
             menuDescription = menuDescription,
             backDescription = backDescription,
-            onMenu = onMenu,
+            onMenu = { onMenu() },
             centered = true,
             colors = colors,
             actions = { PartPickerAction(selectedPart = selectedPart, onClick = onOpenPartPicker) },
