@@ -64,9 +64,6 @@ fastlane/readme.md
 /build
 .cxx
 
-# Gradle Build Cache
-build-cache
-
 ktlint
 ktlint.html
 
