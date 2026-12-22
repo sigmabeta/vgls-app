@@ -16,6 +16,9 @@ REPO="$(cd "$HERE/../.." && pwd)"
 . "$REPO/sage/scripts/app-test/harness.sh"
 
 app_test_init "$REPO"
+# verify.sh's shell-test row runs this script with VERIFY_OUT possibly set (the outer run's output
+# folder). It must not leak into the inner runs; the verify-out case sets its own below.
+unset VERIFY_OUT
 
 # The stub rm first on PATH: a missing output-folder guard shows up as a recorded call, not as damage.
 mkdir -p "$APP_TEST_TMP/bin"
@@ -24,7 +27,7 @@ chmod +x "$APP_TEST_TMP/bin/rm"
 app_test_path_prepend "$APP_TEST_TMP/bin"
 
 # A hermetic sage checkout for the scratch app. The real submodule's commit may be on no remote
-# branch (as in a task workspace) or have local changes, which verify.sh would warn about; this
+# branch (as in a detached checkout) or have local changes, which verify.sh would warn about; this
 # copy of the scripts has origin/main at HEAD and a clean tree.
 HERMETIC_SAGE="$APP_TEST_TMP/sage"
 mkdir -p "$HERMETIC_SAGE"
@@ -39,6 +42,8 @@ git -C "$HERMETIC_SAGE" update-ref refs/remotes/origin/main HEAD
 # The files the app's real build leaves, which verify.sh collects.
 export STUB_OUTPUTS="mod-a/build/reports/detekt/detekt.html
 mod-a/build/paparazzi/failures/diff.png
+mod-a/build/uitest-failures-scaled/failure.png
+mod-a/build/test-results-scaled/jvmTest/TEST-a.xml
 sage/build/reports/submodule-only.txt
 apps/android/build/outputs/apk/debug/app-debug.apk
 apps/android/build/outputs/apk/release/app-release.apk"
@@ -58,15 +63,21 @@ device_stub() {
   git -C "$APP" commit -q -m "stub device-$1"
 }
 
-# new_case <name> [no-sage]: a fresh app root holding the real scripts/ci/verify.sh and the device
-# stubs. `no-sage` leaves the submodule out, for the not-initialised case.
+# new_case <name> [no-sage|real-sage]: a fresh app root holding the real scripts/ci/verify.sh and
+# the device stubs. `no-sage` leaves the submodule out, for the not-initialised case; `real-sage`
+# copies it in as a real directory rather than a symlink, so artifact sweeps can see inside it.
 new_case() {
   if [ "${2:-}" = no-sage ]; then
     app_test_new_app "$1" --no-sage
   else
     app_test_new_app "$1"
     /bin/rm "$APP/sage"
-    ln -s "$HERMETIC_SAGE" "$APP/sage"
+    if [ "${2:-}" = real-sage ]; then
+      mkdir -p "$APP/sage"
+      cp -R "$HERMETIC_SAGE/." "$APP/sage/"
+    else
+      ln -s "$HERMETIC_SAGE" "$APP/sage"
+    fi
     export STUB_RM_SAFE="$APP_TEST_CASE"
     device_stub ui
     device_stub startup
@@ -93,7 +104,7 @@ app_test_run -- --bogus
 assert_rc "an unknown option exits 2" 2 "$RC"
 
 # ---- a full passing run ---------------------------------------------------
-new_case passing
+new_case passing real-sage
 app_test_run --
 assert_rc "a passing run exits 0" 0 "$RC"
 assert_golden passing

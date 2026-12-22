@@ -8,7 +8,8 @@
 # run gives you the full picture. Differences from CI, on purpose:
 #   - The Gradle daemon is left on (faster local reruns; CI uses --no-daemon in throwaway containers).
 #   - --max-workers is left at the machine default.
-#   - The scaled-timer UI specs (`ui-scaled`) run every time here; CI does not run them.
+#   - The local-only rows CI does not run: the `download-page` and `shell-test` script tests, and the
+#     scaled-timer UI specs (`ui-scaled`).
 #   - Both `apk` (assembleDebug) and `apk-release` (assembleRelease) run. Release builds locally now
 #     that Firebase is optional (no google-services.json -> Noop backend) and signing falls back to
 #     the committed dev keystore — so the release APK is dev-signed, not upload-signed.

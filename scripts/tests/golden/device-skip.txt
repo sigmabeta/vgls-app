@@ -70,6 +70,8 @@ Artifacts under build/verification/:
   logs/          full output per task (start here for any FAIL)
   reports/       lint, static-analysis and HTML test reports (per module)
   paparazzi/     screenshot diff/failure images (per module)
+  uitest-failures-scaled/ the same, from the scaled-timer run (ui-scaled)
+  test-results-scaled/ JUnit XML from the scaled-timer run (ui-scaled)
   apk/           debug APK (apps/android)
   apk-release/   release APK (apps/android, dev-signed)
   device-ui/     on-device ui-axis result (only when selected)
@@ -110,6 +112,8 @@ Artifacts under build/verification/:
   logs/          full output per task (start here for any FAIL)
   reports/       lint, static-analysis and HTML test reports (per module)
   paparazzi/     screenshot diff/failure images (per module)
+  uitest-failures-scaled/ the same, from the scaled-timer run (ui-scaled)
+  test-results-scaled/ JUnit XML from the scaled-timer run (ui-scaled)
   apk/           debug APK (apps/android)
   apk-release/   release APK (apps/android, dev-signed)
   device-ui/     on-device ui-axis result (only when selected)
@@ -141,3 +145,5 @@ Artifacts under build/verification/:
 ./paparazzi/mod-a/failures/diff.png
 ./reports/mod-a/detekt/detekt.html
 ./summary.txt
+./test-results-scaled/mod-a/jvmTest/TEST-a.xml
+./uitest-failures-scaled/mod-a/failure.png

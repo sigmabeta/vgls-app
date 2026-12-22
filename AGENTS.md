@@ -95,13 +95,15 @@ Android (minSdk 26 / compileSdk 37) and desktop JVM (`:apps:jvm`).
 scripts/ci/verify.sh                    # the full CI-mirroring suite (see below)
 ```
 
-- **`scripts/ci/verify.sh`** runs the same tasks CI does (ktlint, detekt, Paparazzi, the JVM unit
-  tests, a JVM shared build, android-lint, debug APK, the Android device-test compiles, the
-  download-page script test), plus the UI specs again with scaled timers (`ui-scaled`,
-  `-Pvgls.uitest.timerScale=0.04`), independently (one failure
-  doesn't stop the rest), and collates logs/reports/APK under `build/verification/` with a pass/fail
-  summary. Run it before any `git push`, and only push if it reports `OVERALL: PASS`.
-  `scripts/ci/verify.sh --list` / `--skip-apps` / `--rerun` / `<task-name>…` scope it.
+- **`scripts/ci/verify.sh`** mirrors CI's Gradle tasks (ktlint, detekt, the Android API check,
+  Paparazzi, the JVM unit tests, a JVM shared build, the benchmark and Android device-test compiles,
+  and the debug and release APKs), plus local-only rows CI doesn't run: the download-page and
+  verify-runner script tests, and the UI specs again with scaled timers (`ui-scaled`,
+  `-Pvgls.uitest.timerScale=0.04`). Tasks run independently (one failure doesn't stop the rest), and
+  logs/reports/APK are collated under `build/verification/` with a pass/fail summary. It does not
+  run Android lint — CI's `android-lint` job runs `:apps:android:lintRelease`. Run it before any
+  `git push`, and only push if it reports `OVERALL: PASS`. `scripts/ci/verify.sh --list` /
+  `--skip-apps` / `--rerun` / `<task-name>…` scope it.
 - **Releasing** follows SAGE's one process ([`sage/docs/releasing.md`](sage/docs/releasing.md)):
   `main` is the only development branch, and **Cut a release** (`.github/workflows/cut-release.yml`)
   makes the squash-only `release` commit and tags it `X.Y.Z`, which starts **Release**. Release
@@ -136,8 +138,9 @@ scripts/ci/verify.sh                    # the full CI-mirroring suite (see below
 `git push` is forbidden unless **all three** hold — no exceptions, no "it's a tiny change":
 
 1. **`scripts/ci/verify.sh` passes** (`OVERALL: PASS`) — the full CI-mirroring suite (ktlint, detekt,
-   Paparazzi, JVM unit tests, the local-only scaled-timer UI specs, JVM shared build, android-lint, the
-   device-test compiles, debug APK).
+   Paparazzi, JVM unit tests, the local-only script tests and scaled-timer UI specs, JVM shared
+   build, the device-test compiles, debug APK). It does not run Android lint; run
+   `./gradlew :apps:android:lintRelease` too before pushing.
 2. **`scripts/dev/paparazzi-diff.sh` has been run and its summary presented to the user for approval** —
    report the most-divergent snapshots (AE%) and whether each change is intended; **the human must
    approve the screenshot changes** (and, if goldens need updating, explicitly OK the re-record —
