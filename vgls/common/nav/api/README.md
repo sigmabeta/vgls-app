@@ -23,14 +23,14 @@
   Setlist reader is not linkable.
 
 Features navigate by emitting route strings rendered by the `Destination` builders;
-`:vgls:common:scaffold:real` decodes them through `VglsRouteCodec` to map screens, and the platform
-entry points hand deep links to `NavViewModel`.
+`:vgls:common:nav:real` (`NavViewModel`) decodes them through `VglsRouteCodec`, the scaffold maps
+the typed routes to screens, and the platform entry points hand deep links to `NavViewModel`.
 
 ## Module facts
 
 - **Plugin:** `sage.kmp`; **Targets:** Android + JVM; **Source sets:** `commonMain` and `jvmTest`.
 - **Dependencies:** SAGE's `:common:nav` and `:common:route-url` (`api`); JUnit 4 in tests.
-- **Tests:** `DeepLinkTest` pins linkability, typed parsing, case rules, id/page parsing, the
-  current link strings and rejection cases; `DestinationTest` pins route builders and templates;
+- **Tests:** `DeepLinkTest` pins linkability, typed parsing, case rules, id/page parsing, builder
+  round trips and rejection cases; `DestinationTest` pins route builders and templates;
   `VglsRouteCodecTest` pins every destination's decode/encode/canonical form, builder round trips,
   undecodable text for routes with no URL, bounds and malformed route rejection.

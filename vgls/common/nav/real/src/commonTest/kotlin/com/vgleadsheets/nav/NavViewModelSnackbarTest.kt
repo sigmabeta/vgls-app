@@ -39,7 +39,6 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
-import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NavViewModelSnackbarTest {
@@ -56,7 +55,6 @@ class NavViewModelSnackbarTest {
     }
 
     private fun TestScope.viewModel(
-        eventDispatcher: EventDispatcher = NoopEventDispatcher(),
         stringProvider: StringProvider = FakeStringProvider.ids(),
     ): NavViewModel {
         val dispatchers = SageDispatchers(dispatcher, dispatcher, dispatcher, dispatcher)
@@ -68,7 +66,7 @@ class NavViewModelSnackbarTest {
             },
             hatchet = RecordingHatchet(),
             analytics = FakeAnalytics(),
-            eventDispatcher = eventDispatcher,
+            eventDispatcher = NoopEventDispatcher(),
             notifManager = createNotifManager(FakeStorage(), backgroundScope, RecordingHatchet()),
             updateManager = FakeUpdateManager(),
             debugSettingsManager = debugSettingsManager,
@@ -113,7 +111,10 @@ class NavViewModelSnackbarTest {
         assertEquals(emptyList(), navigator.pushed)
         assertEquals(0, routes.screenRequests)
         val data = assertNotNull(viewModel.snackbarHostState.currentSnackbarData)
-        assertTrue(data.visuals.message.startsWith("SNACKBAR_UNIMPLEMENTED_SCREEN:"), data.visuals.message)
+        assertEquals(
+            "SNACKBAR_UNIMPLEMENTED_SCREEN:WithId(destination=GAME_DETAIL, id=0)",
+            data.visuals.message,
+        )
         data.dismiss()
         runCurrent()
     }

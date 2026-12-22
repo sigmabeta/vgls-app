@@ -24,5 +24,6 @@
   ViewModel types, SAGE coroutines/settings/DI/composables, model, notif, repository and strings
   modules.
 - **Tests:** `NavViewModelSnackbarTest` pins the shared snackbar duration policy (short for a plain
-  message, indefinite when it has an action). Route/deep-link parsing is tested in
+  message, indefinite when it has an action) and covers a bad route (an unrenderable route id
+  shows the unimplemented-screen snackbar naming the id). Route/deep-link parsing is tested in
   `:vgls:common:nav:api` and navigation flows by the UI specs in `:vgls:common:uitest`.
