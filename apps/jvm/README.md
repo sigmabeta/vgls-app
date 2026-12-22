@@ -11,8 +11,9 @@
   `vgleadsheets` or `vgleadsheets-nightly`, with icons, Windows upgrade UUID and bundle id
   `com.vgleadsheets`; all modules are included, and `-Pvgls.jvm.jpackageJdk` can supply a JDK.
   SAGE's desktop-app convention supplies build info under package `com.vgleadsheets.jvm`, with
-  fallbacks (version name `desktop`, code 1, branch `desktop`), and passes `VGM_METADATA_URL` as a
-  Java option.
+  fallbacks (version name `desktop`, code 1, branch `desktop`) and `VGLS_BUILD_*` /
+  `-Pvgls.build.*` overrides (the CI workflows set `VGLS_BUILD_BRANCH`), and passes
+  `VGM_METADATA_URL` as a Java option.
 - **Entry point**: `Main.kt` disables XRender (`sun.java2d.xrender=false`), builds `JvmVglsGraph`,
   starts `SetlistUpkeep` and calls `runDesktop`. `DesktopMain` initialises the Coil singleton image
   loader, opens the `Window` with persisted window state and the app title from

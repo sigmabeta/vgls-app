@@ -19,6 +19,10 @@ sageJvm {
 
 sageDesktopApp {
     buildInfoPackage.set("com.vgleadsheets.jvm")
+    // The branch the app shows. On a detached HEAD (a tag, a commit) it would be the short commit, so the
+    // CI workflows name it with VGLS_BUILD_BRANCH, as they do for the Android app.
+    overrideEnvironmentPrefix.set("VGLS_BUILD")
+    overridePropertyPrefix.set("vgls.build")
     // A build without git or a tag (a source archive) says so, rather than reading as version 0.0.0.
     fallbackVersionName.set("desktop")
     fallbackVersionCode.set(1)
