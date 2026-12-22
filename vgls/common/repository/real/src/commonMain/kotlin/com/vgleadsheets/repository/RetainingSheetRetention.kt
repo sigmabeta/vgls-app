@@ -70,7 +70,8 @@ import okio.Path
  * @param confined runs the bookkeeping, one coroutine at a time (`limitedParallelism(1)`).
  * @param foreground whether the app's UI is in the foreground; background updates only run while it
  *   is, and leaving the foreground cuts one in flight off. A cut-off is no failure and does not back
- *   off: the update keeps its claim and runs again when the app returns.
+ *   off: the update keeps its claim and runs again when the app returns, unless it had already been
+ *   refused (no network), which ends it.
  */
 class RetainingSheetRetention(
     private val store: SheetFileStore,
@@ -162,7 +163,7 @@ class RetainingSheetRetention(
             try {
                 val now = now()
                 if (bookkeeping { claims.claim(key, owner, now) }) {
-                    updateWhileForeground(songId, file, key, beforeDownload)
+                    updateWhileForeground(songId, file, key, owner, beforeDownload)
                 }
             } finally {
                 bookkeeping { claims.finish(key, owner) }
@@ -170,11 +171,16 @@ class RetainingSheetRetention(
         }
     }
 
-    /** Runs [update] while the [foreground] signal allows it, retrying after a cut-off on return. */
+    /**
+     * Runs [update] while the [foreground] signal allows it, retrying after a cut-off on return. An
+     * update refused before the cut-off is over: it has given its claim up, so a retry could run
+     * beside the update of an open that claimed the Sheet since.
+     */
     private suspend fun updateWhileForeground(
         songId: Long,
         file: SheetFile,
         key: RetainedSheet,
+        owner: Any,
         beforeDownload: () -> Unit,
     ) {
         while (true) {
@@ -190,25 +196,39 @@ class RetainingSheetRetention(
                             }
                         }
                     }
-                    update(songId, file, key, beforeDownload)
+                    update(songId, file, key, owner, beforeDownload)
                     watching.cancel()
                 }
                 return
             } catch (e: CancellationException) {
                 currentCoroutineContext().ensureActive()
                 if (!backgrounded.value) throw e
+                if (!bookkeeping { claims.holds(key, owner) }) return
             }
         }
     }
 
     /**
      * Downloads the update once [beforeDownload] allows it. Not being able to download (no network)
-     * is no failure: the next open tries again. A failed download is logged and backs off for
+     * is no failure: the next open tries again. So [owner] gives its claim up in the same step that
+     * refuses it; between the two, an open whose download is allowed by then would find the Sheet
+     * still claimed and its update would never run. A failed download is logged and backs off for
      * [UPDATE_BACKOFF_MS].
      */
     @Suppress("TooGenericExceptionCaught") // a failed update leaves the older copy, read meanwhile
-    private suspend fun update(songId: Long, file: SheetFile, key: RetainedSheet, beforeDownload: () -> Unit) {
-        val allowed = runCatching(beforeDownload).onFailure { if (it is CancellationException) throw it }.isSuccess
+    private suspend fun update(
+        songId: Long,
+        file: SheetFile,
+        key: RetainedSheet,
+        owner: Any,
+        beforeDownload: () -> Unit,
+    ) {
+        val allowed = bookkeeping {
+            runCatching(beforeDownload).onFailure {
+                claims.finish(key, owner)
+                if (it is CancellationException) throw it
+            }.isSuccess
+        }
         if (!allowed) return
         try {
             keepCurrent(songId, file)

@@ -33,6 +33,18 @@ class RetentionBookkeepingTest {
     }
 
     @Test
+    fun onlyTheUpdateThatClaimedASheetHoldsItAndOnlyUntilItFinishes() {
+        val owner = Any()
+        claims.claim(SHEET, owner, now = 0)
+        assertTrue(claims.holds(SHEET, owner))
+        assertFalse(claims.holds(SHEET, Any()))
+
+        claims.finish(SHEET, owner)
+
+        assertFalse(claims.holds(SHEET, owner))
+    }
+
+    @Test
     fun aFailedUpdateBacksOffForItsWhileOnly() {
         val owner = Any()
         claims.claim(SHEET, owner, now = 0)

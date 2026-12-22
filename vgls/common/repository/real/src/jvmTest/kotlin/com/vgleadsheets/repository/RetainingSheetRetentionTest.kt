@@ -9,12 +9,17 @@ import com.vgleadsheets.downloader.file
 import com.vgleadsheets.model.RetainedSheet
 import com.vgleadsheets.testing.stub
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
@@ -24,7 +29,10 @@ import net.sigmabeta.sage.time.TimeProvider
 import okio.Path.Companion.toPath
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -306,6 +314,131 @@ class RetainingSheetRetentionTest {
         retention.sweepOrphans()
         assertEquals(1, pendingReads.get())
         assertEquals(listOf(orphan), deleted.toList())
+    }
+
+    @Test
+    fun anUpdateAllowedWhileAnEarlierOneIsBeingRefusedStillRuns() = runBlocking {
+        val rig = UpdateRig()
+        val refusing = CountDownLatch(1)
+        rig.retention.open(KEPT_SONGS, rig.new) {
+            // Offline when asked, and the network returns before this update has given its claim up.
+            rig.onBookkeeping = refusing::countDown
+            rig.asked.complete(Unit)
+            check(refusing.await(PROMPT_MS, TimeUnit.MILLISECONDS)) { "No other update asked for the claim." }
+            throw IOException("No network.")
+        }
+        withTimeout(PROMPT_MS) { rig.asked.await() }
+
+        rig.retention.open(KEPT_SONGS, rig.new) { }
+
+        withTimeout(PROMPT_MS) { rig.updated.await() }
+    }
+
+    @Test
+    fun aRefusedUpdateTheAppLeavesMeanwhileDoesNotRunBesideTheNextOne() = runBlocking {
+        val rig = UpdateRig()
+        rig.failing = true
+        val asks = AtomicInteger()
+        rig.retention.open(KEPT_SONGS, rig.new) {
+            if (asks.incrementAndGet() == 1) {
+                // Refused, but the app has left, and so cut this update off, before the refusal is over.
+                rig.shown.value = false
+                rig.asked.complete(Unit)
+                check(rig.left.await(PROMPT_MS, TimeUnit.MILLISECONDS)) { "The update never saw the app leave." }
+                throw IOException("No network.")
+            }
+        }
+        withTimeout(PROMPT_MS) { rig.asked.await() }
+
+        val claiming = CompletableDeferred<Unit>()
+        rig.onBookkeeping = { claiming.complete(Unit) }
+        rig.retention.open(KEPT_SONGS, rig.new) { }
+        withTimeout(PROMPT_MS) { claiming.await() }
+        rig.shown.value = true
+        rig.awaitUpdates()
+
+        assertEquals(1, rig.fetches.get(), "only the update that holds the claim fetches, then it backs off")
+        assertEquals(1, asks.get(), "a refused update is over; the next open asks again")
+    }
+
+    /**
+     * A retention with a kept Song whose [new] Sheet is not in the store yet, so each open serves its
+     * [old] copy and asks for the update; [updated] completes once one is fetched. Its bookkeeping
+     * runs in the order it is asked for, and [onBookkeeping] is called once each has its place. The
+     * app is in the foreground while [shown]; [left] opens once an update has seen it leave.
+     */
+    private inner class UpdateRig {
+        val new = SheetFile(fileName = "Game - New", partApiId = "C", isAlternate = false)
+        val asked = CompletableDeferred<Unit>()
+        val updated = CompletableDeferred<Unit>()
+        val shown = MutableStateFlow(true)
+        val left = CountDownLatch(1)
+        val fetches = AtomicInteger()
+
+        /** While true, every fetch fails. */
+        @Volatile
+        var failing = false
+
+        @Volatile
+        var onBookkeeping: () -> Unit = {}
+
+        private val updates = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        private val old = new.copy(fileName = "Game - Old")
+        private val confined = object : CoroutineDispatcher() {
+            private val inner = Dispatchers.Default.limitedParallelism(1)
+
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                val then = onBookkeeping
+                inner.dispatch(context, block)
+                then()
+            }
+        }
+
+        val retention = RetainingSheetRetention(
+            store = object : SheetFileStore by stub<SheetFileStore>(fallback = unused) {
+                override fun isReadable(file: SheetFile) = file == old
+
+                override fun pathOf(file: SheetFile) = "/pdfs/${file.fileName}/C.pdf".toPath()
+
+                override suspend fun ensure(file: SheetFile): Boolean {
+                    fetches.incrementAndGet()
+                    if (failing) throw IOException("The PDF server failed $file.")
+                    return updated.complete(Unit)
+                }
+
+                override suspend fun deleteIf(file: SheetFile, unwanted: suspend () -> Boolean) = false
+            },
+            records = object : RetainedSheetDataSource by stub<RetainedSheetDataSource>(fallback = unused) {
+                override suspend fun getOne(songId: Long, partApiId: String, isAlternate: Boolean) = RetainedSheet(
+                    songId = songId,
+                    partApiId = partApiId,
+                    isAlternate = isAlternate,
+                    fileName = old.fileName,
+                    verifiedAt = 0,
+                    outdated = true,
+                )
+
+                override suspend fun record(sheet: RetainedSheet) = Unit
+            },
+            pendingChanges = NoPendingChanges,
+            protectedSongs = { setOf(KEPT_SONGS) },
+            fileNames = stub<CatalogFileNames>(fallback = unused),
+            timeProvider = stub<TimeProvider>("now" to { Instant.fromEpochMilliseconds(0) }, fallback = unused),
+            hatchet = RecordingHatchet(),
+            updates = updates,
+            confined = confined,
+            foreground = flow {
+                shown.collect {
+                    emit(it)
+                    if (!it) left.countDown()
+                }
+            },
+        )
+
+        /** Waits until every update the opens so far started is over. */
+        suspend fun awaitUpdates() = withTimeout(PROMPT_MS) {
+            updates.coroutineContext.job.children.forEach { it.join() }
+        }
     }
 
     /**
