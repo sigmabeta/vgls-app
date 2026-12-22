@@ -274,11 +274,7 @@ class RetentionRig(root: File) : Closeable {
      * runs in it crashes the JVM in SQLite's native code.
      */
     private fun stopBackgroundWork() = runBlocking {
-        do {
-            // Again until none is left, since the upkeep can start an update as it stops.
-            val running = background.flatMap { it.coroutineContext.job.children }
-            running.forEach { it.cancelAndJoin() }
-        } while (running.isNotEmpty())
+        background.flatMap { it.coroutineContext.job.children }.forEach { it.cancelAndJoin() }
     }
 
     /** Opens [path] as a reader would on Windows: until [closeAll], it can be neither replaced nor deleted. */
