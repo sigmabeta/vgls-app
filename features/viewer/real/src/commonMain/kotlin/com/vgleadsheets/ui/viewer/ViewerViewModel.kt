@@ -210,7 +210,7 @@ class ViewerViewModel(
                     )
                 }
             }
-            .flowOn(scheduler.dispatchers.disk)
+            .flowOn(dispatchers.disk)
             .launchIn(viewModelScope)
     }
 
@@ -250,7 +250,7 @@ class ViewerViewModel(
 
         setlistRepository
             .getEntries(args.setlistId)
-            .flowOn(scheduler.dispatchers.disk)
+            .flowOn(dispatchers.disk)
             .onEach { entries -> onEntries(entries, args.entryId) }
             .catch { error ->
                 rethrowIfCancelled(error)
@@ -432,7 +432,7 @@ class ViewerViewModel(
                 rethrowIfCancelled(error)
                 hatchet.e("Couldn't follow the Setlist's alternate settings: ${error.message}")
             }
-            .flowOn(scheduler.dispatchers.disk)
+            .flowOn(dispatchers.disk)
             .launchIn(viewModelScope)
     }
 
@@ -440,7 +440,7 @@ class ViewerViewModel(
         generalSettingsManager
             .getKeepScreenOn()
             .onEach { keepScreenOn -> updateKeepScreencOn(keepScreenOn) }
-            .flowOn(scheduler.dispatchers.disk)
+            .flowOn(dispatchers.disk)
             .launchIn(viewModelScope)
     }
 
@@ -450,7 +450,7 @@ class ViewerViewModel(
             .onEach { scrollFreelyInPortrait ->
                 updateState { it.copy(scrollFreelyInPortrait = scrollFreelyInPortrait) }
             }
-            .flowOn(scheduler.dispatchers.disk)
+            .flowOn(dispatchers.disk)
             .launchIn(viewModelScope)
     }
 
@@ -459,7 +459,7 @@ class ViewerViewModel(
             .mapNotNull { it.keepScreenOn }
             .distinctUntilChanged()
             .onEach { updateWakeLockManager(it) }
-            .flowOn(scheduler.dispatchers.computation)
+            .flowOn(dispatchers.computation)
             .launchIn(viewModelScope)
     }
 
@@ -516,7 +516,7 @@ class ViewerViewModel(
     private fun startHideChromeTimer() {
         chromeVisibilityTimer?.cancel()
         val delayMs = timerScale.scale(DURATION_CHROME_VISIBILITY)
-        chromeVisibilityTimer = viewModelScope.launch(scheduler.dispatchers.computation) {
+        chromeVisibilityTimer = viewModelScope.launch(dispatchers.computation) {
             hatchet.v("Starting timer: Hiding UI chrome in $delayMs ms.")
             delay(delayMs)
 
@@ -533,7 +533,7 @@ class ViewerViewModel(
     private fun startHideButtonsTimer() {
         buttonVisibilityTimer?.cancel()
         val delayMs = timerScale.scale(DURATION_BUTTON_VISIBILITY)
-        buttonVisibilityTimer = viewModelScope.launch(scheduler.dispatchers.computation) {
+        buttonVisibilityTimer = viewModelScope.launch(dispatchers.computation) {
             hatchet.v("Starting timer: Hiding buttons in $delayMs ms.")
             delay(delayMs)
 

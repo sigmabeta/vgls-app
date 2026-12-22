@@ -8,10 +8,10 @@
 - `RemasterAppUi`: applies the app theme, provides the navigation items, system UI and shell, and
   hosts the active route.
 - `VglsScreens`: the `VglsScreen` hierarchy and route mapping (`screenForRoute`, `TabRootScreen`,
-  `LocalDisplayWidthClass`), decoding route strings through SAGE's `:common:route-url` codec
-  (`VglsRouteCodec`) into typed routes and turning them into ViewModel-backed screens. The `menu`
-  route is `MenuScreen`, a `TablessScreen` hosting SAGE's shared settings screen
-  (`SageSettingsContent`).
+  `LocalDisplayWidthClass`), mapping typed routes onto ViewModel-backed screens. Route strings are
+  decoded in `:vgls:common:nav:real` (`NavViewModel`) with SAGE's `:common:route-url` codec
+  (`VglsRouteCodec`). The `menu` route is `MenuScreen`, a `TablessScreen` hosting SAGE's shared
+  settings screen (`SageSettingsContent`).
 - `VglsTabs`: `VglsTabSpec` (`HOME`, `BROWSE`, `FAVORITES`, `SETLISTS`, `SEARCH`; Favorites and
   Setlists are rail-only), `VglsTabSpec.rememberVglsNavItems/Tabs`, and `VglsShellRoutes`.
 - `AppUiViewModel`: holds the shared SAGE theme mode and Sheet colour mode as state flows for the root.
@@ -29,6 +29,6 @@ screens and ViewModels; only the apps call into it.
   and nav `real` modules, UI components/list/theme modules, strings, display settings, viewmodel
   base/real, SAGE's tab shell/voyager/nav scaffold/composables/settings screen/general settings/DI
   modules and Metro's ViewModel integrations.
-- **Tests:** `ScreenForRouteTest` pins `screenForRoute` for every `Destination` (closed set), decoded
-  arguments and unknown routes; the shell and every route are also covered by the UI specs in
-  `:vgls:common:uitest` and the screenshots in `:vgls:android:ui:previews:real`.
+- **Tests:** `ScreenForRouteTest` pins `screenForRoute` for every `Destination` (closed set),
+  decoded arguments and a route with no screen; the shell and every route are also covered by the
+  UI specs in `:vgls:common:uitest` and the screenshots in `:vgls:android:ui:previews:real`.

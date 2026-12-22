@@ -13,7 +13,6 @@ import cafe.adriel.voyager.core.screen.ScreenKey
 import com.vgleadsheets.nav.Destination
 import com.vgleadsheets.nav.RoutedScreen
 import com.vgleadsheets.nav.VglsRoute
-import com.vgleadsheets.nav.VglsRouteCodec
 import com.vgleadsheets.remaster.browse.BrowseViewModel
 import com.vgleadsheets.remaster.composers.detail.ComposerDetailViewModel
 import com.vgleadsheets.remaster.composers.list.ComposerListViewModel
@@ -62,8 +61,9 @@ import net.sigmabeta.sage.ui.voyager.ScreenLifecycleEffect
 
 /**
  * Voyager screen definitions for VGLS. Each [VglsScreen] carries the string [VglsScreen.route] that
- * VGLS VMs emit via `SageEvent.NavigateTo`, and [screenForRoute] parses those strings back into the
- * right screen. They are shown inside the app's tab shell (see [RemasterAppUi]).
+ * VGLS VMs emit via `SageEvent.NavigateTo`; `NavViewModel` in `:vgls:common:nav:real` decodes those
+ * strings into typed [VglsRoute]s, and [screenForRoute] maps a typed route to the right screen. They
+ * are shown inside the app's tab shell (see [RemasterAppUi]).
  *
  * Screens read the display width class from [LocalDisplayWidthClass] (provided by RemasterAppUi)
  * since Voyager's `Screen.Content()` takes no parameters.
@@ -494,22 +494,16 @@ data class SetlistScreen(val id: Long) : VglsScreen {
 // endregion
 
 /**
- * Parses a VGLS route string (as emitted by VMs through `SageEvent.NavigateTo`) through the app's
- * SAGE-backed [VglsRouteCodec] into the typed route, then maps the destination and its typed
- * arguments to the corresponding [VglsScreen]. A route with no screen throws.
+ * Maps a typed [route] and its destination arguments to the corresponding [VglsScreen]. A route
+ * with no screen throws.
  */
-internal fun screenForRoute(route: String): VglsScreen {
-    val parsed = VglsRouteCodec.decode(route) ?: error("No Voyager screen for route: $route")
-    return screenFor(parsed, route)
+internal fun screenForRoute(route: VglsRoute): VglsScreen = when (route) {
+    is VglsRoute.NoArgs -> noArgsScreen(route.destination)
+    is VglsRoute.WithId -> idScreen(route.destination, route.id)
+    is VglsRoute.WithTwoArgs -> twoArgsScreen(route.destination, route.firstArg, route.secondArg)
 }
 
-private fun screenFor(route: VglsRoute, raw: String): VglsScreen = when (route) {
-    is VglsRoute.NoArgs -> noArgsScreen(route.destination, raw)
-    is VglsRoute.WithId -> idScreen(route.destination, route.id, raw)
-    is VglsRoute.WithTwoArgs -> twoArgsScreen(route.destination, route.firstArg, route.secondArg, raw)
-}
-
-private fun noArgsScreen(destination: Destination, raw: String): VglsScreen = when (destination) {
+private fun noArgsScreen(destination: Destination): VglsScreen = when (destination) {
     Destination.HOME -> HomeScreen
 
     Destination.BROWSE -> BrowseScreen
@@ -553,10 +547,10 @@ private fun noArgsScreen(destination: Destination, raw: String): VglsScreen = wh
     Destination.TAGS_VALUES_SONG_LIST,
     Destination.SETLIST_DETAIL,
     Destination.SETLIST_PICKER,
-    -> noScreen(raw)
+    -> noScreen(VglsRoute.NoArgs(destination))
 }
 
-private fun idScreen(destination: Destination, id: Long, raw: String): VglsScreen = when (destination) {
+private fun idScreen(destination: Destination, id: Long): VglsScreen = when (destination) {
     Destination.GAME_DETAIL -> GameDetailScreen(id)
     Destination.COMPOSER_DETAIL -> ComposerDetailScreen(id)
     Destination.SONG_DETAIL -> SongDetailScreen(id)
@@ -565,18 +559,18 @@ private fun idScreen(destination: Destination, id: Long, raw: String): VglsScree
     Destination.TAGS_VALUES_SONG_LIST -> TagValueSongsScreen(id)
     Destination.SETLIST_DETAIL -> SetlistScreen(id)
     Destination.SETLIST_PICKER -> SetlistsScreen(id)
-    else -> noScreen(raw)
+    else -> noScreen(VglsRoute.WithId(destination, id))
 }
 
 private fun twoArgsScreen(
     destination: Destination,
     firstArg: Long,
     secondArg: Long,
-    raw: String,
 ): VglsScreen = when (destination) {
     Destination.SONG_VIEWER -> ViewerNavScreen(firstArg, secondArg)
     Destination.SETLIST_READER -> SetlistReaderNavScreen(firstArg, secondArg)
-    else -> noScreen(raw)
+    else -> noScreen(VglsRoute.WithTwoArgs(destination, firstArg, secondArg))
 }
 
-private fun noScreen(route: String): Nothing = error("No Voyager screen for route: $route")
+private fun noScreen(route: VglsRoute): Nothing =
+    error("No Voyager screen for route: ${route.render() ?: route.destination.destName}")

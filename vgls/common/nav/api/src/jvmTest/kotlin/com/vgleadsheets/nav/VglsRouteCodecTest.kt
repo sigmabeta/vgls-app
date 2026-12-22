@@ -60,7 +60,7 @@ class VglsRouteCodecTest {
     }
 
     @Test
-    fun builderHelpersMatchTheCodec() {
+    fun builderHelpersRoundTripEveryRoute() {
         Destination.entries.forEach { destination ->
             val built = when (destination.argType) {
                 ArgType.NONE -> destination.noArgs()
@@ -68,7 +68,23 @@ class VglsRouteCodecTest {
                 ArgType.TWO -> destination.forTwoArgs(7, 9)
                 else -> error("Unhandled arg type ${destination.argType} for $destination")
             }
-            assertEquals("builder route for $destination", routes.getValue(destination).first, built)
+            val expected = routes.getValue(destination)
+            assertEquals("builder route for $destination", expected.first, built)
+            assertEquals("decode builder route for $destination", expected.second, VglsRouteCodec.decode(built))
+            assertEquals("encode builder route for $destination", built, VglsRouteCodec.encode(expected.second))
+            assertEquals("render builder route for $destination", built, expected.second.render())
+        }
+    }
+
+    @Test
+    fun builderHelpersGiveUndecodableTextForRoutesWithNoUrl() {
+        val built = listOf(
+            Destination.GAME_DETAIL.forId(0),
+            Destination.SONG_VIEWER.forTwoArgs(7, -1),
+            Destination.HOME.forId(1),
+        )
+        built.forEach { route ->
+            assertNull("$route should not decode", VglsRouteCodec.decode(route))
         }
     }
 

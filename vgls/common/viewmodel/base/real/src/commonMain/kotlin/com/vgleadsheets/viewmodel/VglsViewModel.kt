@@ -30,7 +30,6 @@ import net.sigmabeta.sage.appcomm.SageState
 import net.sigmabeta.sage.coroutines.SageDispatchers
 import net.sigmabeta.sage.debug.ShowDebugProvider
 import net.sigmabeta.sage.list.DelayManager
-import net.sigmabeta.sage.list.SageScheduler
 import net.sigmabeta.sage.logging.Hatchet
 
 abstract class VglsViewModel<StateType : SageState> :
@@ -43,13 +42,6 @@ abstract class VglsViewModel<StateType : SageState> :
     protected abstract val delayManager: DelayManager
     protected abstract val eventDispatcher: EventDispatcher
     protected abstract val showDebugProvider: ShowDebugProvider
-    val scheduler by lazy {
-        object : SageScheduler {
-            override val dispatchers = this@VglsViewModel.dispatchers
-            override val coroutineScope = viewModelScope
-            override val delayManager = this@VglsViewModel.delayManager
-        }
-    }
     val showDebug by lazy { showDebugProvider.showDebugFlow }
 
     protected val internalUiState = MutableStateFlow(initialState())
@@ -97,13 +89,13 @@ abstract class VglsViewModel<StateType : SageState> :
             return
         }
 
-        viewModelScope.launch(scheduler.dispatchers.main) {
+        viewModelScope.launch(dispatchers.main) {
             handleAction(action)
         }
     }
 
     override fun sendEvent(event: SageEvent) {
-        viewModelScope.launch(scheduler.dispatchers.main) {
+        viewModelScope.launch(dispatchers.main) {
             handleEvent(event)
         }
     }
@@ -113,14 +105,14 @@ abstract class VglsViewModel<StateType : SageState> :
     }
 
     protected fun emitEvent(event: SageEvent) {
-        viewModelScope.launch(scheduler.dispatchers.main) {
+        viewModelScope.launch(dispatchers.main) {
             hatchet.d("Emitting event: $event")
             internalUiEvents.tryEmit(event)
         }
     }
 
     protected open fun updateState(updater: (StateType) -> StateType) {
-        viewModelScope.launch(scheduler.dispatchers.main) {
+        viewModelScope.launch(dispatchers.main) {
             val oldState = internalUiState.value
             val newState = updater(oldState)
 
@@ -136,8 +128,8 @@ abstract class VglsViewModel<StateType : SageState> :
 
     @Suppress("MagicNumber")
     protected fun <EmissionType> Flow<EmissionType>.runInBackground(
-        dispatcher: CoroutineDispatcher = scheduler.dispatchers.disk,
-        shouldDelay: Boolean = scheduler.delayManager.shouldDelay()
+        dispatcher: CoroutineDispatcher = dispatchers.disk,
+        shouldDelay: Boolean = delayManager.shouldDelay()
     ): Job {
         val possiblyDelayedFlow = if (shouldDelay) {
             this.onStart { delay(5000L) }
@@ -147,6 +139,6 @@ abstract class VglsViewModel<StateType : SageState> :
 
         return possiblyDelayedFlow
             .flowOn(dispatcher)
-            .launchIn(scheduler.coroutineScope)
+            .launchIn(viewModelScope)
     }
 }

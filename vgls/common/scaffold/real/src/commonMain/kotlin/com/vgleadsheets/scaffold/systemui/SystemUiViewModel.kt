@@ -47,7 +47,7 @@ class SystemUiViewModel(
     override fun handleAction(action: SageAction) = Unit
 
     override fun handleEvent(event: SageEvent) {
-        viewModelScope.launch(scheduler.dispatchers.main) {
+        viewModelScope.launch(dispatchers.main) {
             hatchet.v("${this@SystemUiViewModel.javaClass.simpleName} - Handling event: $event")
             when (event) {
                 is SageEvent.NavigateSuccessTo -> updateCurrentDestination(event.destination)

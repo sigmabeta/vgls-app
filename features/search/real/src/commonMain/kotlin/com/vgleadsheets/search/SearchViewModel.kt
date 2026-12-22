@@ -97,7 +97,7 @@ class SearchViewModel(
     override fun sendInitAction() = sendAction(SageAction.InitNoArgs)
 
     override fun handleAction(action: SageAction) {
-        viewModelScope.launch(scheduler.dispatchers.main) {
+        viewModelScope.launch(dispatchers.main) {
             hatchet.d("${this.javaClass.simpleName} - Handling action: $action")
 
             when (action) {
@@ -115,7 +115,7 @@ class SearchViewModel(
     }
 
     override fun handleEvent(event: SageEvent) {
-        viewModelScope.launch(scheduler.dispatchers.main) {
+        viewModelScope.launch(dispatchers.main) {
             hatchet.d("${this@SearchViewModel.javaClass.simpleName} - Handling event: $event")
         }
     }

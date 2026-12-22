@@ -7,7 +7,9 @@
 - `Destination`: every route descriptor (`home`, `browse`, `search`, `menu`, `parts`, `games`,
   `composers`, `songs`, `songs/viewer`, `songs/viewer/setlist`, `difficulties`, `tags`, `tags/value`,
   `favorites`, `setlists`, `setlists/pick`, `licenses`, `updates`, `offline`, `offline/updates`) with
-  no-arg/one-id/two-arg route-string builders, templates and `isImplemented`.
+  no-arg/one-id/two-arg route-string builders that encode their typed route through
+  `VglsRouteCodec` (falling back to the typed route's text when it has no URL), templates and
+  `isImplemented`.
 - `VglsRoute` / `VglsRouteCodec`: the typed route wrapper (destination plus typed args) and its
   rules on SAGE's `:common:route-url` `RouteUrlCodec`. Rules are generated from
   `Destination.destName.split('/')` literals and `ArgType` (`NONE` none, `LONG` one
@@ -21,13 +23,14 @@
   Setlist reader is not linkable.
 
 Features navigate by emitting route strings rendered by the `Destination` builders;
-`:vgls:common:scaffold:real` decodes them through `VglsRouteCodec` to map screens, and the platform
-entry points hand deep links to `NavViewModel`.
+`:vgls:common:nav:real` (`NavViewModel`) decodes them through `VglsRouteCodec`, the scaffold maps
+the typed routes to screens, and the platform entry points hand deep links to `NavViewModel`.
 
 ## Module facts
 
 - **Plugin:** `sage.kmp`; **Targets:** Android + JVM; **Source sets:** `commonMain` and `jvmTest`.
 - **Dependencies:** SAGE's `:common:nav` and `:common:route-url` (`api`); JUnit 4 in tests.
-- **Tests:** `DeepLinkTest` pins linkability, typed parsing, case rules, id/page parsing and
-  rejection cases; `DestinationTest` pins route builders and templates; `VglsRouteCodecTest` pins
-  every destination's decode/encode/canonical form, bounds and malformed route rejection.
+- **Tests:** `DeepLinkTest` pins linkability, typed parsing, case rules, id/page parsing, builder
+  round trips and rejection cases; `DestinationTest` pins route builders and templates;
+  `VglsRouteCodecTest` pins every destination's decode/encode/canonical form, builder round trips,
+  undecodable text for routes with no URL, bounds and malformed route rejection.

@@ -28,9 +28,10 @@ Android (minSdk 26 / compileSdk 37) and desktop JVM (`:apps:jvm`).
 
 - **Navigation is Voyager** (`cafe.adriel.voyager`), not AndroidX Navigation
   (removed). There is no `NavHost`/`NavBackStackEntry`/`SavedStateHandle`. Screens are
-  Voyager `Screen`s; `vgls/common/scaffold`'s `VglsScreens.kt` maps a route string
-  (`Destination`) to a `Screen` via `screenForRoute`, decoding it through SAGE's
-  `:common:route-url` codec (`VglsRouteCodec`) as deep links also do. The shell is SAGE's `SageTabShell`
+  Voyager `Screen`s; `NavViewModel` in `:vgls:common:nav:real` decodes route strings through
+  SAGE's `:common:route-url` codec (`VglsRouteCodec`) as deep links also do, and
+  `vgls/common/scaffold`'s `VglsScreens.kt` maps the typed route (`Destination`) to a `Screen`
+  via `screenForRoute`. The shell is SAGE's `SageTabShell`
   (one Voyager stack per tab; tabs in `VglsTabs.kt`), and `NavViewModel` drives its
   `ShellNavigator` off the `SageEvent` bus. Screen args are passed to assisted VM
   factories as typed values.

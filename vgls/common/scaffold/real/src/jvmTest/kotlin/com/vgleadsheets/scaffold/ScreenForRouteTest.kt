@@ -1,6 +1,7 @@
 package com.vgleadsheets.scaffold
 
 import com.vgleadsheets.nav.Destination
+import com.vgleadsheets.nav.VglsRouteCodec
 import net.sigmabeta.sage.nav.ArgType
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -48,27 +49,31 @@ class ScreenForRouteTest {
     fun everyDestinationRouteBuildsItsScreen() {
         expected.forEach { (destination, screen) ->
             val route = routeFor(destination)
-            assertEquals("screen for $destination via $route", screen, screenForRoute(route))
+            assertEquals("screen for $destination via $route", screen, screenForDecoded(route))
         }
     }
 
     @Test
     fun decodedArgsKeepTheirValues() {
-        assertEquals(ViewerNavScreen(7, 0), screenForRoute("songs/viewer/007/0"))
-        assertEquals(SetlistReaderNavScreen(7, 9), screenForRoute("songs/viewer/setlist/007/009"))
-        assertEquals(GameDetailScreen(7), screenForRoute("games/007"))
+        assertEquals(ViewerNavScreen(7, 0), screenForDecoded("songs/viewer/007/0"))
+        assertEquals(SetlistReaderNavScreen(7, 9), screenForDecoded("songs/viewer/setlist/007/009"))
+        assertEquals(GameDetailScreen(7), screenForDecoded("games/007"))
     }
 
     @Test
     fun routesWithNoScreenThrow() {
-        listOf("none", "unknown", "/home", "games/abc").forEach { route ->
-            try {
-                screenForRoute(route)
-                throw AssertionError("Expected $route to have no screen")
-            } catch (expected: IllegalStateException) {
-                assertEquals("No Voyager screen for route: $route", expected.message)
-            }
+        val route = "none"
+        try {
+            screenForDecoded(route)
+            throw AssertionError("Expected $route to have no screen")
+        } catch (expected: IllegalStateException) {
+            assertEquals("No Voyager screen for route: $route", expected.message)
         }
+    }
+
+    private fun screenForDecoded(route: String): VglsScreen {
+        val decoded = VglsRouteCodec.decode(route) ?: error("Route does not decode: $route")
+        return screenForRoute(decoded)
     }
 
     private fun routeFor(destination: Destination): String = when (destination) {

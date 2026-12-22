@@ -44,13 +44,19 @@ enum class Destination(
     NONE("none", ArgType.NONE)
     ;
 
-    fun noArgs() = destName
-    fun forId(id: Long) = "$destName/$id"
-    fun forTwoArgs(id: Long, second: Long) = "$destName/$id/$second"
-    fun forString(arg: String) = "$destName/$arg"
+    fun noArgs(): String = encode(VglsRoute.NoArgs(this))
+    fun forId(id: Long): String = encode(VglsRoute.WithId(this, id))
+    fun forTwoArgs(id: Long, second: Long): String = encode(VglsRoute.WithTwoArgs(this, id, second))
     fun template(): String = when (argType) {
         ArgType.NONE -> destName
         ArgType.TWO -> "$destName/{$ARG_TEMPLATE_ONE}/{$ARG_TEMPLATE_TWO}"
         else -> "$destName/{$ARG_TEMPLATE_ONE}"
     }
+
+    /**
+     * The route string for [route]. A route with no URL falls back to the typed route's `toString()`,
+     * which never decodes, so navigating to it ends in the unimplemented-screen snackbar instead of
+     * a crash.
+     */
+    private fun encode(route: VglsRoute): String = VglsRouteCodec.encode(route) ?: route.toString()
 }

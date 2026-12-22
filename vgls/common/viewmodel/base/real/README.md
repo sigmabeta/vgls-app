@@ -9,9 +9,10 @@
   `EventSink`. Exposes `uiState: StateFlow<StateType>` backed by a `MutableStateFlow`. Events are
   emitted on a replay-0 `MutableSharedFlow` (so a late collector does not see old events) and
   forwarded through an unconfined dispatcher to SAGE's `EventDispatcher`.
-- Helpers: `sendAction`/`sendEvent` on the main dispatcher, `updateState`, `mapList`,
-  `runInBackground` with a scheduler, analytics screen logging, and a `DeviceBack` action that
-  navigates back. `onCleared` removes the event sink.
+- Helpers: `sendAction`/`sendEvent` on the injected main dispatcher, `updateState`, `mapList`,
+  `runInBackground` on the injected disk dispatcher with the injected delay manager and
+  `viewModelScope`, analytics screen logging, and a `DeviceBack` action that navigates back.
+  `onCleared` removes the event sink.
 
 Search, the Licenses screen and other non-list screens extend it; `NavViewModel` also uses it.
 

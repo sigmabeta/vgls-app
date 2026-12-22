@@ -17,10 +17,10 @@ interface RoutedScreen : Screen {
  */
 interface ShellRoutes {
     /** The screen [route] opens; throws [IllegalStateException] for a route with no screen. */
-    fun screenFor(route: String): Screen
+    fun screenFor(route: VglsRoute): Screen
 
     /** The key of the tab whose root [route] is, or null when it is no tab's root. */
-    fun tabKeyFor(route: String): String?
+    fun tabKeyFor(route: VglsRoute): String?
 
     /** The route the shell shows at [target]: its top screen's, or its tab root's. */
     fun routeOf(target: ShellTarget): String?
