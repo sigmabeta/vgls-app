@@ -50,7 +50,7 @@ class TopBarViewModel(
     override fun sendEvent(event: SageEvent) = handleEvent(event)
 
     override fun handleAction(action: SageAction) {
-        viewModelScope.launch(scheduler.dispatchers.main) {
+        viewModelScope.launch(dispatchers.main) {
             hatchet.v("${this.javaClass.simpleName} - Handling action: $action")
             when (action) {
                 is TopBarAction.Menu -> eventDispatcher.sendEvent(
@@ -80,7 +80,7 @@ class TopBarViewModel(
                     it.copy(selectedPart = selectedPart.apiId)
                 }
             }
-            .flowOn(scheduler.dispatchers.disk)
+            .flowOn(dispatchers.disk)
             .launchIn(viewModelScope)
     }
 }

@@ -92,13 +92,13 @@ class NavViewModel(
     override fun sendInitAction() = Unit
 
     override fun handleAction(action: SageAction) {
-        viewModelScope.launch(scheduler.dispatchers.main) {
+        viewModelScope.launch(dispatchers.main) {
             hatchet.v("${this.javaClass.simpleName} - Handling action: $action")
         }
     }
 
     override fun handleEvent(event: SageEvent) {
-        viewModelScope.launch(scheduler.dispatchers.main) {
+        viewModelScope.launch(dispatchers.main) {
             hatchet.v("${this@NavViewModel.javaClass.simpleName} - Handling event: $event")
             when (event) {
                 is SageEvent.NavigateTo -> navigateTo(event.destination)
@@ -147,7 +147,7 @@ class NavViewModel(
     fun attachNavigator(navigator: ShellNavigator) {
         attachedNavigators += navigator
         if (pendingLink != null) {
-            viewModelScope.launch(scheduler.dispatchers.main) { openPendingLink() }
+            viewModelScope.launch(dispatchers.main) { openPendingLink() }
         }
     }
 
