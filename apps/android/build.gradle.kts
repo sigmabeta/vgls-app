@@ -1,6 +1,4 @@
 import java.util.Properties
-import java.io.ByteArrayOutputStream
-import java.io.OutputStream
 import javax.inject.Inject
 import net.sigmabeta.sage.plugins.versioning.VersioningMode
 import net.sigmabeta.sage.plugins.versioning.versioningMode
@@ -25,6 +23,14 @@ if (checkShouldIncludeFirebase()) {
 
 /** The build's versioning mode: a release, a nightly, or a dev build. */
 val buildMode: VersioningMode = versioningMode()
+
+// The branch and commit time the app shows, packaged as an asset that `readAppInfo` reads. On a
+// detached HEAD the branch would be the short commit, so the CI workflows name it with VGLS_BUILD_BRANCH.
+sageAndroidApp {
+    buildInfoAsset = true
+    overrideEnvironmentPrefix = "VGLS_BUILD"
+    overridePropertyPrefix = "vgls.build"
+}
 
 // gradle-play-publisher is applied for every build, not only a publishing one: Promote to production
 // runs its `promoteReleaseArtifact` task against the bundle Play already has, and a task missing from
@@ -99,74 +105,6 @@ androidComponents {
 }
 
 /**
- * The commit time of HEAD in milliseconds, or null when git can't say (no `.git`, no git). A value source so that
- * only the task input that consumes it reads git, at execution time: the configuration cache never sees the commit.
- */
-abstract class GitCommitTimeMs : ValueSource<Long, GitCommitTimeMs.Parameters> {
-    interface Parameters : ValueSourceParameters {
-        val repositoryRoot: DirectoryProperty
-    }
-
-    @get:Inject
-    abstract val exec: ExecOperations
-
-    override fun obtain(): Long? = try {
-        val output = ByteArrayOutputStream()
-        val result = exec.exec {
-            workingDir = parameters.repositoryRoot.get().asFile
-            commandLine("git", "log", "-1", "--format=%ct")
-            standardOutput = output
-            errorOutput = OutputStream.nullOutputStream()
-            isIgnoreExitValue = true
-        }
-        if (result.exitValue == 0) output.toString().trim().toLongOrNull()?.times(1000L) else null
-    } catch (_: Exception) {
-        null
-    }
-}
-
-/**
- * Writes `build-info.properties`, the build identity the app reads at runtime (see BuildInfoAsset). It is an asset
- * rather than a BuildConfig field so that a new commit or branch changes only what gets packaged: the Kotlin
- * compile, R8 and lint keep their up-to-date and build-cache results. Keys are written sorted with no timestamp
- * comment, so the same inputs give the same bytes.
- */
-@CacheableTask
-abstract class GenerateBuildInfoAsset : DefaultTask() {
-    @get:Input
-    @get:Optional
-    abstract val buildTimeMs: Property<Long>
-
-    @get:Input
-    abstract val buildBranch: Property<String>
-
-    @get:OutputDirectory
-    abstract val outputDirectory: DirectoryProperty
-
-    @TaskAction
-    fun generate() {
-        val values = sortedMapOf("buildBranch" to buildBranch.get())
-        buildTimeMs.orNull?.let { values["buildTimeMs"] = it.toString() }
-        val text = values.entries.joinToString(separator = "") { (key, value) -> "$key=${escapeProperty(value)}\n" }
-        val target = outputDirectory.file("build-info.properties").get().asFile
-        target.parentFile.mkdirs()
-        target.writeText(text, Charsets.ISO_8859_1)
-    }
-
-    private fun escapeProperty(value: String): String = buildString {
-        value.forEach { char ->
-            when {
-                char == '\\' -> append("\\\\")
-                char == '\n' -> append("\\n")
-                char == '\r' -> append("\\r")
-                char.code in 0x20..0x7e -> append(char)
-                else -> append("\\u%04x".format(char.code))
-            }
-        }
-    }
-}
-
-/**
  * The app's own `com.vgleadsheets.BuildConfig`, in place of AGP's: AGP's also holds VERSION_NAME and VERSION_CODE,
  * which change with every commit in release builds and would make every compile after a commit a cache miss. Only
  * values fixed per variant belong here; the version is read from the installed package at runtime.
@@ -211,25 +149,6 @@ abstract class GenerateBuildConfig : DefaultTask() {
     }
 }
 
-/** What the build info names as the branch when it has none: debug builds, and builds outside CI. */
-val unknownBuildBranch = "Unknown"
-
-/**
- * The branch a CI build is for: `SAGE_BRANCH` (which a workflow running on another workflow's behalf sets, where
- * GITHUB_REF_NAME names the default branch rather than the one being built), else GITHUB_REF_NAME; "Unknown" for
- * local builds. The same variables, in the same order, as SAGE's versioning reads for the version code's branch
- * digit, so the build info names the branch that digit describes. Lazy: only the build info task reads it, at
- * execution time.
- */
-val ciBranch: Provider<String> = listOf("SAGE_BRANCH", "GITHUB_REF_NAME")
-    .map { name -> providers.environmentVariable(name).map { value -> value.takeIf(String::isNotBlank) } }
-    .reduce { first, second -> first.orElse(second) }
-    .orElse(unknownBuildBranch)
-
-val commitTimeMs: Provider<Long> = providers.of(GitCommitTimeMs::class) {
-    parameters.repositoryRoot.set(rootProject.layout.projectDirectory)
-}
-
 // Read once while configuring, as before: it comes from local.properties or the environment, not from git, so it
 // does not change between commits.
 val metadataUrl: String? = vgmMetadataUrl()
@@ -237,22 +156,6 @@ val metadataUrl: String? = vgmMetadataUrl()
 androidComponents {
     onVariants { variant ->
         val suffix = variant.name.replaceFirstChar(Char::uppercase)
-        // Debug builds carry no build time and an unknown branch, so they never depend on the commit or the CI
-        // branch; release and benchmark (release-shaped) carry the commit time and the CI branch.
-        val identifies = variant.buildType != "debug"
-
-        val buildInfo = tasks.register<GenerateBuildInfoAsset>("generate${suffix}BuildInfoAsset") {
-            if (identifies) {
-                buildTimeMs.set(commitTimeMs)
-                buildBranch.set(ciBranch)
-            } else {
-                buildTimeMs.set(0L)
-                buildBranch.set(unknownBuildBranch)
-            }
-            outputDirectory.set(layout.buildDirectory.dir("generated/buildInfoAsset/${variant.name}"))
-        }
-        variant.sources.assets?.addGeneratedSourceDirectory(buildInfo, GenerateBuildInfoAsset::outputDirectory)
-
         val buildConfig = tasks.register<GenerateBuildConfig>("generate${suffix}AppBuildConfig") {
             debug.set(variant.debuggable)
             benchmark.set(variant.buildType == "benchmark")

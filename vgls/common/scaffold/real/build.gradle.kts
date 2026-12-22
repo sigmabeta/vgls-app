@@ -16,7 +16,6 @@ kotlin {
                 implementation(libs.metrox.viewmodel.compose)
                 implementation(libs.sage.common.di)
                 implementation(libs.sage.common.settings.general)
-                implementation(libs.sage.common.storage.common)
                 implementation(libs.sage.common.ui.listScreens)
                 implementation(libs.sage.common.ui.settingsScreen)
                 implementation(libs.sage.common.ui.voyager)

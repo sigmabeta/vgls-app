@@ -20,6 +20,7 @@ kotlin {
                 implementation(libs.sage.common.ui.voyager)
                 implementation(projects.vgls.common.ui.components.api)
                 implementation(libs.sage.common.ui.composables)
+                implementation(libs.sage.common.ui.navScaffold)
                 implementation(projects.vgls.common.strings.api)
                 // VglsListViewModel base, rendered by ListScreenContent (phase 4 plain-VM list screens).
                 implementation(projects.vgls.common.viewmodel.real)

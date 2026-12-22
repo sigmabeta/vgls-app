@@ -5,7 +5,6 @@ plugins {
 
 dependencies {
     implementation(projects.features.all.di)
-    implementation(projects.features.topbar.real)
 
     implementation(projects.vgls.common.model.api)
     implementation(libs.kotlinx.datetime)
@@ -22,6 +21,7 @@ dependencies {
     implementation(libs.sage.common.ui.iconsReal)
     implementation(libs.sage.common.ui.listScreens)
     implementation(libs.sage.common.ui.navScaffold)
+    implementation(libs.sage.common.ui.tabShell)
     implementation(libs.sage.common.ui.settingsScreen)
     implementation(libs.sage.common.settings.general)
     implementation(projects.vgls.common.strings.api)

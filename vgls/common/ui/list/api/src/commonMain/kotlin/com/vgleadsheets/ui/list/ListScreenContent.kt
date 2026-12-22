@@ -1,7 +1,5 @@
 package com.vgleadsheets.ui.list
 
-import com.vgleadsheets.composables.Dimensions
-
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,6 +17,7 @@ import net.sigmabeta.sage.ui.composables.DismissibleListModel
 import net.sigmabeta.sage.ui.composables.DraggableListModel
 import net.sigmabeta.sage.ui.list.AdaptiveListScreen
 import net.sigmabeta.sage.ui.list.ReorderableScreen
+import net.sigmabeta.sage.ui.navscaffold.SCREEN_SIDE_MARGIN
 import net.sigmabeta.sage.ui.perf.DURATION_THRESHOLD_ERROR_SCREEN_DEVICE
 import net.sigmabeta.sage.ui.perf.DURATION_THRESHOLD_WARNING_SCREEN_DEVICE
 import net.sigmabeta.sage.ui.perf.WithMeasurementScreen
@@ -57,7 +56,7 @@ fun ListScreenContent(
 }
 
 /**
- * Renders [state] as a grid or list for [widthClass], using VGLS's side margin and row content
+ * Renders [state] as a grid or list for [widthClass], using SAGE's screen side margin and row content
  * unless [itemContent] says otherwise. A list whose rows carry a drag or swipe wrapper
  * ([DraggableListModel]/[DismissibleListModel]) goes through SAGE's
  * [ReorderableScreen] instead, so those rows can be reordered in place and swiped away; there
@@ -79,7 +78,7 @@ internal fun ListScreenLayout(
             state = state,
             actionSink = actionSink,
             showDebug = showDebug,
-            sideMargin = Dimensions.marginSide,
+            sideMargin = SCREEN_SIDE_MARGIN,
             modifier = modifier,
             itemContent = reorderableContent,
         )
@@ -89,7 +88,7 @@ internal fun ListScreenLayout(
             actionSink = actionSink,
             showDebug = showDebug,
             widthClass = widthClass,
-            sideMargin = Dimensions.marginSide,
+            sideMargin = SCREEN_SIDE_MARGIN,
             modifier = modifier,
             itemContent = itemContent,
         )

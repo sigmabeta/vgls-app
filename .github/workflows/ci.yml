@@ -167,6 +167,9 @@ jobs:
       # minified benchmark APK or runs on a device in CI, and both modules' ktlint and detekt run in the
       # static-analysis job with every module's.
       - name: Assemble debug APK and compile benchmark and device-test sources
+        env:
+          # What the app shows as its branch, as in build-dist.yml.
+          VGLS_BUILD_BRANCH: ${{ github.ref_name }}
         run: ./gradlew :apps:android:assembleDebug :apps:android:compileBenchmarkKotlin :benchmark:compileBenchmarkKotlin deviceTestCompile --build-cache --no-daemon --max-workers=4
       - uses: actions/upload-artifact@v4
         with:

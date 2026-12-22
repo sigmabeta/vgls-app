@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,11 +48,9 @@ import net.sigmabeta.sage.ui.composables.subs.TraceSection
 import net.sigmabeta.sage.ui.composables.text
 import com.vgleadsheets.strings.imageLoadErrorStringId
 import com.vgleadsheets.timers.LocalTimerScale
-import com.vgleadsheets.ui.theme.AppTheme
 import com.vgleadsheets.ui.theme.LocalSheetColorMode
 import com.vgleadsheets.ui.theme.contentColorFilter
 import com.vgleadsheets.ui.theme.paperColor
-import kotlinx.collections.immutable.toImmutableList
 import kotlin.math.roundToInt
 
 private const val RESIZE_DEBOUNCE_MS = 100L

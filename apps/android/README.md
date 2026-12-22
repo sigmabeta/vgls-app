@@ -11,17 +11,18 @@
   upload key or development keystore, and checked for signing. The benchmark variant builds from
   release with debug signing and a `profileable` manifest. `buildConfig` is off; a custom
   `GenerateBuildConfig` task emits `DEBUG`, `BENCHMARK` and `VGM_METADATA_URL` into a generated class,
-  and `GenerateBuildInfoAsset` produces a `build-info.properties` asset whose build time comes from
-  the git commit, and whose branch is `SAGE_BRANCH`/`GITHUB_REF_NAME`/`Unknown` (fixed in debug),
-  read at runtime by `BuildInfoAsset`. Fixture assets are staged for the benchmark variant, and a
-  nightly variant uses a separate application label. Compose stability config, compiler reports and
-  test forks are configured here too.
+  and SAGE's `sageAndroidApp { buildInfoAsset = true }` packages the git branch and commit time as a
+  `build-info.properties` asset in every variant, debug included. `VGLS_BUILD_BRANCH` and
+  `VGLS_BUILD_TIME_MS` (or `-Pvgls.build.branch` and `-Pvgls.build.timeMs`) override them; the CI
+  workflows set the branch, because a detached HEAD would give the short commit. Fixture assets are
+  staged for the benchmark variant, and a nightly variant uses a separate application label. Compose
+  stability config, compiler reports and test forks are configured here too.
 - **Application and graph**: `VglsApplication` owns `VglsAppGraph` (Metro), implements
   `ActivityGraph`, the WorkManager `WorkerFactory`, reports startup app version, starts
   `SetlistUpkeep` on the first foregrounded Activity, schedules periodic offline downloads and
   enables perf output only in debug.
-- **Wiring**: `AppModule` provides the notification manager, action deserializer and app-scoped
-  helpers; Firebase performance/crashlytics/analytics are conditionally included by source set when
+- **Wiring**: `AppModule` provides `AppInfo` (from SAGE's `readAppInfo`), the notification manager, action
+  deserializer and app-scoped helpers; Firebase performance/crashlytics/analytics are conditionally included by source set when
   `google-services.json` exists (the benchmark variant uses fake analytics). Deep links, splash,
   edge-to-edge, system bars and version reporting are delegated to `:vgls:android:activity:real`.
   `VGM_METADATA_URL` comes from `local.properties`'s `vgm.metadata.url`, a `-P` property or the
@@ -41,7 +42,6 @@ The benchmark variant exists for Macrobenchmark baseline profiles; the main vari
   PDF, image, strings, navigation and feature modules; SAGE's Android resources/strings/logging/
   connectivity/coroutines/perf and UI modules; AndroidX Compose/WorkManager/WindowManager/activity;
   Ktor + OkHttp + kotlinx-serialization; conditionally Firebase; desugaring library.
-- **Tests:** `BuildInfoAssetTest` (6 tests) pins the asset parsing/formatting and
-  `RemasteredActivityManifestTest` pins the Activity's known configuration changes; the UI and flow
-  behaviour is covered by the specs in `:vgls:common:uitest` and the screenshots in
+- **Tests:** `RemasteredActivityManifestTest` pins the Activity's known configuration changes; the UI
+  and flow behaviour is covered by the specs in `:vgls:common:uitest` and the screenshots in
   `:vgls:android:ui:previews:real`.

@@ -11,7 +11,6 @@ import com.vgleadsheets.database.source.PendingSheetChangeDataSource
 import com.vgleadsheets.database.source.RetainedSheetDataSource
 import com.vgleadsheets.model.RetainedSheet
 import com.vgleadsheets.repository.RealSetlistOfflineRepository
-import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.repository.CatalogFileNames
 import com.vgleadsheets.repository.SongLookup
 import com.vgleadsheets.timers.TimerScale

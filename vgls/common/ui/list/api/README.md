@@ -20,6 +20,7 @@ state, analytics, chrome and reordering behave identically.
 - **Plugins:** `sage.kmp` + `sage.compose.kmp` + `sage.compose.uitest`; **Targets:** Android + JVM;
   **Source sets:** `commonMain` and `jvmTest`.
 - **Dependencies:** `api` on lifecycle-runtime-compose and `:vgls:common:nav:api`; implementation on
-  SAGE's perf/list-screens/voyager/composables, UI components, strings and `:vgls:common:viewmodel:real`.
+  SAGE's perf/list-screens/voyager/composables, UI components, nav-scaffold, strings and
+  `:vgls:common:viewmodel:real`.
 - **Tests:** `HostLifecycleTest` + `ListScreenLayoutTest` (5 tests) pin list fallback, grid, reorder
   and dismiss layouts and host lifecycle reporting.

@@ -3,13 +3,9 @@ package com.vgleadsheets.composables.previews
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import com.vgleadsheets.composables.Dimensions
 import com.vgleadsheets.composables.ProvideVglsRenderers
 import com.vgleadsheets.scaffold.rememberVglsNavItems
-import com.vgleadsheets.strings.VglsStringId
-import com.vgleadsheets.topbar.PartPickerAction
-import com.vgleadsheets.topbar.TopBarTitle
-import com.vgleadsheets.topbar.vglsTopBarColors
+import com.vgleadsheets.scaffold.rememberVglsTopBarOptions
 import com.vgleadsheets.ui.theme.AppTheme
 import net.sigmabeta.sage.components.TitleBarModel
 import net.sigmabeta.sage.list.ListState
@@ -19,14 +15,11 @@ import net.sigmabeta.sage.testing.screenshot.ChromePadding
 import net.sigmabeta.sage.testing.screenshot.PreviewChrome
 import net.sigmabeta.sage.testing.screenshot.PreviewTheme
 import net.sigmabeta.sage.ui.StringProvider
-import net.sigmabeta.sage.ui.composables.SageTopBar
-import net.sigmabeta.sage.ui.composables.TopBarLeading
-import net.sigmabeta.sage.ui.composables.rememberTopBarScroll
-import net.sigmabeta.sage.ui.composables.text
-import net.sigmabeta.sage.ui.navscaffold.SageNavScaffold
+import net.sigmabeta.sage.ui.navscaffold.SCREEN_SIDE_MARGIN
 import net.sigmabeta.sage.ui.navscaffold.ShellChrome
 import net.sigmabeta.sage.ui.navscaffold.TopBarCollapse
 import net.sigmabeta.sage.ui.perf.LocalLogger
+import net.sigmabeta.sage.ui.tabshell.SageTabShellChrome
 import net.sigmabeta.sage.testing.screenshot.ListScreenPreview as SageListScreenPreview
 import net.sigmabeta.sage.testing.screenshot.ScreenPreview as SageScreenPreview
 
@@ -49,7 +42,7 @@ internal fun ListScreenPreview(
         syntheticWidthClass = syntheticWidthClass,
         theme = vglsTheme(darkTheme, stringProvider),
         chrome = vglsChrome(chrome),
-        sideMargin = Dimensions.marginSide,
+        sideMargin = SCREEN_SIDE_MARGIN,
         chromePadding = ChromePadding.OnList,
     )
 }
@@ -91,45 +84,23 @@ private fun vglsTheme(darkTheme: Boolean, stringProvider: StringProvider): Previ
 }
 
 /**
- * The app's shell as [com.vgleadsheets.scaffold.RemasterAppUi] draws it: SAGE's navigation scaffold
- * with the app's tabs (none selected) and top bar, showing the parts of [chrome] the screen keeps.
- * Previews have no navigator, so this draws the Voyager-free scaffold the tab shell is built on.
+ * The app's shell as [com.vgleadsheets.scaffold.RemasterAppUi] draws it: SAGE's tab shell chrome with
+ * the app's tabs (none selected) and top bar, showing the parts of [chrome] the screen keeps.
  */
 private fun vglsChrome(
     chrome: ShellChrome,
     titleOverride: TitleBarModel? = null,
 ): PreviewChrome = { title, syntheticWidthClass, content ->
-    val topBarScroll = rememberTopBarScroll()
-    val shownTitle = titleOverride ?: title
-
-    SageNavScaffold(
+    SageTabShellChrome(
         navItems = rememberVglsNavItems(),
         selectedKey = null,
-        onSelect = { },
         widthClass = syntheticWidthClass,
+        topBar = rememberVglsTopBarOptions(selectedPart = null, onMenu = { }, onOpenPartPicker = { }),
+        title = titleOverride ?: title,
         chrome = chrome,
-        topBarScroll = topBarScroll,
-        topBar = {
-            SageTopBar(
-                titleContent = { TopBarTitle(shownTitle) },
-                scroll = topBarScroll,
-                leading = previewLeading(shownTitle),
-                centered = true,
-                colors = vglsTopBarColors(),
-                actions = { PartPickerAction(selectedPart = null, onClick = { }) },
-            )
-        },
         topBarCollapse = TopBarCollapse.ShortWindowsOnly(),
     ) {
         // The scaffold has already applied the bars' padding.
         content(PaddingValues(), syntheticWidthClass)
     }
-}
-
-/** Back when the screen asks for it, as the shell's top bar shows on a pushed screen; else the menu. */
-@Composable
-private fun previewLeading(title: TitleBarModel): TopBarLeading = if (title.shouldShowBack) {
-    TopBarLeading.Back(description = VglsStringId.ACCY_CDESC_TOPBAR_BACK.text(), onClick = { })
-} else {
-    TopBarLeading.Menu(description = VglsStringId.ACCY_CDESC_TOPBAR_MENU.text(), onClick = { })
 }

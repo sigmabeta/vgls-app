@@ -3,7 +3,6 @@ package com.vgleadsheets.di
 import android.content.Context
 import com.vgleadsheets.BuildConfig
 import com.vgleadsheets.appcomm.ActionDeserializer
-import com.vgleadsheets.buildinfo.BuildInfoAsset
 import com.vgleadsheets.dispatchers.DelayManagerImpl
 import com.vgleadsheets.environment.Environment
 import com.vgleadsheets.notif.NotifManager
@@ -11,6 +10,7 @@ import com.vgleadsheets.notif.createNotifManager
 import com.vgleadsheets.repository.UpdateManager
 import com.vgleadsheets.settings.display.SheetColorManager
 import com.vgleadsheets.settings.display.SheetScrollManager
+import com.vgleadsheets.settings.display.vglsGeneralSettingsManager
 import com.vgleadsheets.settings.part.SelectedPartManager
 import com.vgleadsheets.strings.loadVglsStrings
 import com.vgleadsheets.timers.TimerScale
@@ -26,6 +26,7 @@ import kotlinx.coroutines.runBlocking
 import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appinfo.AppInfo
+import net.sigmabeta.sage.appinfo.readAppInfo
 import net.sigmabeta.sage.coroutines.SageDispatchers
 import net.sigmabeta.sage.debug.ListItemOverlayProvider
 import net.sigmabeta.sage.debug.RenderOverlayProvider
@@ -57,7 +58,7 @@ fun provideStringProvider(): StringProvider = runBlocking { MapStringProvider(lo
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideAppInfo(context: Context): AppInfo = BuildInfoAsset.appInfo(context, isDebug = BuildConfig.DEBUG)
+    fun provideAppInfo(context: Context): AppInfo = readAppInfo(context, isDebug = BuildConfig.DEBUG)
 
     @Provides
     @SingleIn(AppScope::class)
@@ -142,7 +143,7 @@ fun provideStringProvider(): StringProvider = runBlocking { MapStringProvider(lo
     @SingleIn(AppScope::class)
     fun provideGeneralSettingsManager(
         storage: Storage
-    ): GeneralSettingsManager = GeneralSettingsManager(
+    ): GeneralSettingsManager = vglsGeneralSettingsManager(
             storage = storage
         )
 

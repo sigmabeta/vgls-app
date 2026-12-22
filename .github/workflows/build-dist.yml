@@ -101,6 +101,8 @@ jobs:
       # never ships a development-signed APK. VGLS has no ABI splits, so there is one universal APK.
       - name: Assemble and name the release APK
         env:
+          # The branch the app shows. Without it a detached HEAD (a tag, a commit) shows the short commit.
+          VGLS_BUILD_BRANCH: ${{ github.ref_name }}
           UPLOAD_KEY: ${{ secrets.upload-key }}
           UPLOAD_KEYPASS: ${{ secrets.upload-keypass }}
         run: ./gradlew :apps:android:collectReleaseApks --build-cache --no-daemon --max-workers=4
@@ -132,6 +134,9 @@ jobs:
       - name: Install jpackage packaging tools (.deb / .rpm)
         run: sudo apt-get update && sudo apt-get install -y fakeroot binutils rpm
       - name: Build Linux installers (.deb / .rpm)
+        env:
+          # The branch the app shows. Without it a detached HEAD (a tag, a commit) shows the short commit.
+          VGLS_BUILD_BRANCH: ${{ github.ref_name }}
         run: ./gradlew :apps:jvm:packageDeb :apps:jvm:packageRpm --build-cache --no-daemon --max-workers=4
       # jpackage writes its real error to a log file, not stdout — surface it so a failure is diagnosable.
       - name: Show jpackage logs on failure
@@ -202,6 +207,9 @@ jobs:
           Write-Host "WiX bin: $wixBin"
       - name: Build Windows installer (.msi)
         shell: bash
+        env:
+          # The branch the app shows. Without it a detached HEAD (a tag, a commit) shows the short commit.
+          VGLS_BUILD_BRANCH: ${{ github.ref_name }}
         run: ./gradlew :apps:jvm:packageMsi --build-cache --no-daemon --max-workers=4
       - name: Show jpackage logs on failure
         if: failure()
@@ -235,6 +243,9 @@ jobs:
       # macos-latest is Apple Silicon, so the .dmg (and the bundled JRE) is arm64. Ships unsigned:
       # Gatekeeper warns on first open. Developer-ID signing + notarization are a TODO.
       - name: Build macOS installer (.dmg)
+        env:
+          # The branch the app shows. Without it a detached HEAD (a tag, a commit) shows the short commit.
+          VGLS_BUILD_BRANCH: ${{ github.ref_name }}
         run: ./gradlew :apps:jvm:packageDmg --build-cache --no-daemon --max-workers=4
       - name: Show jpackage logs on failure
         if: failure()

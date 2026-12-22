@@ -10,7 +10,6 @@ import coil3.fetch.SourceFetchResult
 import coil3.request.Options
 import okio.FileSystem
 import okio.Path.Companion.toPath
-import okio.Path.Companion.toOkioPath
 
 class FakeOtherImageFetcher(val data: Uri) : Fetcher {
     override suspend fun fetch(): FetchResult? = SourceFetchResult(
