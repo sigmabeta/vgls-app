@@ -3,7 +3,6 @@ package com.vgleadsheets.di
 import android.content.Context
 import com.vgleadsheets.BuildConfig
 import com.vgleadsheets.appcomm.ActionDeserializer
-import com.vgleadsheets.buildinfo.BuildInfoAsset
 import com.vgleadsheets.dispatchers.DelayManagerImpl
 import com.vgleadsheets.environment.Environment
 import com.vgleadsheets.notif.NotifManager
@@ -26,6 +25,7 @@ import kotlinx.coroutines.runBlocking
 import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appinfo.AppInfo
+import net.sigmabeta.sage.appinfo.readAppInfo
 import net.sigmabeta.sage.coroutines.SageDispatchers
 import net.sigmabeta.sage.debug.ListItemOverlayProvider
 import net.sigmabeta.sage.debug.RenderOverlayProvider
@@ -57,7 +57,7 @@ fun provideStringProvider(): StringProvider = runBlocking { MapStringProvider(lo
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideAppInfo(context: Context): AppInfo = BuildInfoAsset.appInfo(context, isDebug = BuildConfig.DEBUG)
+    fun provideAppInfo(context: Context): AppInfo = readAppInfo(context, isDebug = BuildConfig.DEBUG)
 
     @Provides
     @SingleIn(AppScope::class)

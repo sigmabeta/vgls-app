@@ -96,6 +96,8 @@ jobs:
       # and refuse to go on without exactly one.
       - name: Build the release bundle
         env:
+          # What the app shows as its branch, as in build-dist.yml.
+          VGLS_BUILD_BRANCH: ${{ github.ref_name }}
           UPLOAD_KEY: ${{ secrets.UPLOAD_KEY }}
           UPLOAD_KEYPASS: ${{ secrets.UPLOAD_KEYPASS }}
         run: ./gradlew :apps:android:bundleRelease --no-daemon --max-workers=4

@@ -101,6 +101,8 @@ jobs:
       # never ships a development-signed APK. VGLS has no ABI splits, so there is one universal APK.
       - name: Assemble and name the release APK
         env:
+          # The branch the app shows. Without it a detached HEAD (a tag, a commit) shows the short commit.
+          VGLS_BUILD_BRANCH: ${{ github.ref_name }}
           UPLOAD_KEY: ${{ secrets.upload-key }}
           UPLOAD_KEYPASS: ${{ secrets.upload-keypass }}
         run: ./gradlew :apps:android:collectReleaseApks --build-cache --no-daemon --max-workers=4
