@@ -148,10 +148,12 @@ class SetlistUpkeep(
     }
 
     /**
-     * Checks which of the plans' Sheets the store has current and which only as a retained copy,
-     * keeping those the worker makes current meanwhile: all of them, or [only] those whose Song,
-     * part and alternate are in it, keeping what the last check found of the others. Only a check
-     * that [counts], or that finds a Sheet no longer current, starts the worker over.
+     * Checks which of the plans' Sheets the store has current and which only as a retained copy:
+     * all of them, or [only] those whose Song, part and alternate are in it, keeping what the last
+     * check found of the others. A Sheet the worker made current while its check was under way is
+     * left for the next pass, which calls keepCurrent and downloads nothing when the copy is
+     * current. Only a check that [counts], or that finds a Sheet no longer current, starts the
+     * worker over.
      */
     private fun scan(
         plans: Map<Long, Plan>,
@@ -160,18 +162,18 @@ class SetlistUpkeep(
         counts: Boolean,
         only: Set<SheetKey>?,
     ) {
-        val before = state.value?.present.orEmpty()
         val required = plans.values.fold(LinkedHashMap<SheetFile, Long>()) { all, plan ->
             all.apply { putAll(plan.files) }
         }
         val checked = if (only == null) required else required.filter { (file, songId) -> file.key(songId) in only }
         val copies = checked.mapValues { (file, songId) -> retention.copyOf(file, records[file.key(songId)]) }
         val found = copies.filterValues { it == SheetCopy.CURRENT }.keys
+        // A records-only check that finds a checked Sheet not current can be behind a download that
+        // has not landed in the state yet; start the worker over so it checks again.
+        val missed = !counts && checked.keys.any { it !in found }
         state.update { current ->
-            val addedMeanwhile = current?.present.orEmpty() - before
             val unchecked = required.keys - checked.keys
-            val present = found + addedMeanwhile.intersect(required.keys) +
-                current?.present.orEmpty().intersect(unchecked)
+            val present = found + current?.present.orEmpty().intersect(unchecked)
             // A Sheet that stopped being current (its record turned outdated) is work for the worker.
             val lost = current?.present.orEmpty().intersect(required.keys) - present
             val retained = copies.filterValues { it == SheetCopy.RETAINED }.keys +
@@ -182,7 +184,7 @@ class SetlistUpkeep(
                 retained = retained - present,
                 failed = current?.failed.orEmpty().intersect(required.keys - present),
                 online = online,
-                scan = (current?.scan ?: 0) + if (counts || lost.isNotEmpty()) 1 else 0,
+                scan = (current?.scan ?: 0) + if (counts || lost.isNotEmpty() || missed) 1 else 0,
             )
         }
     }
@@ -216,7 +218,9 @@ class SetlistUpkeep(
                                 (dueAt == null || dueAt <= elapsed)
                             if (ready) {
                                 val keptNow = kept ?: retention.keptSongIds().also { kept = it }
-                                val job = async(start = CoroutineStart.UNDISPATCHED) { fetch(file, songId, keptNow) }
+                                val job = async(start = CoroutineStart.UNDISPATCHED) {
+                                    fetch(file, songId, keptNow, order.scan)
+                                }
                                 inFlight = file to job
                                 val fetched = awaitDownload(job)
                                 inFlight = null
@@ -235,7 +239,9 @@ class SetlistUpkeep(
                     val failed = current != null &&
                         order.wanted.keys.any { it in current.failed && it !in current.present }
                     if (!canDownload || !failed) {
-                        runs.update { UpkeepRun((it?.number ?: 0) + 1, canDownload, order.wanted.size) }
+                        if (current == null || current.scan <= order.scan) {
+                            runs.update { UpkeepRun((it?.number ?: 0) + 1, canDownload, order.wanted.size) }
+                        }
                         break
                     }
                     // The backoff counts in unscaled time; only the real wait is scaled.
@@ -282,10 +288,11 @@ class SetlistUpkeep(
     /**
      * Downloads [songId]'s [file] if it is not current, recording it if [kept] names the Song. A
      * failure, even a cancellation not aimed at this download, is logged, and leaves any retained
-     * copy as it was.
+     * copy as it was. If a newer scan ran while it finished, its decision is left alone: the next
+     * pass calls keepCurrent, which downloads nothing when the copy is current.
      */
     @Suppress("TooGenericExceptionCaught") // a failed Sheet must not stop the others
-    private suspend fun fetch(file: SheetFile, songId: Long, kept: Set<Long>): Boolean {
+    private suspend fun fetch(file: SheetFile, songId: Long, kept: Set<Long>, scan: Int): Boolean {
         val fetched = try {
             retention.keepCurrent(songId, file, kept)
             true
@@ -296,14 +303,16 @@ class SetlistUpkeep(
         }
         state.update { current ->
             current?.let {
-                if (fetched) {
-                    it.copy(
+                when {
+                    !fetched -> it.copy(failed = it.failed + file)
+
+                    it.scan == scan -> it.copy(
                         present = it.present + file,
                         retained = it.retained - file,
                         failed = it.failed - file,
                     )
-                } else {
-                    it.copy(failed = it.failed + file)
+
+                    else -> it
                 }
             }
         }

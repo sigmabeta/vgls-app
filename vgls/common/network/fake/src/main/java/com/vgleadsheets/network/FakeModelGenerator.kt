@@ -80,7 +80,7 @@ class FakeModelGenerator(
         hatchet.i("Generating $gameCount games...")
         val games = ArrayList<VglsApiGame>(gameCount)
 
-        for (gameIndex in 0 until gameCount) {
+        for (gameIndex in 1..gameCount) {
             val game = generateGame(gameIndex.toLong())
             games.add(game)
         }
@@ -135,7 +135,7 @@ class FakeModelGenerator(
         val songs = Stack<ApiSong>()
         val songIds = HashSet<Long>(songCount)
 
-        for (songIndex in 0 until songCount) {
+        for (songIndex in 1..songCount) {
             val song = generateSong(songIndex.toLong())
             val newId = song.id
 
@@ -209,7 +209,7 @@ class FakeModelGenerator(
          hatchet.i("Generating $composerCount composers...")
         val composers = ArrayList<ApiComposer>(composerCount)
 
-        for (composerIndex in 0 until composerCount) {
+        for (composerIndex in 1..composerCount) {
             val composer = generateComposer(composerIndex.toLong())
             composers.add(composer)
         }

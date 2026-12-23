@@ -55,10 +55,26 @@ class Turns<K : Any>(
     /** How much work waits for [key] now, besides the work that holds it. */
     suspend fun waitingFor(key: K): Int = withContext(confined) { queues[key]?.size ?: 0 }
 
-    private suspend fun <T> holding(key: K, block: suspend () -> T): T = try {
-        block()
-    } finally {
-        onConfined { handOn(key) }
+    @Suppress("TooGenericExceptionCaught") // a failure of the work must survive cancellation of the handover
+    private suspend fun <T> holding(key: K, block: suspend () -> T): T {
+        val outcome = try {
+            Result.success(block())
+        } catch (e: Throwable) {
+            Result.failure(e)
+        }
+        try {
+            onConfined { handOn(key) }
+        } catch (e: Throwable) {
+            val failure = outcome.exceptionOrNull()
+            val thrown = when {
+                failure == null -> e
+                e is CancellationException && failure is CancellationException -> e
+                e is CancellationException -> failure
+                else -> failure.also { it.addSuppressed(e) }
+            }
+            throw thrown
+        }
+        return outcome.getOrThrow()
     }
 
     /**

@@ -31,6 +31,7 @@ import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
@@ -322,7 +323,7 @@ class RetainingSheetRetentionTest {
         val refusing = CountDownLatch(1)
         rig.retention.open(KEPT_SONGS, rig.new) {
             // Offline when asked, and the network returns before this update has given its claim up.
-            rig.onBookkeeping = refusing::countDown
+            rig.onDispatch = refusing::countDown
             rig.asked.complete(Unit)
             check(refusing.await(PROMPT_MS, TimeUnit.MILLISECONDS)) { "No other update asked for the claim." }
             throw IOException("No network.")
@@ -361,11 +362,33 @@ class RetainingSheetRetentionTest {
         assertEquals(1, asks.get(), "a refused update is over; the next open asks again")
     }
 
+    @Test
+    fun aFailedUpdateThatTheAppLeavesMeanwhileStillBacksOff() = runBlocking {
+        val rig = UpdateRig()
+        rig.failing = true
+        val tripped = AtomicBoolean(false)
+        rig.onBookkeeping = {
+            if (rig.fetches.get() > 0 && tripped.compareAndSet(false, true)) {
+                rig.shown.value = false
+                check(rig.left.await(PROMPT_MS, TimeUnit.MILLISECONDS)) { "The update never saw the app leave." }
+                rig.shown.value = true
+            }
+        }
+        rig.retention.open(KEPT_SONGS, rig.new) { }
+        withTimeout(PROMPT_MS) { rig.awaitUpdates() }
+
+        assertEquals(1, rig.fetches.get(), "a failed update the app left retried without its backoff")
+        rig.retention.open(KEPT_SONGS, rig.new) { }
+        withTimeout(PROMPT_MS) { rig.awaitUpdates() }
+        assertEquals(1, rig.fetches.get(), "an open during the backoff fetched the failed update again")
+    }
+
     /**
      * A retention with a kept Song whose [new] Sheet is not in the store yet, so each open serves its
      * [old] copy and asks for the update; [updated] completes once one is fetched. Its bookkeeping
-     * runs in the order it is asked for, and [onBookkeeping] is called once each has its place. The
-     * app is in the foreground while [shown]; [left] opens once an update has seen it leave.
+     * runs in the order it is asked for; [onBookkeeping] runs on the confined dispatcher just before
+     * each block, and [onDispatch] when a block is scheduled. The app is in the foreground while
+     * [shown]; [left] opens once an update has seen it leave.
      */
     private inner class UpdateRig {
         val new = SheetFile(fileName = "Game - New", partApiId = "C", isAlternate = false)
@@ -379,8 +402,13 @@ class RetainingSheetRetentionTest {
         @Volatile
         var failing = false
 
+        /** Called on the confined dispatcher just before each bookkeeping block runs. */
         @Volatile
         var onBookkeeping: () -> Unit = {}
+
+        /** Called when a bookkeeping block is scheduled, before the confined dispatcher runs it. */
+        @Volatile
+        var onDispatch: (() -> Unit)? = null
 
         private val updates = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private val old = new.copy(fileName = "Game - Old")
@@ -388,9 +416,13 @@ class RetainingSheetRetentionTest {
             private val inner = Dispatchers.Default.limitedParallelism(1)
 
             override fun dispatch(context: CoroutineContext, block: Runnable) {
-                val then = onBookkeeping
-                inner.dispatch(context, block)
-                then()
+                val before = onBookkeeping
+                val dispatched = onDispatch
+                inner.dispatch(context) {
+                    before()
+                    block.run()
+                }
+                dispatched?.invoke()
             }
         }
 

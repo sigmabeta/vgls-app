@@ -20,6 +20,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -38,6 +39,10 @@ import okio.Path
 import okio.Path.Companion.toPath
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -56,6 +61,7 @@ import com.vgleadsheets.model.setlist.SetlistUpkeep as StoredUpkeep
  * Sheet stops being needed, re-checks the store after a catalog refresh, downloads only while the app
  * is in the foreground, and labels each kept Setlist.
  */
+@Suppress("LargeClass") // the upkeep's specs share one harness
 class SetlistUpkeepTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val kept = MutableStateFlow<List<StoredUpkeep>>(emptyList())
@@ -206,6 +212,153 @@ class SetlistUpkeepTest {
     }
 
     @Test
+    fun aFetchThatFinishesAfterARefreshOutdatedItsRecordFetchesTheUpdateAgain() = runBlocking<Unit> {
+        val song = song(1)
+        val sheets = song.offlineSheetFiles()
+        val recorded = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        records.onRecord = {
+            if (recorded.complete(Unit)) resume.await()
+        }
+        keep(1, song)
+        upkeep.start()
+        withTimeout(WAIT) { recorded.await() }
+        awaitStatus(1) { it is SetlistOfflineStatus.Kept && it.downloaded == 1 }
+        val held = store.requests.single()
+
+        records.markOutdated(listOf(song.id))
+        awaitStatus(1) { it is SetlistOfflineStatus.Kept && it.updatePending == 1 }
+        resume.complete(Unit)
+
+        awaitStatus(1) {
+            it is SetlistOfflineStatus.Kept && it.phase == Phase.DOWNLOADED && it.updatePending == 0
+        }
+        assertEquals(2, store.requests.count { it == held }, "the outdated Sheet was not fetched again")
+        assertEquals(sheets.size + 1, store.requests.size, "only the outdated Sheet was fetched again")
+        assertEquals(sheets.toSet(), store.present.toSet())
+    }
+
+    @Test
+    fun aFetchWhoseRecordTurnsOutdatedBeforeItLandsIsFetchedAgain() = runBlocking<Unit> {
+        val single = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+        val scope = CoroutineScope(SupervisorJob() + single)
+        val song = song(1)
+        val sheets = song.offlineSheetFiles()
+        val first = sheets.first()
+        val held = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        val tripped = AtomicBoolean(false)
+        records.onRecord = {
+            if (tripped.compareAndSet(false, true)) {
+                records.markOutdated(listOf(song.id))
+                held.complete(Unit)
+                resume.await()
+            }
+        }
+        try {
+            val testUpkeep = newUpkeep(
+                scope = scope,
+                dispatchers = SageDispatchers(single, single, single, single),
+            )
+            keep(1, song)
+            testUpkeep.start()
+            withTimeout(WAIT) { held.await() }
+            withTimeout(WAIT) {
+                testUpkeep.status(1).first { it is SetlistOfflineStatus.Kept && it.updatePending == 1 }
+            }
+            resume.complete(Unit)
+            withTimeout(WAIT) {
+                testUpkeep.status(1).first {
+                    it is SetlistOfflineStatus.Kept && it.phase == Phase.DOWNLOADED && it.updatePending == 0
+                }
+            }
+            assertEquals(2, store.requests.count { it == first }, "the outdated Sheet was not fetched again")
+            assertEquals(sheets.size + 1, store.requests.size, "only the outdated Sheet was fetched again")
+        } finally {
+            resume.complete(Unit)
+            scope.cancel()
+            single.close()
+        }
+    }
+
+    @Test
+    fun aScanThatFindsASheetGoneDoesNotKeepItWhenAFetchAddsItMeanwhile() = runBlocking<Unit> {
+        val song = song(1)
+        val sheets = song.offlineSheetFiles()
+        val first = sheets.first()
+        val scanReading = CompletableDeferred<Unit>()
+        val releaseScan = CountDownLatch(1)
+        val resumeFetch = CompletableDeferred<Unit>()
+        val staged = AtomicBoolean(false)
+        val heldFetch = AtomicBoolean(false)
+        val scanHeld = AtomicBoolean(false)
+        records.onBeforeRecord = { sheet ->
+            if (sheet.songId == song.id && staged.compareAndSet(false, true)) {
+                store.present.clear()
+                store.hold()
+                store.onReadable = { file ->
+                    if (file == first && scanHeld.compareAndSet(false, true)) {
+                        scanReading.complete(Unit)
+                        check(releaseScan.await(WAIT.inWholeMilliseconds, TimeUnit.MILLISECONDS)) {
+                            "The scan was never released."
+                        }
+                    }
+                }
+            }
+        }
+        records.onRecord = {
+            if (heldFetch.compareAndSet(false, true)) resumeFetch.await()
+        }
+        keep(1, song)
+        val scanUpkeep = newUpkeep(
+            dispatchers = Dispatchers.IO.let { SageDispatchers(it, it, it, it) },
+        )
+        scanUpkeep.start()
+        try {
+            withTimeout(WAIT) { scanReading.await() }
+            resumeFetch.complete(Unit)
+            withTimeout(WAIT) {
+                scanUpkeep.status(1).first { it is SetlistOfflineStatus.Kept && it.downloaded == 1 }
+            }
+            releaseScan.countDown()
+            withTimeout(WAIT) {
+                scanUpkeep.status(1).first { it is SetlistOfflineStatus.Kept && it.downloaded == 0 }
+            }
+        } finally {
+            resumeFetch.complete(Unit)
+            releaseScan.countDown()
+            store.releaseAll()
+        }
+
+        withTimeout(WAIT) {
+            scanUpkeep.status(1).first { it is SetlistOfflineStatus.Kept && it.phase == Phase.DOWNLOADED }
+        }
+        assertEquals(sheets.toSet(), store.present.toSet(), "a Sheet the scan found gone stayed missing")
+    }
+
+    @Test
+    fun aFetchThatFinishesAfterTheStoreLosesItsSheetDoesNotMarkItPresent() = runBlocking<Unit> {
+        val song = song(1)
+        val recorded = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        records.onRecord = {
+            if (recorded.complete(Unit)) resume.await()
+        }
+        keep(1, song)
+        upkeep.start()
+        withTimeout(WAIT) { recorded.await() }
+        awaitStatus(1) { it is SetlistOfflineStatus.Kept && it.downloaded == 1 }
+
+        store.present.clear()
+        refreshes.value++
+        awaitStatus(1) { it is SetlistOfflineStatus.Kept && it.downloaded == 0 }
+        resume.complete(Unit)
+
+        awaitPhase(1, Phase.DOWNLOADED)
+        assertEquals(song.offlineSheetFiles().toSet(), store.present.toSet())
+    }
+
+    @Test
     fun anOutdatedRecordShowsItsSheetsAsUpdatePendingWhileTheWorkerDownloadsTheirUpdate() = runBlocking<Unit> {
         val song = song(1)
         val sheets = song.offlineSheetFiles().size
@@ -228,6 +381,20 @@ class SetlistUpkeepTest {
         store.releaseAll()
         awaitStatus(1) { it is SetlistOfflineStatus.Kept && it.updatePending == 0 }
         assertEquals(2 * sheets, store.requests.size)
+    }
+
+    @Test
+    fun anOrdinaryDownloadDoesNotStartAnotherPassOrFetchItsCurrentCopyAgain() = runBlocking<Unit> {
+        val song = song(1)
+        val sheets = song.offlineSheetFiles()
+        keep(1, song)
+        upkeep.start()
+        awaitPhase(1, Phase.DOWNLOADED)
+        withTimeout(WAIT) { upkeep.lastRun.first { it != null && it.wanted == sheets.size } }
+        kotlinx.coroutines.delay(SETTLE_MS)
+
+        assertEquals(1, upkeep.lastRun.value?.number, "an ordinary download started another pass")
+        assertEquals(sheets.size, store.requests.size, "a current Sheet was fetched again")
     }
 
     @Test
@@ -331,6 +498,47 @@ class SetlistUpkeepTest {
         assertEquals(2 * sheets.size, store.requests.size)
         val settled = withTimeout(WAIT) { upkeep.lastRun.first { it != null && it.canDownload } }
         assertEquals(1, settled?.number)
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun aPassWhoseScanIsSupersededByItsLastFetchDoesNotPublishARun() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val sessionScope = CoroutineScope(SupervisorJob() + dispatcher)
+        val resume = CompletableDeferred<Unit>()
+        try {
+            val song = song(1)
+            val sheets = song.offlineSheetFiles()
+            val recordsWritten = AtomicInteger()
+            val lastRecorded = CompletableDeferred<Unit>()
+            records.onRecord = {
+                if (recordsWritten.incrementAndGet() == sheets.size) {
+                    lastRecorded.complete(Unit)
+                    resume.await()
+                }
+            }
+            val virtualUpkeep = newUpkeep(
+                scope = sessionScope,
+                dispatchers = SageDispatchers(dispatcher, dispatcher, dispatcher, dispatcher),
+            )
+            keep(1, song)
+            virtualUpkeep.start()
+            testScheduler.runCurrent()
+            withTimeout(WAIT) { lastRecorded.await() }
+            resume.complete(Unit)
+            refreshes.value++
+            testScheduler.runCurrent()
+            withTimeout(WAIT) {
+                virtualUpkeep.status(1).first { it is SetlistOfflineStatus.Kept && it.phase == Phase.DOWNLOADED }
+            }
+            withTimeout(WAIT) { virtualUpkeep.lastRun.first { it != null && it.wanted == sheets.size } }
+            testScheduler.advanceTimeBy(SETTLE_MS)
+            testScheduler.runCurrent()
+            assertEquals(1, virtualUpkeep.lastRun.value?.number, "a pass whose scan was superseded published a run")
+        } finally {
+            resume.complete(Unit)
+            sessionScope.cancel()
+        }
     }
 
     @Test
@@ -606,6 +814,9 @@ class SetlistUpkeepTest {
         /** How many times the store has been asked whether a Sheet is readable. */
         val reads = AtomicInteger()
 
+        /** Called at the start of [isReadable], so a spec can hold a check. */
+        @Volatile var onReadable: ((SheetFile) -> Unit)? = null
+
         @Volatile var failNextRead = false
 
         @Volatile var cancelNextRead = false
@@ -635,6 +846,7 @@ class SetlistUpkeepTest {
 
         override fun isReadable(file: SheetFile): Boolean {
             reads.incrementAndGet()
+            onReadable?.invoke(file)
             check(!failNextRead.also { failNextRead = false }) { "The file went away while it was read." }
             if (cancelNextRead) {
                 cancelNextRead = false
@@ -725,6 +937,14 @@ class SetlistUpkeepTest {
 private class InMemoryRecords : RetainedSheetDataSource {
     private val rows = MutableStateFlow<List<RetainedSheet>>(emptyList())
 
+    /** Called after a record is stored, so a spec can hold the download that stored it. */
+    @Volatile
+    var onRecord: (suspend (RetainedSheet) -> Unit)? = null
+
+    /** Called before a record is stored, so a spec can stage the store before the record's scan runs. */
+    @Volatile
+    var onBeforeRecord: (suspend (RetainedSheet) -> Unit)? = null
+
     /** How many times every record has been asked for. */
     val allReads = AtomicInteger()
 
@@ -738,10 +958,14 @@ private class InMemoryRecords : RetainedSheetDataSource {
         .filter { it.fileName == fileName && it.partApiId == partApiId && it.isAlternate == isAlternate }
         .mapTo(HashSet()) { it.songId }
 
-    override suspend fun record(sheet: RetainedSheet) = rows.update { all ->
-        all.filterNot {
-            it.songId == sheet.songId && it.partApiId == sheet.partApiId && it.isAlternate == sheet.isAlternate
-        } + sheet
+    override suspend fun record(sheet: RetainedSheet) {
+        onBeforeRecord?.invoke(sheet)
+        rows.update { all ->
+            all.filterNot {
+                it.songId == sheet.songId && it.partApiId == sheet.partApiId && it.isAlternate == sheet.isAlternate
+            } + sheet
+        }
+        onRecord?.invoke(sheet)
     }
 
     override suspend fun markOutdated(songIds: Collection<Long>, verifiedBefore: Long?) = rows.update { all ->
