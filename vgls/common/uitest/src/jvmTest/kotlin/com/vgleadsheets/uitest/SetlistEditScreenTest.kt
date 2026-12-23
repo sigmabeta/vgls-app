@@ -34,6 +34,7 @@ class SetlistEditScreenTest {
         clickCta(DONE)
         clickContentDescription(GO_BACK)
         waitForContent(NEW_SETLIST)
+        waitForContent(RENAMED)
         assertIconNameCaptionItemDisplayed(RENAMED)
     }
 
@@ -93,6 +94,7 @@ class SetlistEditScreenTest {
         assertTitle(DEFAULT_NAME)
         clickContentDescription(GO_BACK)
         waitForContent(NEW_SETLIST)
+        waitForContent(DEFAULT_NAME)
         assertIconNameCaptionItemDisplayed(DEFAULT_NAME)
     }
 
@@ -106,6 +108,7 @@ class SetlistEditScreenTest {
         clickContentDescription(GO_BACK)
         waitForContent(NEW_SETLIST)
 
+        waitForContent(DEFAULT_NAME)
         clickItem<IconNameCaptionListModel>(DEFAULT_NAME)
         waitForContent(EDIT)
         clickCta(EDIT)
@@ -114,6 +117,7 @@ class SetlistEditScreenTest {
 
         waitForContent(NEW_SETLIST)
         waitForContentGone(DEFAULT_NAME)
+        waitForContent(SIBLING_NAME)
         assertIconNameCaptionItemDisplayed(SIBLING_NAME)
     }
 
@@ -130,6 +134,7 @@ class SetlistEditScreenTest {
         clickCta(DONE)
         clickContentDescription(GO_BACK)
         waitForContent(NEW_SETLIST)
+        waitForContent(DEFAULT_NAME)
         clickItem<IconNameCaptionListModel>(DEFAULT_NAME)
         waitForContent(EDIT)
         assertDisplayedFromTopToBottom(songs[1].name, songs[2].name, songs[0].name)
@@ -150,6 +155,7 @@ class SetlistEditScreenTest {
         clickCta(DONE)
         clickContentDescription(GO_BACK)
         waitForContent(NEW_SETLIST)
+        waitForContent(DEFAULT_NAME)
         clickItem<IconNameCaptionListModel>(DEFAULT_NAME)
         waitForContent(EDIT)
         waitForDisplayedTimes(song.name, 1)
@@ -172,6 +178,7 @@ class SetlistEditScreenTest {
         clickCta(DONE)
         clickContentDescription(GO_BACK)
         waitForContent(NEW_SETLIST)
+        waitForContent(DEFAULT_NAME)
         clickItem<IconNameCaptionListModel>(DEFAULT_NAME)
         waitForContent(EDIT)
         assertDisplayedFromTopToBottom(UNKNOWN_SONG, songs[0].name, songs[2].name)
@@ -195,6 +202,7 @@ class SetlistEditScreenTest {
         clickCta(DONE)
         clickContentDescription(GO_BACK)
         waitForContent(NEW_SETLIST)
+        waitForContent(DEFAULT_NAME)
         clickItem<IconNameCaptionListModel>(DEFAULT_NAME)
         waitForContent(EDIT)
         waitForContentGone(UNKNOWN_SONG)
@@ -222,6 +230,7 @@ class SetlistEditScreenTest {
             addToSetlist(DEFAULT_NAME)
         }
         openSetlistsFromBrowse()
+        waitForContent(DEFAULT_NAME)
         clickItem<IconNameCaptionListModel>(DEFAULT_NAME)
         waitForContent(EDIT)
     }
@@ -243,6 +252,7 @@ class SetlistEditScreenTest {
         waitForContent(name)
         clickContentDescription(GO_BACK)
         waitForContent(NEW_SETLIST)
+        waitForContent(name)
         clickItem<IconNameCaptionListModel>(name)
         waitForContent(EDIT)
     }

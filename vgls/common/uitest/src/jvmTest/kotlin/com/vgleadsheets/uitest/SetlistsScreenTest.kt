@@ -33,6 +33,7 @@ class SetlistsScreenTest {
 
         clickContentDescription("Go back")
         waitForContent("New Setlist")
+        waitForContent("Setlist 1")
         assertIconNameCaptionItemDisplayed("Setlist 1")
 
         clickWhenShown("New Setlist")
@@ -41,6 +42,8 @@ class SetlistsScreenTest {
 
         clickContentDescription("Go back")
         waitForContent("New Setlist")
+        waitForContent("Setlist 2")
+        waitForContent("Setlist 1")
         assertIconNameCaptionItemDisplayed("Setlist 2")
         assertIconNameCaptionItemDisplayed("Setlist 1")
     }
@@ -54,6 +57,7 @@ class SetlistsScreenTest {
         clickContentDescription("Go back")
 
         waitForContent("New Setlist")
+        waitForContent("Setlist 1")
         clickItem<IconNameCaptionListModel>("Setlist 1")
         assertExistsWhenShown("Setlist 1")
         assertEmptyStateDisplayedWhenShown(EMPTY_SETLIST)

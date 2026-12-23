@@ -19,6 +19,7 @@ class SetlistEntriesScreenTest {
         addToExistingSetlist("Setlist 1")
 
         openSetlistsFromBrowse()
+        waitForContent("Setlist 1")
         clickItem<IconNameCaptionListModel>("Setlist 1")
         assertImageNameCaptionItemDisplayed(song.name, song.gameName)
     }
@@ -35,6 +36,7 @@ class SetlistEntriesScreenTest {
         assertCtaDisplayed(ADD_TO_SETLIST)
 
         openSetlistsFromBrowse()
+        waitForContent("Setlist 1")
         assertIconNameCaptionItemDisplayed("Setlist 1")
         clickItem<IconNameCaptionListModel>("Setlist 1")
         assertImageNameCaptionItemDisplayed(song.name, song.gameName)
@@ -51,6 +53,7 @@ class SetlistEntriesScreenTest {
         addToExistingSetlist("Setlist 1")
 
         openSetlistsFromBrowse()
+        waitForContent("Setlist 1")
         clickItem<IconNameCaptionListModel>("Setlist 1")
         assertDisplayedTimes(song.name, 2)
     }
@@ -83,6 +86,7 @@ class SetlistEntriesScreenTest {
         addToExistingSetlist("Setlist 1")
 
         openSetlistsFromBrowse()
+        waitForContent("Setlist 1")
         clickItem<IconNameCaptionListModel>("Setlist 1")
         clickItem<ImageNameCaptionListModel>(song.name)
 
@@ -99,6 +103,7 @@ class SetlistEntriesScreenTest {
         forgetSong(song)
 
         openSetlistsFromBrowse()
+        waitForContent("Setlist 1")
         clickItem<IconNameCaptionListModel>("Setlist 1")
         assertImageNameCaptionItemDisplayed(UNKNOWN_SONG)
     }

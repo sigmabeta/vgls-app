@@ -65,6 +65,8 @@ fun VglsUiTest.selectAlternate(song: Song) = runBlocking {
 /**
  * Opens the Setlists index through Browse's link, which every window width has: the navigation
  * rail's Setlists tab exists only on a wide window.
+ *
+ * Goes through the UI as a user does; [openSetlists] goes straight to the route.
  */
 fun VglsUiTest.openSetlistsFromBrowse() {
     clickWhenShown("Browse")
