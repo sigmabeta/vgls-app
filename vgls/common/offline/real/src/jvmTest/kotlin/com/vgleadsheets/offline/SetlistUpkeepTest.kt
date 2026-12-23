@@ -274,6 +274,10 @@ class SetlistUpkeepTest {
             withTimeout(WAIT) {
                 scanUpkeep.status(1).first { it is SetlistOfflineStatus.Kept && it.downloaded == 1 }
             }
+            releaseScan.countDown()
+            withTimeout(WAIT) {
+                scanUpkeep.status(1).first { it is SetlistOfflineStatus.Kept && it.downloaded == 0 }
+            }
         } finally {
             resumeFetch.complete(Unit)
             releaseScan.countDown()
