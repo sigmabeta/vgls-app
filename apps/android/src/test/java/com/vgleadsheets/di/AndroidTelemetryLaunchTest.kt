@@ -3,33 +3,73 @@ package com.vgleadsheets.di
 import android.app.Application
 import android.content.Context
 import com.vgleadsheets.offline.AlwaysInForeground
+import com.vgleadsheets.storage.common.di.StorageModule
 import com.vgleadsheets.telemetry.VglsTelemetryScreen
-import com.vgleadsheets.telemetry.fake.bodiesAfterACrash
+import com.vgleadsheets.telemetry.fake.CrashLaunches
+import com.vgleadsheets.telemetry.fake.NO_ENDPOINT
 import com.vgleadsheets.telemetry.fake.bodiesOfOneLaunch
 import com.vgleadsheets.telemetry.fake.bodiesOfTwoLaunches
-import com.vgleadsheets.telemetry.fake.crashOver
-import com.vgleadsheets.telemetry.fake.crashesIn
 import dev.zacsweers.metro.createGraphFactory
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import net.sigmabeta.sage.appinfo.AppInfo
+import net.sigmabeta.sage.coroutines.SageDispatchers
+import net.sigmabeta.sage.crash.StoredCrashes
 import net.sigmabeta.sage.telemetry.TelemetryEndpoint
+import net.sigmabeta.sage.testing.RecordingHatchet
 import net.sigmabeta.sage.testing.TestCollector
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
+import kotlin.time.Duration.Companion.seconds
 
 /** What the Android graph, started as `VglsApplication` starts it, sends to a collector. */
 class AndroidTelemetryLaunchTest {
     private val directory = Files.createTempDirectory("vgls-telemetry").toFile()
     private val filesDir = File(directory, "files").apply { mkdir() }
     private val noBackupFilesDir = File(directory, "no_backup").apply { mkdir() }
+    private val crashDirectory = File(noBackupFilesDir, "crashes")
     private val collector = TestCollector()
+    private val storageScope = CoroutineScope(SupervisorJob())
+
+    /** The apps' settings store. It is one per process, so it outlives a test. */
+    private val storage = StorageModule.provideStorage(
+        context = FakeApplication(filesDir, noBackupFilesDir),
+        coroutineScope = storageScope,
+        dispatchers = SageDispatchers(Dispatchers.IO, Dispatchers.IO, Dispatchers.IO, Dispatchers.IO),
+        hatchet = RecordingHatchet(),
+    )
+    private val launches = CrashLaunches(
+        collector = collector,
+        queue = File(noBackupFilesDir, "telemetry/queue.jsonl"),
+        graph = ::graph,
+        marker = { runBlocking { storage.savedStringFlow(StoredCrashes.MARKER_KEY).first() } },
+    )
+
+    /** Each test starts as a new install does, without another test's crash marker. */
+    @Before
+    fun setUp() {
+        storage.saveString(StoredCrashes.MARKER_KEY, "")
+        runBlocking {
+            withTimeout(10.seconds) { storage.savedStringFlow(StoredCrashes.MARKER_KEY).first { it == "" } }
+        }
+    }
 
     @After
-    fun tearDown() = collector.close()
+    fun tearDown() {
+        storageScope.cancel()
+        collector.close()
+    }
 
     @Test
     fun `a build with an endpoint sends app_open, a screen_view and an error`() {
@@ -48,7 +88,7 @@ class AndroidTelemetryLaunchTest {
 
     @Test
     fun `a build without an endpoint sends nothing and keeps no queue`() {
-        val silent = graph(TelemetryEndpoint(url = "", token = ""), consent = true)
+        val silent = graph(NO_ENDPOINT, consent = true)
         val sent = collector.bodiesOfOneLaunch(silent) { recordSomething() }
 
         assertEquals(emptyList<String>(), sent)
@@ -75,28 +115,47 @@ class AndroidTelemetryLaunchTest {
 
     @Test
     fun `a crash is kept before the handler that was there first runs, and sent once by the next launch`() {
-        val crashDirectory = File(noBackupFilesDir, "crashes")
         val filesSeenByPrevious = mutableListOf<Int>()
         val seenByPrevious = mutableListOf<Throwable>()
         val crash = IllegalStateException(PRIVATE_TEXT)
 
-        graph(collector.endpoint, consent = true).crashOver(
-            previous = { _, throwable ->
-                seenByPrevious += throwable
-                filesSeenByPrevious += crashDirectory.list().orEmpty().size
-            },
-            crash = crash,
-        )
-        val sent = collector.bodiesAfterACrash(
-            next = { graph(collector.endpoint, consent = true) },
-            queue = File(noBackupFilesDir, "telemetry/queue.jsonl"),
-        )
+        launches.crash(crash) { _, throwable ->
+            seenByPrevious += throwable
+            filesSeenByPrevious += crashDirectory.list().orEmpty().size
+        }
+        launches.deliver()
+        launches.launchInSilence()
 
+        val sent = collector.bodies.joinToString("\n")
         assertEquals("Crashlytics' handler still gets the crash", listOf<Throwable>(crash), seenByPrevious)
         assertEquals("ours has written its file by then", listOf(1), filesSeenByPrevious)
-        assertEquals(sent, 1, crashesIn(sent))
+        assertEquals(sent, 1, launches.sentOrQueued())
         assertTrue(sent, "IllegalStateException" in sent)
         assertFalse(sent, PRIVATE_TEXT in sent)
+    }
+
+    @Test
+    fun `a crash is not sent once the user has turned Telemetry off`() {
+        launches.crash(IllegalStateException(PRIVATE_TEXT))
+        launches.launchInSilence(consent = false)
+
+        assertEquals(1, crashDirectory.list().orEmpty().size)
+        assertEquals(0, launches.sentOrQueued())
+    }
+
+    @Test
+    fun `a crash of a build without an endpoint is not sent, by a later build with one either`() {
+        // So that there is a marker, which a crash after it would be sent for.
+        launches.launchInSilence()
+        launches.crash(IllegalStateException(PRIVATE_TEXT), endpoint = NO_ENDPOINT)
+        launches.launchInSilence(endpoint = NO_ENDPOINT)
+        assertEquals(1, crashDirectory.list().orEmpty().size)
+        assertEquals(0, launches.sentOrQueued())
+
+        launches.launchInSilence()
+        launches.launchInSilence()
+
+        assertEquals(0, launches.sentOrQueued())
     }
 
     private fun VglsAppGraph.recordSomething() {

@@ -1,12 +1,12 @@
 package com.vgleadsheets.jvm.di
 
 import com.vgleadsheets.telemetry.VglsTelemetryScreen
-import com.vgleadsheets.telemetry.fake.bodiesAfterACrash
+import com.vgleadsheets.telemetry.fake.CrashLaunches
+import com.vgleadsheets.telemetry.fake.NO_ENDPOINT
 import com.vgleadsheets.telemetry.fake.bodiesOfOneLaunch
 import com.vgleadsheets.telemetry.fake.bodiesOfTwoLaunches
-import com.vgleadsheets.telemetry.fake.crashOver
-import com.vgleadsheets.telemetry.fake.crashesIn
 import dev.zacsweers.metro.createGraphFactory
+import net.sigmabeta.sage.crash.StoredCrashes
 import net.sigmabeta.sage.telemetry.TelemetryEndpoint
 import net.sigmabeta.sage.testing.TestCollector
 import org.junit.After
@@ -17,11 +17,20 @@ import org.junit.Before
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
+import java.util.Properties
 
 /** What the desktop graph, started as `main` starts it, sends to a collector. */
 class JvmTelemetryLaunchTest {
     private val directory = Files.createTempDirectory("vgls-telemetry").toFile()
     private val collector = TestCollector()
+    private val crashDirectory = File(directory, "crashes")
+    private val settings = File(directory, "settings.properties")
+    private val launches = CrashLaunches(
+        collector = collector,
+        queue = File(directory, "telemetry/queue.jsonl"),
+        graph = { endpoint, consent -> graph(endpoint).apply { telemetryConsent.setEnabled(consent) } },
+        marker = ::crashMarker,
+    )
 
     @Before
     fun setUp() {
@@ -51,7 +60,7 @@ class JvmTelemetryLaunchTest {
 
     @Test
     fun `a build without an endpoint sends nothing and keeps no queue`() {
-        val sent = collector.bodiesOfOneLaunch(graph(TelemetryEndpoint(url = "", token = ""))) { recordSomething() }
+        val sent = collector.bodiesOfOneLaunch(graph(NO_ENDPOINT)) { recordSomething() }
 
         assertEquals(emptyList<String>(), sent)
         assertFalse(File(directory, "telemetry").exists())
@@ -59,7 +68,7 @@ class JvmTelemetryLaunchTest {
 
     @Test
     fun `nothing is sent once the user has turned Telemetry off`() {
-        File(directory, "settings.properties").writeText("string.setting.telemetry.enabled=false\n")
+        settings.writeText("string.setting.telemetry.enabled=false\n")
 
         val sent = collector.bodiesOfOneLaunch(graph(collector.endpoint)) { recordSomething() }
 
@@ -68,33 +77,59 @@ class JvmTelemetryLaunchTest {
 
     @Test
     fun `a crash is kept before the handler that was there first runs, and sent once by the next launch`() {
-        val crashDirectory = File(directory, "crashes")
         val filesSeenByPrevious = mutableListOf<Int>()
         val seenByPrevious = mutableListOf<Throwable>()
         val crash = IllegalStateException(PRIVATE_TEXT)
 
-        graph(collector.endpoint).crashOver(
-            previous = { _, throwable ->
-                seenByPrevious += throwable
-                filesSeenByPrevious += crashDirectory.list().orEmpty().size
-            },
-            crash = crash,
-        )
-        val sent = collector.bodiesAfterACrash(
-            next = { graph(collector.endpoint) },
-            queue = File(directory, "telemetry/queue.jsonl"),
-        )
+        launches.crash(crash) { _, throwable ->
+            seenByPrevious += throwable
+            filesSeenByPrevious += crashDirectory.list().orEmpty().size
+        }
+        launches.deliver()
+        launches.launchInSilence()
 
+        val sent = collector.bodies.joinToString("\n")
         assertEquals("Crashlytics' handler still gets the crash", listOf<Throwable>(crash), seenByPrevious)
         assertEquals("ours has written its file by then", listOf(1), filesSeenByPrevious)
-        assertEquals(sent, 1, crashesIn(sent))
+        assertEquals(sent, 1, launches.sentOrQueued())
         assertTrue(sent, "IllegalStateException" in sent)
         assertFalse(sent, PRIVATE_TEXT in sent)
+    }
+
+    @Test
+    fun `a crash is not sent once the user has turned Telemetry off`() {
+        launches.crash(IllegalStateException(PRIVATE_TEXT))
+        launches.launchInSilence(consent = false)
+
+        assertEquals(1, crashDirectory.list().orEmpty().size)
+        assertEquals(0, launches.sentOrQueued())
+    }
+
+    @Test
+    fun `a crash of a build without an endpoint is not sent, by a later build with one either`() {
+        // So that there is a marker, which a crash after it would be sent for.
+        launches.launchInSilence()
+        launches.crash(IllegalStateException(PRIVATE_TEXT), endpoint = NO_ENDPOINT)
+        launches.launchInSilence(endpoint = NO_ENDPOINT)
+        assertEquals(1, crashDirectory.list().orEmpty().size)
+        assertEquals(0, launches.sentOrQueued())
+
+        launches.launchInSilence()
+        launches.launchInSilence()
+
+        assertEquals(0, launches.sentOrQueued())
     }
 
     private fun JvmVglsGraph.recordSomething() {
         telemetryReporter.telemetry.recordScreenView(VglsTelemetryScreen.Browse)
         hatchet.e(PRIVATE_TEXT)
+    }
+
+    /** As the file has it: the app replaces that whole, so it is never half written. */
+    private fun crashMarker(): String? {
+        val saved = Properties()
+        if (settings.exists()) settings.inputStream().use(saved::load)
+        return saved.getProperty("string.${StoredCrashes.MARKER_KEY}")
     }
 
     private fun graph(endpoint: TelemetryEndpoint) = createGraphFactory<JvmVglsGraph.Factory>().create(endpoint)
