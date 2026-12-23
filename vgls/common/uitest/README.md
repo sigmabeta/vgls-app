@@ -16,10 +16,11 @@ in both places.
 - `TestWindow.kt`: the window the shell is hosted in, and `setWindowSize(width, height)`, which resizes
   it so a spec can turn the app between portrait and landscape. It fills the scene until a spec sets a
   size; `openViewer`/`awaitViewer` measure "fills the window" against it.
-- `SetlistVerbs.kt`: building a Setlist straight through the repository, opening it, and reading an
-  entry. The viewer's verbs (Turns and other keys, swipes, zoom, where a Page is, the strip's
-  accessibility actions) are in `VglsUiTest.kt`; a repeated
-  Song's Pages share their descriptions, so they ask whether any Page so described is in view.
+- `SetlistVerbs.kt`: building a Setlist straight through the repository, reaching the Setlists index
+  through Browse, opening a Setlist by name, and reading an entry. The viewer's verbs (Turns and
+  other keys, swipes, zoom, where a Page is, the strip's accessibility actions) are in
+  `VglsUiTest.kt`; a repeated Song's Pages share their descriptions, so they ask whether any Page so
+  described is in view.
 - `harness/TestAppGraph.kt`: the Metro graph. It holds what the apps' graphs hold, with fakes where
   those would leave the test: `FakeVglsApi` over the seeded `FakeModelGenerator` (the apps' seed, so
   the catalogue has the names the specs use), an event bus that can hold off hiding the app bars

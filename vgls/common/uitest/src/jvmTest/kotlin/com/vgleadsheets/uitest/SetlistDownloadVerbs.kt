@@ -105,7 +105,11 @@ internal fun VglsUiTest.openSetlist(setlistId: Long) {
     }
 }
 
-/** Opens the Setlists index by its route and waits for it. */
+/**
+ * Opens the Setlists index by its route and waits for it.
+ *
+ * Goes straight to the route; [openSetlistsFromBrowse] goes through the UI as a user does.
+ */
 @OptIn(ExperimentalTestApi::class)
 internal fun VglsUiTest.openSetlists() {
     waitForContent("Home")
