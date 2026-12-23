@@ -45,6 +45,9 @@ captures/
 # External native build folder generated in Android Studio 2.2 and later
 .externalNativeBuild
 
+# Left over from builds that included Firebase; never commit one.
+google-services.json
+
 # Freeline
 freeline.py
 freeline/

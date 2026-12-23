@@ -101,10 +101,10 @@ Android releases up to 2.3.2 included Firebase, from Google, and have no setting
 include it: updating the app stops what is described here. The desktop app and nightlies never included it. In those
 earlier releases:
 
-- When the user visits a screen, information about that visit is sent to Firebase Analytics. This includes the number the
-  app gave a setlist when it was made, for a setlist's screen, but never its name. So are the names of the songs, games
-  and composers the user opens, the part they read, the kinds of action they take, such as reordering a setlist, and
-  errors, with their messages. What the user types is not sent. This collection is governed by
+- When the user visits a screen, information about that visit is sent to Firebase Analytics, including the number of the
+  song, game or composer it shows. So are the names of the songs, games and composers the user opens, the part they read,
+  the kinds of action they take, such as opening a song, and errors, with their messages. What the user types is not sent.
+  This collection is governed by
   [Google's Privacy Policy](https://support.google.com/analytics/answer/7318509?hl=en).
 - If the user crashes, information about that crash is sent to Crashlytics. This collection is governed by
   [Crashlytics' Privacy Policy](https://firebase.google.com/support/privacy).
