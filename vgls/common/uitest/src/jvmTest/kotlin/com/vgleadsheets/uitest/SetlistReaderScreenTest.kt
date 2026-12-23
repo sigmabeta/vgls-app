@@ -1,8 +1,15 @@
 package com.vgleadsheets.uitest
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.vgleadsheets.model.Part
 import com.vgleadsheets.model.Song
+import net.sigmabeta.sage.appcomm.SageEvent
 import net.sigmabeta.sage.components.ImageNameCaptionListModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,6 +28,32 @@ class SetlistReaderScreenTest {
     }
 
     private fun VglsUiTest.openSetlistOf(vararg songs: Song) = openSetlist(saveSetlist(*songs), songs.first())
+
+    /**
+     * Waits until the only node showing [text] is shown and records where it is, then starts hiding
+     * the app bars held by [holdTheAppBars] and, [frames] frames into their animation, taps that
+     * place as a reader would tap the button just as the bars go and it moves away.
+     */
+    @OptIn(ExperimentalTestApi::class)
+    private fun VglsUiTest.tapWhereWasWhileTheAppBarsHide(text: String, frames: Int) {
+        waitForContent(text)
+        val was = scene.onNodeWithText(text).fetchSemanticsNode().boundsInRoot
+        scene.mainClock.autoAdvance = false
+        try {
+            scene.runOnUiThread {
+                graph.chromeHold.release()
+                graph.eventDispatcher.sendEvent(SageEvent.HideUiChrome)
+            }
+            repeat(frames) { scene.mainClock.advanceTimeByFrame() }
+            val root = scene.onRoot().fetchSemanticsNode().boundsInRoot
+            scene.onRoot().performTouchInput {
+                click(Offset(was.center.x - root.left, was.center.y - root.top))
+            }
+        } finally {
+            scene.mainClock.autoAdvance = true
+        }
+        scene.waitForIdle()
+    }
 
     @Test
     fun tappingAnEntryOpensItsSheetOnPage1() = runVglsUiTest {
@@ -337,6 +370,27 @@ class SetlistReaderScreenTest {
         assertViewerFocusedPage(0)
         // Exactly where opening the entry places its Page 1, between the Sheets either side of it.
         assertPageCentred(middle, page = 0)
+    }
+
+    @Test
+    fun aTapAimedAtSkipAsTheAppBarsHideNeverRetries() = runVglsUiTest {
+        val (first, middle, last) = threeSongs()
+        openSetlistOf(first, middle, last)
+        holdTheAppBars()
+        failNextSheetOpensOf(middle)
+        clickItem<ImageNameCaptionListModel>(middle.name)
+        assertExistsWhenShown(SHEET_NOT_LOADED)
+        assertExistsWhenShown(SKIP)
+        val opens = sheetOpensOf(middle).size
+
+        // Tapped where Skip was a few frames into the hide: the page has moved Skip away, so the tap
+        // lands on the error page behind it. It must not retry the Sheet.
+        tapWhereWasWhileTheAppBarsHide(SKIP, frames = FRAMES_INTO_THE_HIDE)
+        assertEquals(opens, sheetOpensOf(middle).size, "a tap aimed at Skip retried the failed Sheet")
+        assertExistsWhenShown(SHEET_NOT_LOADED)
+
+        clickWhenShown(SKIP)
+        awaitViewer(last, page = 0)
     }
 
     @Test
