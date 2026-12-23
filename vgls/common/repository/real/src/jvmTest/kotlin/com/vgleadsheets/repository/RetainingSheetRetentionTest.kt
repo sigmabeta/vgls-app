@@ -386,8 +386,9 @@ class RetainingSheetRetentionTest {
     /**
      * A retention with a kept Song whose [new] Sheet is not in the store yet, so each open serves its
      * [old] copy and asks for the update; [updated] completes once one is fetched. Its bookkeeping
-     * runs in the order it is asked for, and [onBookkeeping] is called once each has its place. The
-     * app is in the foreground while [shown]; [left] opens once an update has seen it leave.
+     * runs in the order it is asked for; [onBookkeeping] runs on the confined dispatcher just before
+     * each block, and [onDispatch] when a block is scheduled. The app is in the foreground while
+     * [shown]; [left] opens once an update has seen it leave.
      */
     private inner class UpdateRig {
         val new = SheetFile(fileName = "Game - New", partApiId = "C", isAlternate = false)
