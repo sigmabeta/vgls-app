@@ -1,24 +1,13 @@
 # App-level R8 rules for the release build (minify + obfuscate + shrink resources).
+# SAGE's shared rules supply stack-trace line numbers (file names behind "SourceFile"), exception class names
+# (also matched by simpleName in ImageLoadErrorStringId), Voyager Screen class names (whose key must stay stable
+# across releases) and the InnerClasses/EnclosingMethod attributes.
 # Libraries (Room, WorkManager, kotlinx-serialization, Ktor, OkHttp, Coil, Metro, ...) ship their
 # own consumer rules; this file only holds what the app itself needs. Every rule says why it exists.
-
-# Crash reports: keep line numbers, and hide the original file names behind "SourceFile". Each
-# release keeps its mapping.txt beside its APK, which is what retraces a crash.
--keepattributes SourceFile,LineNumberTable
--renamesourcefileattribute SourceFile
-
-# Exception class names are matched by simpleName in ImageLoadErrorStringId (e.g. ktor's
-# ConnectTimeoutException / HttpRequestTimeoutException), and Telemetry sends them with a crash.
-# Names only: unused exceptions may still be shrunk.
--keepnames class * extends java.lang.Throwable
 
 # ViewModel simple names are the `source` of SageEvent.NavigateBack, and used in log lines (VglsViewModel,
 # VglsListViewModel, PartsListViewModel). Keep their values stable across releases.
 -keepnames class * extends androidx.lifecycle.ViewModel
-
-# Voyager derives Screen.key (state / per-screen ViewModelStore key) from the class name; obfuscated names
-# would change that key from release to release.
--keepnames class * extends cafe.adriel.voyager.core.screen.Screen
 
 # HomeModule subclasses report their class name (javaClass.name / simpleName) as the failed operation
 # name and error text of the home screen's error rows.
@@ -28,9 +17,8 @@
 # throws. Without this rule a release would send names that change with every build.
 -keepnames class com.vgleadsheets.**
 
-# The screens are nested objects. Unless R8 keeps both the outer and the nested class, and what says that one is in the
-# other, their simple name is "VglsTelemetryScreen$Home" and not "Home".
--keepattributes InnerClasses,EnclosingMethod
+# The screens are nested objects. Unless R8 keeps both the outer and the nested class, their simple name is
+# "VglsTelemetryScreen$Home" and not "Home".
 -keep class com.vgleadsheets.telemetry.VglsTelemetryScreen
 -keep class com.vgleadsheets.telemetry.VglsTelemetryScreen$*
 

@@ -234,12 +234,7 @@ android {
 
         release {
             signingConfig = signingConfigs.getByName("release")
-            isMinifyEnabled = true
-            isShrinkResources = true
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
+            // R8 minification and resource shrinking come from sage.android.app's release default.
         }
 
         // Release-shaped (R8, resource shrinking) so numbers describe production code, but debug-signed so it
