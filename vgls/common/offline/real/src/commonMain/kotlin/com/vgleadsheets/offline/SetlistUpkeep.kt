@@ -168,6 +168,9 @@ class SetlistUpkeep(
         val checked = if (only == null) required else required.filter { (file, songId) -> file.key(songId) in only }
         val copies = checked.mapValues { (file, songId) -> retention.copyOf(file, records[file.key(songId)]) }
         val found = copies.filterValues { it == SheetCopy.CURRENT }.keys
+        // A records-only check that finds a checked Sheet not current can be behind a download that
+        // has not landed in the state yet; start the worker over so it checks again.
+        val missed = !counts && checked.keys.any { it !in found }
         state.update { current ->
             val unchecked = required.keys - checked.keys
             val present = found + current?.present.orEmpty().intersect(unchecked)
@@ -181,7 +184,7 @@ class SetlistUpkeep(
                 retained = retained - present,
                 failed = current?.failed.orEmpty().intersect(required.keys - present),
                 online = online,
-                scan = (current?.scan ?: 0) + if (counts || lost.isNotEmpty()) 1 else 0,
+                scan = (current?.scan ?: 0) + if (counts || lost.isNotEmpty() || missed) 1 else 0,
             )
         }
     }

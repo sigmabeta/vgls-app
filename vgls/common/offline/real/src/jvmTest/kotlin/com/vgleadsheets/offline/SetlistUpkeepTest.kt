@@ -20,6 +20,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -39,6 +40,7 @@ import okio.Path.Companion.toPath
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -59,6 +61,7 @@ import com.vgleadsheets.model.setlist.SetlistUpkeep as StoredUpkeep
  * Sheet stops being needed, re-checks the store after a catalog refresh, downloads only while the app
  * is in the foreground, and labels each kept Setlist.
  */
+@Suppress("LargeClass") // the upkeep's specs share one harness
 class SetlistUpkeepTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val kept = MutableStateFlow<List<StoredUpkeep>>(emptyList())
@@ -236,6 +239,49 @@ class SetlistUpkeepTest {
     }
 
     @Test
+    fun aFetchWhoseRecordTurnsOutdatedBeforeItLandsIsFetchedAgain() = runBlocking<Unit> {
+        val single = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+        val scope = CoroutineScope(SupervisorJob() + single)
+        val song = song(1)
+        val sheets = song.offlineSheetFiles()
+        val first = sheets.first()
+        val held = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        val tripped = AtomicBoolean(false)
+        records.onRecord = {
+            if (tripped.compareAndSet(false, true)) {
+                records.markOutdated(listOf(song.id))
+                held.complete(Unit)
+                resume.await()
+            }
+        }
+        try {
+            val testUpkeep = newUpkeep(
+                scope = scope,
+                dispatchers = SageDispatchers(single, single, single, single),
+            )
+            keep(1, song)
+            testUpkeep.start()
+            withTimeout(WAIT) { held.await() }
+            withTimeout(WAIT) {
+                testUpkeep.status(1).first { it is SetlistOfflineStatus.Kept && it.updatePending == 1 }
+            }
+            resume.complete(Unit)
+            withTimeout(WAIT) {
+                testUpkeep.status(1).first {
+                    it is SetlistOfflineStatus.Kept && it.phase == Phase.DOWNLOADED && it.updatePending == 0
+                }
+            }
+            assertEquals(2, store.requests.count { it == first }, "the outdated Sheet was not fetched again")
+            assertEquals(sheets.size + 1, store.requests.size, "only the outdated Sheet was fetched again")
+        } finally {
+            resume.complete(Unit)
+            scope.cancel()
+            single.close()
+        }
+    }
+
+    @Test
     fun aScanThatFindsASheetGoneDoesNotKeepItWhenAFetchAddsItMeanwhile() = runBlocking<Unit> {
         val song = song(1)
         val sheets = song.offlineSheetFiles()
@@ -335,6 +381,20 @@ class SetlistUpkeepTest {
         store.releaseAll()
         awaitStatus(1) { it is SetlistOfflineStatus.Kept && it.updatePending == 0 }
         assertEquals(2 * sheets, store.requests.size)
+    }
+
+    @Test
+    fun anOrdinaryDownloadDoesNotStartAnotherPassOrFetchItsCurrentCopyAgain() = runBlocking<Unit> {
+        val song = song(1)
+        val sheets = song.offlineSheetFiles()
+        keep(1, song)
+        upkeep.start()
+        awaitPhase(1, Phase.DOWNLOADED)
+        withTimeout(WAIT) { upkeep.lastRun.first { it != null && it.wanted == sheets.size } }
+        kotlinx.coroutines.delay(SETTLE_MS)
+
+        assertEquals(1, upkeep.lastRun.value?.number, "an ordinary download started another pass")
+        assertEquals(sheets.size, store.requests.size, "a current Sheet was fetched again")
     }
 
     @Test
