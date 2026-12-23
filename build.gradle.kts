@@ -17,9 +17,10 @@ plugins {
     alias(libs.plugins.paparazzi) apply false
 }
 
-// Host (JVM) tests for every module, picked up automatically: KMP `jvmTest` and plain JVM `test`.
-// android `testDebugUnitTest` is left out (nothing uses it). The Paparazzi previews module is excluded: its snapshot tests have their own job and need the LFS goldens.
+// Host (JVM) tests for every module, picked up automatically: KMP `jvmTest` and plain JVM `test`, and the Android app's
+// `testDebugUnitTest` (its `test` would build every variant). The Paparazzi previews module is excluded: its snapshot tests have their own job and need the LFS goldens.
 val hostTestTaskNames = setOf("jvmTest", "test")
+val androidAppPath = ":apps:android"
 val hostTestExcludedPaths = setOf(":vgls:android:ui:previews:real")
 tasks.register("hostTest") {
     group = "verification"
@@ -29,7 +30,8 @@ tasks.register("hostTest") {
         .forEach { sub ->
             // Name-based lookup via withType keeps this lazy: a broad `tasks.matching` would realize
             // every registered task, including android ones that fail to create outside a real build.
-            dependsOn(sub.tasks.withType<Test>().matching { it.name in hostTestTaskNames })
+            val names = if (sub.path == androidAppPath) setOf("testDebugUnitTest") else hostTestTaskNames
+            dependsOn(sub.tasks.withType<Test>().matching { it.name in names })
         }
 }
 

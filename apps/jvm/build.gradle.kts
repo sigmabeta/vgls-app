@@ -27,6 +27,9 @@ sageDesktopApp {
     fallbackVersionName.set("desktop")
     fallbackVersionCode.set(1)
     fallbackBranch.set("desktop")
+    // TelemetryBuildConfig: where a published build sends Telemetry. Blank, and the app silent, unless
+    // the build was given SAGE_TELEMETRY_BUILD_URL and SAGE_TELEMETRY_BUILD_TOKEN.
+    telemetryEndpoint = true
 }
 
 // --- Packaging: compose.desktop.application (jpackage) --------------------------------------------
@@ -156,6 +159,9 @@ dependencies {
     // Network images (IGDB cover art) through the shared ktor HttpClient.
     implementation(libs.coil.kt.ktor3)
 
+    // Telemetry and crash reporting, minus the desktop's own parts (JvmTelemetryBindings).
+    implementation(projects.vgls.common.telemetry.di)
+
     // Fake (no-op) analytics.
     implementation(projects.vgls.common.analytics.fake)
 
@@ -245,4 +251,5 @@ dependencies {
     testImplementation(libs.junit4)
     testImplementation(libs.sage.testing.testSupport)
     testImplementation(projects.vgls.common.testing)
+    testImplementation(projects.vgls.common.telemetry.fake)
 }

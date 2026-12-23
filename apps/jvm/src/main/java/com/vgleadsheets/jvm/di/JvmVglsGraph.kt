@@ -2,16 +2,23 @@ package com.vgleadsheets.jvm.di
 
 import coil3.ImageLoader
 import com.vgleadsheets.offline.SetlistUpkeep
+import com.vgleadsheets.telemetry.di.TelemetryWithoutAnalyticsBindings
+import com.vgleadsheets.telemetry.di.VglsTelemetryLaunch
 import dev.zacsweers.metro.DependencyGraph
+import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metrox.viewmodel.ViewModelGraph
 import net.sigmabeta.sage.coroutines.bindings.AppScopeBindings
 import net.sigmabeta.sage.coroutines.bindings.JvmDispatcherBindings
+import net.sigmabeta.sage.crash.CrashBindings
 import net.sigmabeta.sage.debug.ListItemOverlayProvider
 import net.sigmabeta.sage.di.AppScope
 import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.pdf.DocumentRegionDecoderSource
 import net.sigmabeta.sage.storage.common.Storage
+import net.sigmabeta.sage.telemetry.ScreenViewRecorder
+import net.sigmabeta.sage.telemetry.StoredTelemetryConsentBindings
+import net.sigmabeta.sage.telemetry.TelemetryEndpoint
 import net.sigmabeta.sage.ui.StringProvider
 import net.sigmabeta.sage.ui.desktopwindow.WindowFocus
 import net.sigmabeta.sage.viewmodel.factory.ViewModelFactoryBindings
@@ -20,13 +27,23 @@ import net.sigmabeta.sage.viewmodel.factory.ViewModelFactoryBindings
  * JVM/desktop application Metro graph — the analog of the Android VglsAppGraph, minus the Android
  * Context/Application. Owns every AppScope binding (the same @ContributesTo modules on the JVM
  * classpath) and exposes the accessors DesktopMain reads at the Compose root.
+ * [VglsTelemetryLaunch] adds what `main` starts Telemetry and crash reporting with.
  */
 @SingleIn(AppScope::class)
 @DependencyGraph(
     AppScope::class,
-    bindingContainers = [JvmDispatcherBindings::class, AppScopeBindings::class, ViewModelFactoryBindings::class],
+    bindingContainers = [
+        JvmDispatcherBindings::class,
+        AppScopeBindings::class,
+        ViewModelFactoryBindings::class,
+        TelemetryWithoutAnalyticsBindings::class,
+        StoredTelemetryConsentBindings::class,
+        CrashBindings::class,
+    ],
 )
-interface JvmVglsGraph : ViewModelGraph {
+interface JvmVglsGraph :
+    ViewModelGraph,
+    VglsTelemetryLaunch {
     // metroViewModelFactory is inherited from ViewModelGraph (as in the Android VglsAppGraph).
     val hatchet: Hatchet
     val stringProvider: StringProvider
@@ -46,11 +63,15 @@ interface JvmVglsGraph : ViewModelGraph {
     // Fed by the window via WindowFocus.TrackWindowFocus; gaining focus checks the network at once.
     val windowFocus: WindowFocus
 
+    // Records which screens are shown; the shell feeds it.
+    val screenViewRecorder: ScreenViewRecorder
+
     // Started by main with the process: keeps the kept Setlists offline while the app is open.
     val setlistUpkeep: SetlistUpkeep
 
     @DependencyGraph.Factory
     fun interface Factory {
-        fun create(): JvmVglsGraph
+        /** [telemetryEndpoint] is where this build sends Telemetry; a blank one sends nothing. */
+        fun create(@Provides telemetryEndpoint: TelemetryEndpoint): JvmVglsGraph
     }
 }

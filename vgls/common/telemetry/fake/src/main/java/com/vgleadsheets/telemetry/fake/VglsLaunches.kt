@@ -1,8 +1,8 @@
 package com.vgleadsheets.telemetry.fake
 
-import kotlinx.coroutines.cancel
 import com.vgleadsheets.telemetry.di.VglsTelemetryLaunch
 import com.vgleadsheets.telemetry.di.startTelemetry
+import kotlinx.coroutines.cancel
 import net.sigmabeta.sage.testing.TestCollector
 import java.io.File
 
@@ -49,3 +49,44 @@ private fun <G : VglsTelemetryLaunch, R> G.launched(block: G.() -> R): R {
         Thread.setDefaultUncaughtExceptionHandler(handler)
     }
 }
+
+/**
+ * Has [crash] go uncaught in a started launch. [previous] is the crash handler that was there before the launch, as
+ * Crashlytics' is.
+ */
+fun <G : VglsTelemetryLaunch> G.crashOver(previous: Thread.UncaughtExceptionHandler, crash: Throwable) {
+    val handler = Thread.getDefaultUncaughtExceptionHandler()
+    Thread.setDefaultUncaughtExceptionHandler(previous)
+    try {
+        launched {
+            // This launch looks for the crashes of earlier ones as it starts; it must not find its own.
+            Thread.sleep(SILENCE_MS)
+            Thread.getDefaultUncaughtExceptionHandler()?.uncaughtException(Thread.currentThread(), crash)
+        }
+    } finally {
+        Thread.setDefaultUncaughtExceptionHandler(handler)
+    }
+}
+
+/**
+ * Starts three launches from [next] over the same files, as after a crash, and returns every body. The crash is read
+ * in the first, and has been sent by the second at the latest; the third would send it again if anything did.
+ */
+fun <G : VglsTelemetryLaunch> TestCollector.bodiesAfterACrash(next: () -> G, queue: File): String {
+    next().launched {
+        await(CRASH, queue = queue)
+        // Long enough for a request under way to be answered, so that it leaves the queue.
+        Thread.sleep(SILENCE_MS)
+    }
+    next().launched {
+        await(CRASH)
+        Thread.sleep(SILENCE_MS)
+    }
+    return bodiesOfOneLaunch(next()) {}.joinToString("\n")
+}
+
+/** How many `crash` Events [bodies] hold. */
+fun crashesIn(bodies: String): Int = bodies.split(CRASH).size - 1
+
+/** Only the Event's own name: an attribute repeats it. */
+private const val CRASH = "\"eventName\":\"crash\""

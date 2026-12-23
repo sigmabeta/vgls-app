@@ -1,7 +1,6 @@
 package com.vgleadsheets.di
 
 import android.content.Context
-import com.vgleadsheets.BuildConfig
 import com.vgleadsheets.appcomm.ActionDeserializer
 import com.vgleadsheets.dispatchers.DelayManagerImpl
 import com.vgleadsheets.environment.Environment
@@ -25,8 +24,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
 import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.appcomm.EventDispatcher
-import net.sigmabeta.sage.appinfo.AppInfo
-import net.sigmabeta.sage.appinfo.readAppInfo
 import net.sigmabeta.sage.coroutines.SageDispatchers
 import net.sigmabeta.sage.debug.ListItemOverlayProvider
 import net.sigmabeta.sage.debug.RenderOverlayProvider
@@ -55,10 +52,6 @@ fun provideStringProvider(): StringProvider = runBlocking { MapStringProvider(lo
     @SingleIn(AppScope::class)
     @Named("CachePath") // Oh I love that app, it lets you send money to ppl
     fun provideCachePath(context: Context): String = context.cacheDir.absolutePath
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideAppInfo(context: Context): AppInfo = readAppInfo(context, isDebug = BuildConfig.DEBUG)
 
     @Provides
     @SingleIn(AppScope::class)

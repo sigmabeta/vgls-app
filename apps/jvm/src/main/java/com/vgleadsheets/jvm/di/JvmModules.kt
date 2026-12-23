@@ -39,12 +39,13 @@ import net.sigmabeta.sage.di.AppScope
 import net.sigmabeta.sage.events.EventDispatcherReal
 import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.logging.Hatchet
-import net.sigmabeta.sage.logging.JvmHatchet
 import net.sigmabeta.sage.settings.DebugSettingsManager
 import net.sigmabeta.sage.settings.GeneralSettingsManager
 import net.sigmabeta.sage.settings.environment.EnvironmentManager
 import net.sigmabeta.sage.storage.common.PropertiesFileStorage
 import net.sigmabeta.sage.storage.common.Storage
+import net.sigmabeta.sage.telemetry.TelemetryErrorForwarder
+import net.sigmabeta.sage.telemetry.TelemetryJvmHatchet
 import net.sigmabeta.sage.time.JavaTimeProvider
 import net.sigmabeta.sage.time.TimeProvider
 import net.sigmabeta.sage.ui.MapStringProvider
@@ -61,16 +62,27 @@ object JvmPlatformModule {
     /**
      * Per-OS data directory; holds the sqlite DBs + settings + pdf cache. Data from the old
      * `~/.vgleadsheets` moves there once, here, before anything that injects this opens a file.
+     *
+     * The system property [DATA_DIR_PROPERTY] names another directory, for tests and for trying a build
+     * without touching the user's own data. Nothing is moved into it.
      */
     @Provides
     @SingleIn(AppScope::class)
     @Named("workDir")
-    fun provideWorkDir(hatchet: Hatchet): File = DataDirMigration(hatchet)
-        .resolve(
-            old = File(System.getProperty("user.home"), ".vgleadsheets"),
-            new = appDataDir(xdgName = "vgleadsheets", nativeName = "VGLeadSheets"),
+    fun provideWorkDir(hatchet: Hatchet): File {
+        val dataDir = appDataDir(
+            xdgName = "vgleadsheets",
+            nativeName = "VGLeadSheets",
+            overrideProperty = DATA_DIR_PROPERTY,
         )
-        .apply { mkdirs() }
+        val workDir = if (System.getProperty(DATA_DIR_PROPERTY).isNullOrBlank()) {
+            DataDirMigration(hatchet)
+                .resolve(old = File(System.getProperty("user.home"), ".vgleadsheets"), new = dataDir)
+        } else {
+            dataDir
+        }
+        return workDir.apply { mkdirs() }
+    }
 
     @Provides
     @SingleIn(AppScope::class)
@@ -80,7 +92,8 @@ object JvmPlatformModule {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideHatchet(): Hatchet = JvmHatchet(fallbackTag = "VGLS")
+    fun provideHatchet(errorForwarder: TelemetryErrorForwarder): Hatchet =
+        TelemetryJvmHatchet(fallbackTag = "VGLS", forwarder = errorForwarder)
 
     @Provides
     @SingleIn(AppScope::class)
@@ -92,7 +105,8 @@ object JvmPlatformModule {
     @Provides
     @SingleIn(AppScope::class)
     fun provideAppInfo(): AppInfo = AppInfo(
-        isDebug = true,
+        // The build script's fallback version, which only a build that is neither a release nor a nightly has.
+        isDebug = DesktopBuildInfo.VERSION_NAME == DEV_VERSION_NAME,
         versionName = DesktopBuildInfo.VERSION_NAME,
         versionCode = DesktopBuildInfo.VERSION_CODE,
         // The commit's time; null without git, which the menu shows as 0, as before.
@@ -120,7 +134,12 @@ object JvmPlatformModule {
     @Named("RunningTest")
     @Suppress("FunctionOnlyReturningConstant")
     fun provideRunningTest(): Boolean = false
+
+    private const val DEV_VERSION_NAME = "desktop"
 }
+
+/** The system property that overrides the desktop app's data directory. */
+internal const val DATA_DIR_PROPERTY = "vgls.dataDir"
 
 /**
  * The app-level managers — a straight port of the Android app's AppModule (they construct from
