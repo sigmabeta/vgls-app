@@ -64,9 +64,15 @@ class Turns<K : Any>(
         }
         try {
             onConfined { handOn(key) }
-        } catch (e: CancellationException) {
-            outcome.exceptionOrNull()?.takeUnless { it is CancellationException }?.let { throw it }
-            throw e
+        } catch (e: Throwable) {
+            val failure = outcome.exceptionOrNull()
+            val thrown = when {
+                failure == null -> e
+                e is CancellationException && failure is CancellationException -> e
+                e is CancellationException -> failure
+                else -> failure.also { it.addSuppressed(e) }
+            }
+            throw thrown
         }
         return outcome.getOrThrow()
     }

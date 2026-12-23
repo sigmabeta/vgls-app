@@ -1,6 +1,7 @@
 package com.vgleadsheets.repository
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -8,11 +9,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import java.io.IOException
 import java.util.Collections
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 
 /** One key's work at a time, in order, with nothing kept for keys nobody is working on. */
 class TurnsTest {
@@ -96,6 +101,26 @@ class TurnsTest {
         holder.cancelAndJoin()
 
         assertEquals("next", withTimeout(AWAIT_MS) { next.await() })
+    }
+
+    @Test
+    fun aHandoverFailureIsAttachedToTheWorksFailure() = runBlocking {
+        val workFailure = IOException("The work failed.")
+        val handoverFailure = IllegalStateException("The handover failed.")
+        val inner = Dispatchers.Default.limitedParallelism(1)
+        val dispatches = AtomicInteger()
+        val confined = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                if (dispatches.incrementAndGet() == 2) throw handoverFailure
+                inner.dispatch(context, block)
+            }
+        }
+        val failing = Turns<String>(confined)
+
+        val thrown = assertFailsWith<IOException> { failing.take(KEY) { throw workFailure } }
+
+        assertSame(workFailure, thrown)
+        assertEquals(listOf(handoverFailure), thrown.suppressed.toList())
     }
 
     @Test
