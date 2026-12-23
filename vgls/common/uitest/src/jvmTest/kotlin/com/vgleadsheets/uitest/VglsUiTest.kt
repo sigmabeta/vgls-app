@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
@@ -64,6 +65,7 @@ import com.vgleadsheets.timers.LocalTimerScale
 import com.vgleadsheets.uitest.harness.TestAppGraph
 import com.vgleadsheets.uitest.harness.createTestAppGraph
 import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.cancel
 import net.sigmabeta.sage.components.IconNameListModel
 import net.sigmabeta.sage.components.ImageNameCaptionListModel
@@ -88,13 +90,17 @@ import net.sigmabeta.sage.testing.uitest.runSageUiTest
 fun runVglsUiTest(
     setUp: TestAppGraph.() -> Unit = {},
     graph: TestAppGraph = createTestAppGraph(),
+    launchLink: String? = null,
     block: VglsUiTest.() -> Unit,
 ) {
     graph.setUp()
     // What each app starts once its UI is up.
     graph.setlistUpkeep.start()
     try {
-        runSageUiTest(create = { compose -> VglsUiTest(compose, graph) }, block = block)
+        runSageUiTest(
+            create = { compose -> VglsUiTest(compose, graph).also { it.launchLink = launchLink } },
+            block = block,
+        )
     } finally {
         graph.coroutineScope.cancel()
     }
@@ -149,6 +155,9 @@ class VglsUiTest internal constructor(
     internal var navViewModel: NavViewModel? = null
         private set
 
+    /** A link handed to the navigation ViewModel before the shell opens, as a cold start does. */
+    internal var launchLink: String? = null
+
     /** The graph's ViewModels, with Home's, the shell's and the viewer's recorded as they are created. */
     override val viewModelFactory: MetroViewModelFactory = SageMetroViewModelFactory(
         viewModelProviders = graph.viewModelProviders + mapOf(
@@ -175,6 +184,11 @@ class VglsUiTest internal constructor(
      */
     @Composable
     override fun Content() {
+        val link = launchLink
+        val navigator = metroViewModel<NavViewModel>()
+        if (link != null) {
+            remember(link) { check(navigator.openLink(link)) { "The launch link was not a known link: $link" } }
+        }
         val showListItemDebugOverlay by graph.listItemOverlayProvider
             .showListItemOverlayFlow
             .collectAsState()

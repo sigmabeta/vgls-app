@@ -100,8 +100,7 @@ class TelemetryTest {
     }
 
     @Test
-    fun aDeepLinkSendsOnlyTheScreenItOpens() = runVglsUiTest(graph = graph) {
-        openLink("vgleadsheets://setlists")
+    fun aDeepLinkSendsOnlyTheScreenItOpens() = runVglsUiTest(graph = graph, launchLink = "vgleadsheets://setlists") {
         waitForContent("New Setlist")
         stay()
 

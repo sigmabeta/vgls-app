@@ -10,9 +10,10 @@ in both places.
 ## Contents
 
 - `VglsUiTest.kt`: `runVglsUiTest { … }` and the VGLS verbs (`clickWhenShown`, `clickBrowseLink`,
-  `clickContentDescription`, `assertExistsWhenShown`). The catalogue arrives off the Compose clock, so
-  the verbs that act on or assert loaded content wait for it first (10 s at most). When the test ends,
-  the ViewModels are cleared and the graph's app scope is cancelled.
+  `clickContentDescription`, `assertExistsWhenShown`). Its `launchLink` hands a deep link to the
+  navigation ViewModel before the shell opens, as a cold start does. The catalogue arrives off the
+  Compose clock, so the verbs that act on or assert loaded content wait for it first (10 s at most).
+  When the test ends, the ViewModels are cleared and the graph's app scope is cancelled.
 - `TestWindow.kt`: the window the shell is hosted in, and `setWindowSize(width, height)`, which resizes
   it so a spec can turn the app between portrait and landscape. It fills the scene until a spec sets a
   size; `openViewer`/`awaitViewer` measure "fills the window" against it.
