@@ -1,19 +1,19 @@
 # App-level R8 rules for the release build (minify + obfuscate + shrink resources).
-# Libraries (Room, WorkManager, kotlinx-serialization, Ktor, OkHttp, Coil, Firebase, Metro, ...) ship their
+# Libraries (Room, WorkManager, kotlinx-serialization, Ktor, OkHttp, Coil, Metro, ...) ship their
 # own consumer rules; this file only holds what the app itself needs. Every rule says why it exists.
 
-# Crash reports: keep line numbers, and hide the original file names behind "SourceFile". The Crashlytics
-# Gradle plugin uploads mapping.txt, so traces are de-obfuscated server-side.
+# Crash reports: keep line numbers, and hide the original file names behind "SourceFile". Each
+# release keeps its mapping.txt beside its APK, which is what retraces a crash.
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
 
 # Exception class names are matched by simpleName in ImageLoadErrorStringId (e.g. ktor's
-# ConnectTimeoutException / HttpRequestTimeoutException), and Crashlytics groups crashes by them.
+# ConnectTimeoutException / HttpRequestTimeoutException), and Telemetry sends them with a crash.
 # Names only: unused exceptions may still be shrunk.
 -keepnames class * extends java.lang.Exception
 
-# ViewModel simple names are sent to analytics as the `source` of SageEvent.NavigateBack, and used in
-# log lines (VglsViewModel, VglsListViewModel, PartsListViewModel). Keep their values stable across releases.
+# ViewModel simple names are the `source` of SageEvent.NavigateBack, and used in log lines (VglsViewModel,
+# VglsListViewModel, PartsListViewModel). Keep their values stable across releases.
 -keepnames class * extends androidx.lifecycle.ViewModel
 
 # Voyager derives Screen.key (state / per-screen ViewModelStore key) from the class name; obfuscated names
@@ -21,7 +21,7 @@
 -keepnames class * extends cafe.adriel.voyager.core.screen.Screen
 
 # HomeModule subclasses report their class name (javaClass.name / simpleName) as the failed operation
-# name and error text of the home screen's error rows, which reach analytics via logError.
+# name and error text of the home screen's error rows.
 -keepnames class * extends com.vgleadsheets.remaster.home.HomeModule
 
 # Telemetry sends the simple names of the screens shown, of the classes that log errors and of the exceptions the app

@@ -1,6 +1,4 @@
 package com.vgleadsheets.ui.viewer
-import com.vgleadsheets.analytics.VglsAnalytics
-import com.vgleadsheets.analytics.VglsAnalyticsScreen
 
 import androidx.lifecycle.viewModelScope
 import com.vgleadsheets.appcomm.VglsAction
@@ -69,7 +67,6 @@ class ViewerViewModel(
     private val wakeLockManager: WakeLockManager,
     private val timerScale: TimerScale,
     override val hatchet: Hatchet,
-    override val analytics: VglsAnalytics,
     override val dispatchers: SageDispatchers,
     override val delayManager: DelayManager,
     override val eventDispatcher: EventDispatcher,
@@ -104,8 +101,6 @@ class ViewerViewModel(
 
     /** How many Pages the strip's viewport holds side by side, as the screen last said. */
     private var pagesInView = 1
-
-    override val screenIdentifier = VglsAnalyticsScreen.SHEET_VIEWER
 
     init {
         viewModelScope.launch(dispatchers.main) {
@@ -379,7 +374,6 @@ class ViewerViewModel(
         cursor = skipped
         readableSongIds.value = skipped.readable.mapTo(mutableSetOf()) { it.songId }
         pendingUpdates = pendingUpdates - entryId
-        analytics.logSetlistSkip()
         telemetry.recordAction(VglsTelemetryAction.SETLIST_SHEET_SKIPPED)
         updateState { it.copy(setlist = skipped) }
     }

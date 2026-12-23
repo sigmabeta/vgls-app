@@ -11,7 +11,6 @@ kotlin {
     sourceSets {
         named("commonMain") {
             dependencies {
-                api(projects.vgls.common.analytics.api)
                 api(libs.sage.common.list)
                 api(projects.vgls.common.viewmodel.real)
                 implementation(libs.metrox.viewmodel)

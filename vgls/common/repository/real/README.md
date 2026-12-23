@@ -33,7 +33,7 @@ implementations and their implementation-only helpers. Only a few depend on it d
 - **Namespace:** `com.vgleadsheets.common.repository`.
 - **Dependencies:** `:vgls:common:repository:api` and `:vgls:common:model:api` (api), SAGE's general
   settings (api, for `RealUserContentMigrator`); the database, network, downloader, conversion,
-  strings and appcomm modules and SAGE's connectivity, logging, time, analytics and storage
+  strings and appcomm modules and SAGE's connectivity, logging, time and storage
   (implementation); `:vgls:common:notif:api` in the JVM-shared source set for `RealUpdateManager`.
 - **Tests (`jvmTest`):** the catalog refresh and its Sheet changes (`DbUpdaterTest`), the update
   check (`UpdateManagerTest`), kept Setlists (`SetlistOfflineRepositoryTest`), Setlist default names

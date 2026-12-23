@@ -1,8 +1,6 @@
 package com.vgleadsheets.remaster.setlists
 
 import androidx.lifecycle.viewModelScope
-import com.vgleadsheets.analytics.VglsAnalytics
-import com.vgleadsheets.analytics.VglsAnalyticsScreen
 import com.vgleadsheets.model.setlist.Setlist
 import com.vgleadsheets.model.setlist.SetlistEntry
 import com.vgleadsheets.nav.Destination
@@ -35,7 +33,6 @@ import net.sigmabeta.sage.ui.StringProvider
 class SetlistViewModel(
     @Assisted private val idArg: Long,
     override val stringProvider: StringProvider,
-    override val analytics: VglsAnalytics,
     override val hatchet: Hatchet,
     override val dispatchers: SageDispatchers,
     override val delayManager: DelayManager,
@@ -45,8 +42,6 @@ class SetlistViewModel(
     private val setlistOfflineKeeper: SetlistOfflineKeeper,
     private val telemetry: Telemetry,
 ) : VglsListViewModel<SetlistState>() {
-    override val screenIdentifier = VglsAnalyticsScreen.DETAIL_SETLIST
-
     /** The reader is opening: a second tap before it covers this Screen is not another reading. */
     private var isReadRecorded = false
 
@@ -88,13 +83,11 @@ class SetlistViewModel(
 
                 is SetlistEditCommand.Reorder -> {
                     setlistRepository.reorderEntries(idArg, command.entryIdsInOrder)
-                    analytics.logSetlistReorder()
                     telemetry.recordAction(VglsTelemetryAction.SETLIST_REORDERED)
                 }
 
                 is SetlistEditCommand.RemoveEntry -> {
                     setlistRepository.removeEntry(idArg, command.entryId)
-                    analytics.logSetlistRemoveEntry()
                     telemetry.recordAction(VglsTelemetryAction.SETLIST_ENTRY_REMOVED)
                 }
 
@@ -125,22 +118,18 @@ class SetlistViewModel(
             when (action) {
                 SetlistOfflineAction.DownloadClicked -> {
                     setlistOfflineKeeper.keep(idArg)
-                    analytics.logSetlistDownload()
                 }
 
                 SetlistOfflineAction.CancelClicked -> {
                     setlistOfflineKeeper.cancel(idArg)
-                    analytics.logSetlistDownloadCancel()
                 }
 
                 SetlistOfflineAction.ResumeClicked -> {
                     setlistOfflineKeeper.resume(idArg)
-                    analytics.logSetlistDownloadResume()
                 }
 
                 SetlistOfflineAction.StopKeepingClicked -> {
                     setlistOfflineKeeper.stopKeeping(idArg)
-                    analytics.logSetlistStopKeeping()
                 }
             }
             if (!isRepeat) telemetry.recordAction(action.telemetryAction)
@@ -173,7 +162,6 @@ class SetlistViewModel(
 
     /** Opens the reader on the entry, on its Page 1, reading on through this Setlist. */
     private fun openEntry(entryId: Long) {
-        analytics.logSetlistRead()
         if (!isReadRecorded) telemetry.recordAction(VglsTelemetryAction.SETLIST_READ)
         isReadRecorded = true
         emitEvent(

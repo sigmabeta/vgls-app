@@ -14,9 +14,9 @@ It is reached from Browse; `:vgls:common:scaffold:real` maps the `difficulties` 
 
 - **Plugins:** `sage.kmp` + `metro`; **Targets:** Android + JVM; **Source sets:** `commonMain` and
   `jvmTest`.
-- **Dependencies:** `api` on analytics, images, list, model, nav, repository, URL-info, viewmodel
+- **Dependencies:** `api` on images, list, model, nav, repository, URL-info, viewmodel
   real and SAGE UI components; implementation on Metro ViewModel support, strings and SAGE DI; tests
-  add repository real, testing helpers, coroutine test, test support, settings, debug, time, fake
-  analytics and database API.
+  add repository real, testing helpers, coroutine test, test support, settings, debug, time and
+  database API.
 - **Tests:** `DifficultyListViewModelTest` (2 tests) pins that a load failure is shown as an error
   and cancellation is not treated as an error.

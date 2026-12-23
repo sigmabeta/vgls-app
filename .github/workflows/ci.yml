@@ -139,9 +139,8 @@ jobs:
           cache-password: ${{ secrets.GRADLE_CACHE_PASSWORD }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
           lfs: 'false'
-      # Release-variant lint — lints the shippable config (minify/proguard, release manifest). Runs
-      # secret-free: with no google-services.json the release variant compiles against the Noop perf
-      # backend and pulls no Firebase (checkShouldIncludeFirebase() in apps/android/build.gradle.kts).
+      # Release-variant lint — lints the shippable config (minify/proguard, release manifest). It needs
+      # no secrets.
       - name: Android lint (release)
         run: ./gradlew :apps:android:lintRelease --build-cache --no-daemon --max-workers=4
       - uses: actions/upload-artifact@v4
@@ -161,7 +160,7 @@ jobs:
           cache-password: ${{ secrets.GRADLE_CACHE_PASSWORD }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
           lfs: 'false'
-      # Debug build only — no signing/google-services secrets needed; the signed release APK/bundle is
+      # Debug build only — no signing secrets needed; the signed release APK/bundle is
       # built and published to Google Play by the release workflow (release.yml). One Gradle invocation
       # for all four: assembleDebug, compile-only builds of the benchmark variant (its own Fixture
       # bindings and restore receiver), the :benchmark test module (Scenarios, driver glue), and every

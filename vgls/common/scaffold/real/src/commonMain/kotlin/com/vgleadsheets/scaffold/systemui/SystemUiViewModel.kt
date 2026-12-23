@@ -9,7 +9,6 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.launch
-import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appcomm.SageAction
 import net.sigmabeta.sage.appcomm.SageEvent
@@ -23,15 +22,12 @@ import net.sigmabeta.sage.logging.Hatchet
 @ViewModelKey
 @Inject
 class SystemUiViewModel(
-    override val analytics: Analytics,
     override val dispatchers: SageDispatchers,
     override val delayManager: DelayManager,
     override val hatchet: Hatchet,
     override val eventDispatcher: EventDispatcher,
     override val showDebugProvider: ShowDebugProvider,
 ) : VglsViewModel<SystemUiState>() {
-    override val screenIdentifier = null
-
     override fun initialState() = SystemUiState()
 
     override fun sendInitAction() = Unit

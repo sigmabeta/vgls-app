@@ -1,6 +1,5 @@
 package com.vgleadsheets.remaster.games.detail
 
-import com.vgleadsheets.analytics.NoopVglsAnalytics
 import com.vgleadsheets.database.dao.ComposerDataSource
 import com.vgleadsheets.database.dao.DbStatisticsDataSource
 import com.vgleadsheets.database.dao.GameDataSource
@@ -78,7 +77,6 @@ class GameDetailViewModelTest {
         return GameDetailViewModel(
             idArg = GAME_ID,
             stringProvider = FakeStringProvider.ids(),
-            analytics = NoopVglsAnalytics(),
             hatchet = RecordingHatchet(),
             dispatchers = dispatchers,
             delayManager = object : DelayManager {

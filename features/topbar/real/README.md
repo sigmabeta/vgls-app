@@ -18,5 +18,5 @@
   `commonMain` and `androidMain` (previews; uses `:vgls:common:ui:theme:api` and preview tooling).
 - **Dependencies:** `api` on strings, SAGE UI components and SAGE appcomm; implementation on UI
   components API, SAGE composables, nav, viewmodel base real, part settings, SAGE
-  coroutines/analytics/debug/DI and Metro ViewModels.
+  coroutines/debug/DI and Metro ViewModels.
 - **Tests:** none in this module; the top bar is rendered in UI specs and screenshots.

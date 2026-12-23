@@ -40,8 +40,6 @@ Or install a debug build on a connected device:
 ./gradlew :apps:android:installDebug
 ```
 
-Builds without a `google-services.json` leave out Firebase and work without one.
-
 ## Desktop
 
 Run the desktop app (Compose Multiplatform, JVM):

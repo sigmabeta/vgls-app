@@ -19,9 +19,9 @@ favorite and offline marks say only that it was a game.
 
 - **Plugins:** `sage.kmp` + `metro`; **Targets:** Android + JVM; **Source sets:** `commonMain` and
   `jvmTest`.
-- **Dependencies:** `api` on analytics, images, list, model, nav, repository, SAGE PDF/UI components,
+- **Dependencies:** `api` on images, list, model, nav, repository, SAGE PDF/UI components,
   URL-info and viewmodel real; implementation on Metro ViewModel support, strings and SAGE DI; tests
-  add repository real, testing helpers, coroutine test, test support, settings, debug, time, fake
-  analytics and database API.
+  add repository real, testing helpers, coroutine test, test support, settings, debug, time and
+  database API.
 - **Tests:** `GameDetailViewModelTest` (3 tests) pins error and cancellation handling, and that a reload is one view;
   `GameDetailStateTest` (2 tests) pins the loading CTA placeholders.

@@ -27,7 +27,6 @@ import net.sigmabeta.sage.coroutines.SageDispatchers
 import net.sigmabeta.sage.debug.ShowDebugProvider
 import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.settings.DebugSettingsManager
-import net.sigmabeta.sage.testing.FakeAnalytics
 import net.sigmabeta.sage.testing.FakeStorage
 import net.sigmabeta.sage.testing.FakeStringProvider
 import net.sigmabeta.sage.testing.RecordingHatchet
@@ -65,7 +64,6 @@ class NavViewModelSnackbarTest {
                 override fun shouldDelay() = false
             },
             hatchet = RecordingHatchet(),
-            analytics = FakeAnalytics(),
             eventDispatcher = NoopEventDispatcher(),
             notifManager = createNotifManager(FakeStorage(), backgroundScope, RecordingHatchet()),
             updateManager = FakeUpdateManager(),

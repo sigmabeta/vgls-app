@@ -41,16 +41,14 @@ Both are Metro-contributed assisted ViewModels with a `Factory`; the shell maps 
 `setlists/<id>` and `setlists/pick/<songId>` to them in `VglsScreens.kt`. Rows use each **entry's**
 own id as `dataId`, so a repeated Song stays two distinct rows.
 
-Both record the same actions in Telemetry, without any name or id, and a second tap on one button only once. Both inject `VglsAnalytics` and log their Setlist actions as custom events alongside the base screen
-and action logging: `setlist_create` (with a `with_song` param), `setlist_add_song`,
-`setlist_reorder`, `setlist_remove_entry`, `setlist_read`, `setlist_download`,
-`setlist_download_cancel`, `setlist_download_resume` and `setlist_stop_keeping`. Their params carry
-no Setlist or Song text.
+Both record their actions in Telemetry, without any name or id, and a second tap on one button only once:
+`setlist_created` (with whether it was made for a Song), `setlist_song_added`, `setlist_reordered`,
+`setlist_entry_removed`, `setlist_read` and the four `setlist_download_…` actions of the offline section.
 
 ## Plugins and source sets
 
 `sage.kmp` + `metro`. The module's code is all in `commonMain`; the readiness and edit-reducer tests are
-in `commonTest`, and the ViewModels' analytics tests, which need the coroutine test dispatcher and SAGE's
+in `commonTest`, and the ViewModels' Telemetry tests, which need the coroutine test dispatcher and SAGE's
 test support, in `jvmTest`.
 
 ## Dependencies
@@ -59,8 +57,7 @@ test support, in `jvmTest`.
   whose Song left the catalog carries no Song; resolving each entry's Song (through a nullable lookup,
   so a vanished Song never throws) is `RealSetlistRepository`'s concern in `:vgls:common:repository:real`.
 - `:vgls:common:offline:api` for `SetlistOfflineKeeper`, Download Setlist's status and actions.
-- `:vgls:common:nav:api` for the routes, `:vgls:common:strings:api` for the text,
-  `:vgls:common:analytics:api` for the screen ids.
+- `:vgls:common:nav:api` for the routes, `:vgls:common:strings:api` for the text.
 - SAGE's `:common:list`, `:common:ui:components` and `:common:pdf` for the list state, rows and
   thumbnails.
 
@@ -70,10 +67,10 @@ The screens are covered by the UI specs in `:vgls:common:uitest` (`SetlistsScree
 `SetlistEntriesScreenTest`, `SetlistEditScreenTest`, `SetlistDownloadScreenTest`,
 `SetlistRetentionScreenTest`); the edit reducer by `SetlistEditReducerTest` and readiness by
 `SetlistReadinessTest` and `SetlistReadinessTextTest` in this module's `commonTest`. In `jvmTest`,
-`SetlistsViewModelAnalyticsTest` (creating a Setlist, with or without a Song, and adding a Song) and
-`SetlistViewModelAnalyticsTest` (reading, reordering, removing, and the Download Setlist actions)
-check the custom events above, over the recording analytics of `:vgls:common:analytics:fake` and the
-fakes in `SetlistAnalyticsTestFixtures.kt`; entry
+`SetlistsViewModelTelemetryTest` (creating a Setlist, with or without a Song, and adding a Song) and
+`SetlistViewModelTelemetryTest` (reading, reordering, removing, and the Download Setlist actions)
+check the actions above, over SAGE's `FakeTelemetry` and the
+fakes in `SetlistTelemetryTestFixtures.kt`; entry
 and offline-request storage, including rename, reorder, removal and delete, by
 `UserContentPersistenceTest` in `:apps:jvm`; keeping the last readable Sheets through refreshes
 and failed downloads (ADR 0004) by `SheetRetentionTest` in `:apps:jvm`.

@@ -16,7 +16,7 @@
 
 - **Plugins:** `sage.kmp` + `metro`; **Targets:** Android + JVM; **Source sets:** `commonMain` and
   `commonTest`.
-- **Dependencies:** `api` on analytics, model, nav, repository, SAGE list/UI components and viewmodel
+- **Dependencies:** `api` on model, nav, repository, SAGE list/UI components and viewmodel
   real; implementation on Metro ViewModel support, strings and SAGE DI; tests add repository real,
   test support, settings, debug and database API.
 - **Tests:** `ComposerListViewModelTest` (5 tests) pins page loading, window growth, failure and

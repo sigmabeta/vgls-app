@@ -1,7 +1,6 @@
 package com.vgleadsheets.remaster.home
 
 import androidx.lifecycle.ViewModel
-import com.vgleadsheets.analytics.VglsAnalyticsScreen
 import com.vgleadsheets.appcomm.VglsAction
 import com.vgleadsheets.appcomm.VglsEvent
 import com.vgleadsheets.nav.Destination
@@ -22,7 +21,6 @@ import kotlinx.coroutines.flow.flatMapMerge
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.take
-import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appcomm.SageAction
 import net.sigmabeta.sage.appcomm.rethrowIfCancelled
@@ -41,7 +39,6 @@ import kotlinx.datetime.LocalDate
 @Inject
 class HomeViewModel(
     override val stringProvider: StringProvider,
-    override val analytics: Analytics,
     override val hatchet: Hatchet,
     override val dispatchers: SageDispatchers,
     override val delayManager: DelayManager,
@@ -53,8 +50,6 @@ class HomeViewModel(
     private val threeTenTime: TimeProvider,
     private val sectionOrder: HomeSectionOrder,
 ) : VglsListViewModel<State>() {
-    override val screenIdentifier = VglsAnalyticsScreen.HOME
-
     override fun initialState() = State.awaiting(homeModuleProvider.modules.map { it.details }, sectionOrder)
 
     init {

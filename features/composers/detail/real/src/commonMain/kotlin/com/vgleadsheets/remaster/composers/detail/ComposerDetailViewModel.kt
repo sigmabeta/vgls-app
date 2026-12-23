@@ -1,8 +1,6 @@
 package com.vgleadsheets.remaster.composers.detail
 
 import androidx.lifecycle.viewModelScope
-import com.vgleadsheets.analytics.VglsAnalytics
-import com.vgleadsheets.analytics.VglsAnalyticsScreen
 import com.vgleadsheets.appcomm.VglsEvent
 import com.vgleadsheets.model.Composer
 import com.vgleadsheets.model.Game
@@ -47,7 +45,6 @@ import net.sigmabeta.sage.ui.StringProvider
 class ComposerDetailViewModel(
     @Assisted private val idArg: Long,
     override val stringProvider: StringProvider,
-    override val analytics: VglsAnalytics,
     override val hatchet: Hatchet,
     override val dispatchers: SageDispatchers,
     override val delayManager: DelayManager,
@@ -61,8 +58,6 @@ class ComposerDetailViewModel(
     private val telemetry: Telemetry,
     private val catalogTelemetry: CatalogTelemetry,
 ) : VglsListViewModel<State>() {
-    override val screenIdentifier = VglsAnalyticsScreen.DETAIL_COMPOSER
-
     private var isViewRecorded = false
 
     override fun initialState() = State()
@@ -240,12 +235,7 @@ class ComposerDetailViewModel(
 
     private fun updateComposer(composer: LCE<Composer>) {
         if (composer is LCE.Content) {
-            val composerData = composer.data
-
-            analytics.logComposerView(
-                composerName = composerData.name,
-            )
-            recordViewOnce(composerData)
+            recordViewOnce(composer.data)
         }
 
         updateState {

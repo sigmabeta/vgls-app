@@ -49,7 +49,6 @@ import com.vgleadsheets.settings.display.SheetScrollManager
 import com.vgleadsheets.settings.display.vglsGeneralSettingsManager
 import com.vgleadsheets.settings.part.SelectedPartManager
 import com.vgleadsheets.strings.loadVglsStrings
-import com.vgleadsheets.telemetry.di.TelemetryWithoutAnalyticsBindings
 import com.vgleadsheets.telemetry.di.VglsTelemetryPlatform
 import com.vgleadsheets.timers.TimerScale
 import com.vgleadsheets.urlinfo.UrlInfoProvider
@@ -90,6 +89,7 @@ import net.sigmabeta.sage.settings.environment.EnvironmentManager
 import net.sigmabeta.sage.storage.common.Storage
 import net.sigmabeta.sage.telemetry.ScreenViewRecorder
 import net.sigmabeta.sage.telemetry.StoredTelemetryConsentBindings
+import net.sigmabeta.sage.telemetry.TelemetryBindings
 import net.sigmabeta.sage.telemetry.TelemetryConsent
 import net.sigmabeta.sage.telemetry.TelemetryDevice
 import net.sigmabeta.sage.telemetry.TelemetryEndpoint
@@ -128,7 +128,7 @@ import java.util.Random
     bindingContainers = [
         JvmDispatcherBindings::class,
         ViewModelFactoryBindings::class,
-        TelemetryWithoutAnalyticsBindings::class,
+        TelemetryBindings::class,
         StoredTelemetryConsentBindings::class,
     ],
     // Replaced by provideHomeModuleProvider below, which adds a section the specs can hold back.

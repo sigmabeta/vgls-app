@@ -21,7 +21,7 @@ module.
 
 - **Plugins:** `sage.kmp` + `metro`; **Targets:** Android + JVM; **Source sets:** `commonMain`,
   `jvmSharedMain` (notif module/bindings) and `jvmTest`.
-- **Dependencies:** `api` on analytics and viewmodel real; implementation on appcomm real, SAGE
+- **Dependencies:** `api` on viewmodel real; implementation on appcomm real, SAGE
   list/PDF/time/UI components/DI, offline real, repository, strings, nav and notif API; tests add
   repository real, testing helpers, JUnit 4, test support, coroutines and database API.
 - **Tests:** `HomeModulesTest` (13 tests), `HomeLateSectionTest` (7 tests) and

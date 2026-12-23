@@ -1,8 +1,6 @@
 package com.vgleadsheets.remaster.songs.detail
 
 import androidx.lifecycle.viewModelScope
-import com.vgleadsheets.analytics.VglsAnalytics
-import com.vgleadsheets.analytics.VglsAnalyticsScreen
 import com.vgleadsheets.appcomm.VglsEvent
 import com.vgleadsheets.model.Composer
 import com.vgleadsheets.model.Game
@@ -56,7 +54,6 @@ import net.sigmabeta.sage.ui.StringProvider
 class SongDetailViewModel(
     @Assisted private val idArg: Long,
     override val stringProvider: StringProvider,
-    override val analytics: VglsAnalytics,
     override val hatchet: Hatchet,
     override val dispatchers: SageDispatchers,
     override val delayManager: DelayManager,
@@ -72,8 +69,6 @@ class SongDetailViewModel(
     private val telemetry: Telemetry,
     private val catalogTelemetry: CatalogTelemetry,
 ) : VglsListViewModel<State>() {
-    override val screenIdentifier = VglsAnalyticsScreen.DETAIL_SHEET
-
     override fun initialState() = State()
 
     init {
@@ -107,7 +102,7 @@ class SongDetailViewModel(
         checkOfflineStatus(id)
         checkFavoriteStatus(id)
         checkAltSelectionStatus(id)
-        setupAnalytics()
+        recordSongViewOnceLoaded()
     }
 
     private fun fetchUrlInfo() {
@@ -194,7 +189,7 @@ class SongDetailViewModel(
             .runInBackground()
     }
 
-    private fun setupAnalytics() {
+    private fun recordSongViewOnceLoaded() {
         internalUiState
             .filter { it.song is LCE.Content && it.sheetUrlInfo is LCE.Content }
             .take(1)
@@ -210,12 +205,6 @@ class SongDetailViewModel(
 
             val partId = state.sheetUrlInfo.getPart()
 
-            analytics.logSongView(
-                id = songData.id,
-                songName = songData.name,
-                gameName = songData.gameName,
-                transposition = partId,
-            )
             catalogTelemetry.recordSongView(
                 id = songData.id,
                 name = songData.name,

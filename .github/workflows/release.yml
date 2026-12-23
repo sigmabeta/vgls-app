@@ -9,7 +9,6 @@ name: Release
 #   UPLOAD_KEY, UPLOAD_KEYPASS      unlock the committed apps/android/vgls-upload.jks (required: a
 #                                   release build fails its signing check without them)
 #   ANDROID_PUBLISHER_CREDENTIALS   Play service-account JSON, read by the Triplet play plugin
-#   GOOGLE_SERVICES_JSON            optional; turns Firebase on (checkShouldIncludeFirebase())
 #   TELEMETRY_TOKEN                 optional, with the TELEMETRY_URL variable: the Telemetry collector's
 #                                   write token. Without both, the apps send no Telemetry
 
@@ -47,7 +46,6 @@ jobs:
       telemetry-token: ${{ secrets.TELEMETRY_TOKEN }}
       upload-key: ${{ secrets.UPLOAD_KEY }}
       upload-keypass: ${{ secrets.UPLOAD_KEYPASS }}
-      google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
       cache-user: ${{ secrets.GRADLE_CACHE_USER || 'ci' }}
       cache-password: ${{ secrets.GRADLE_CACHE_PASSWORD }}
       cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
@@ -84,16 +82,6 @@ jobs:
             python3 play-release-notes.py --strict > "$notes"
           fi
           cat "$notes"
-      - name: Write google-services.json (if the secret is set)
-        env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-        run: |
-          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
-            printf '%s' "$GOOGLE_SERVICES_JSON" > apps/android/google-services.json
-            echo "Firebase on."
-          else
-            echo "No GOOGLE_SERVICES_JSON secret; building without Firebase."
-          fi
       # The play block sets artifactDir, so publishReleaseBundle uploads a prebuilt bundle and does
       # not build one: with no .aab there it reports NO-SOURCE and succeeds having uploaded nothing.
       # Build the bundle in its own Gradle run (the publish task has no dependency to order it by),

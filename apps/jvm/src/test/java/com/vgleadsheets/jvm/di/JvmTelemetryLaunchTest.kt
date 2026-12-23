@@ -89,7 +89,7 @@ class JvmTelemetryLaunchTest {
         launches.launchInSilence()
 
         val sent = collector.bodies.joinToString("\n")
-        assertEquals("Crashlytics' handler still gets the crash", listOf<Throwable>(crash), seenByPrevious)
+        assertEquals("the handler that was there first still gets the crash", listOf<Throwable>(crash), seenByPrevious)
         assertEquals("ours has written its file by then", listOf(1), filesSeenByPrevious)
         assertEquals(sent, 1, launches.sentOrQueued())
         assertTrue(sent, "IllegalStateException" in sent)

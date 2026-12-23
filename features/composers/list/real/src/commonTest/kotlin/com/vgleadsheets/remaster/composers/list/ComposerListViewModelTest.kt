@@ -18,7 +18,6 @@ import net.sigmabeta.sage.debug.ShowDebugProvider
 import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.list.PaginationType
 import net.sigmabeta.sage.settings.DebugSettingsManager
-import net.sigmabeta.sage.testing.FakeAnalytics
 import net.sigmabeta.sage.testing.FakeStorage
 import net.sigmabeta.sage.testing.FakeStringProvider
 import net.sigmabeta.sage.testing.RecordingHatchet
@@ -47,7 +46,6 @@ class ComposerListViewModelTest {
         val dispatchers = SageDispatchers(dispatcher, dispatcher, dispatcher, dispatcher)
         return ComposerListViewModel(
             stringProvider = FakeStringProvider.ids(),
-            analytics = FakeAnalytics(),
             hatchet = RecordingHatchet(),
             dispatchers = dispatchers,
             delayManager = object : DelayManager {

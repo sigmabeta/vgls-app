@@ -26,7 +26,7 @@ Both app graphs pick up `RepositoryModule` because the module is on their compil
   - api: `:vgls:common:repository:real` (and through it `:api`), `:vgls:common:appcomm:real` and
     SAGE's appcomm.
   - implementation: the data sources from `:vgls:common:database:real`; the conversion, downloader,
-    network, offline and notif `:api` modules; and SAGE's coroutines, storage, time, UI strings,
-    analytics and DI.
+    network, offline and notif `:api` modules; and SAGE's coroutines, storage, time, UI strings
+    and DI.
 - **Tests:** none in this module. The bindings are exercised by the app graphs, the apps' JVM tests
   and the UI specs in `:vgls:common:uitest`.

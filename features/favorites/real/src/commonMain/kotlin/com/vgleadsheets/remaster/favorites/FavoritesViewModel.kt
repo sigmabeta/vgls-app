@@ -1,7 +1,6 @@
 package com.vgleadsheets.remaster.favorites
 
 import androidx.lifecycle.ViewModel
-import com.vgleadsheets.analytics.VglsAnalyticsScreen
 import com.vgleadsheets.model.Composer
 import com.vgleadsheets.model.Game
 import com.vgleadsheets.model.Song
@@ -13,7 +12,6 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.onEach
-import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.appcomm.SageAction
@@ -31,7 +29,6 @@ import net.sigmabeta.sage.ui.StringProvider
 @Inject
 class FavoritesViewModel(
     override val stringProvider: StringProvider,
-    override val analytics: Analytics,
     override val hatchet: Hatchet,
     override val dispatchers: SageDispatchers,
     override val delayManager: DelayManager,
@@ -39,8 +36,6 @@ class FavoritesViewModel(
     override val showDebugProvider: ShowDebugProvider,
     private val favoriteRepository: FavoriteRepository,
 ) : VglsListViewModel<State>() {
-    override val screenIdentifier = VglsAnalyticsScreen.LIST_FAVORITE
-
     override fun initialState() = State()
 
     init {

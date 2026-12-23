@@ -15,6 +15,6 @@ maps the `offline/updates` route.
 ## Module facts
 
 - **Plugins:** `sage.kmp` + `metro`; **Targets:** Android + JVM; **Source set:** `commonMain`.
-- **Dependencies:** `api` on analytics, list, model, nav, repository, strings, SAGE time and UI
+- **Dependencies:** `api` on list, model, nav, repository, strings, SAGE time and UI
   components, and viewmodel real; implementation on Metro ViewModel support and SAGE DI.
 - **Tests:** none in this module; the list is covered by the UI specs.

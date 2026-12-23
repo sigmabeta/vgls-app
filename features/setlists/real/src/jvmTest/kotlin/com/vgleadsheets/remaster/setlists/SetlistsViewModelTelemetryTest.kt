@@ -1,7 +1,5 @@
 package com.vgleadsheets.remaster.setlists
 
-import com.vgleadsheets.analytics.RecordingVglsAnalytics
-import com.vgleadsheets.analytics.RecordingVglsAnalytics.CustomEvent
 import com.vgleadsheets.model.setlist.Setlist
 import com.vgleadsheets.nav.Destination
 import kotlinx.coroutines.Dispatchers
@@ -24,9 +22,8 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class SetlistsViewModelAnalyticsTest {
+class SetlistsViewModelTelemetryTest {
     private val dispatcher = StandardTestDispatcher()
-    private val analytics = RecordingVglsAnalytics()
     private val telemetry = FakeTelemetry()
     private val eventDispatcher = RecordingEventDispatcher()
 
@@ -48,7 +45,6 @@ class SetlistsViewModelAnalyticsTest {
         return SetlistsViewModel(
             pendingSongId = pendingSongId,
             stringProvider = FakeStringProvider.prefixed(),
-            analytics = analytics,
             hatchet = RecordingHatchet(),
             dispatchers = dispatchers,
             delayManager = neverDelay(),
@@ -61,7 +57,7 @@ class SetlistsViewModelAnalyticsTest {
     }
 
     @Test
-    fun `creating an empty Setlist logs setlist_create without a song and opens it`() = runTest(dispatcher) {
+    fun `creating an empty Setlist records setlist_created without a Song and opens it`() = runTest(dispatcher) {
         val repository = FakeSetlistRepository()
         val viewModel = viewModel(repository)
         advanceUntilIdle()
@@ -69,7 +65,6 @@ class SetlistsViewModelAnalyticsTest {
         viewModel.sendAction(SetlistsAction.NewSetlistClicked)
         advanceUntilIdle()
 
-        assertEquals(listOf<CustomEvent>(CustomEvent.SetlistCreate(withSong = false)), analytics.customEvents.toList())
         assertEquals(listOf("setlist_created with_song=off"), telemetry.actions())
         val createdId = repository.createdIds.single()
         val navigation = eventDispatcher.events.filterIsInstance<SageEvent.NavigateTo>().single()
@@ -77,7 +72,7 @@ class SetlistsViewModelAnalyticsTest {
     }
 
     @Test
-    fun `creating a Setlist with a Song logs setlist_create with a Song and setlist_add_song`() =
+    fun `creating a Setlist with a Song records setlist_created with a Song and setlist_song_added`() =
         runTest(dispatcher) {
             val repository = FakeSetlistRepository()
             val viewModel = viewModel(repository, pendingSongId = SONG_ID)
@@ -86,20 +81,13 @@ class SetlistsViewModelAnalyticsTest {
             viewModel.sendAction(SetlistsAction.NewSetlistClicked)
             advanceUntilIdle()
 
-            assertEquals(
-                listOf<CustomEvent>(
-                    CustomEvent.SetlistCreate(withSong = true),
-                    CustomEvent.SetlistAddSong,
-                ),
-                analytics.customEvents.toList(),
-            )
             assertEquals(listOf("setlist_created with_song=on", "setlist_song_added"), telemetry.actions())
             assertEquals(SONG_ID, repository.createdWithSong.single().second)
             assertIs<SageEvent.NavigateBack>(eventDispatcher.events.last())
         }
 
     @Test
-    fun `adding a Song to an existing Setlist logs setlist_add_song`() = runTest(dispatcher) {
+    fun `adding a Song to an existing Setlist records setlist_song_added`() = runTest(dispatcher) {
         val repository = FakeSetlistRepository(initialSetlists = listOf(setlist(SETLIST_ID)))
         val viewModel = viewModel(repository, pendingSongId = SONG_ID)
         advanceUntilIdle()
@@ -107,13 +95,12 @@ class SetlistsViewModelAnalyticsTest {
         viewModel.sendAction(SetlistsAction.SetlistClicked(SETLIST_ID))
         advanceUntilIdle()
 
-        assertEquals(listOf<CustomEvent>(CustomEvent.SetlistAddSong), analytics.customEvents.toList())
         assertEquals(listOf("setlist_song_added"), telemetry.actions())
         assertEquals(listOf(SETLIST_ID to SONG_ID), repository.addedEntries)
     }
 
     @Test
-    fun `opening a Setlist from the index logs no Setlist action event`() = runTest(dispatcher) {
+    fun `opening a Setlist from the index records no action`() = runTest(dispatcher) {
         val repository = FakeSetlistRepository(initialSetlists = listOf(setlist(SETLIST_ID)))
         val viewModel = viewModel(repository)
         advanceUntilIdle()
@@ -121,7 +108,6 @@ class SetlistsViewModelAnalyticsTest {
         viewModel.sendAction(SetlistsAction.SetlistClicked(SETLIST_ID))
         advanceUntilIdle()
 
-        assertTrue(analytics.customEvents.isEmpty())
         assertTrue(telemetry.calls.isEmpty())
         assertTrue(eventDispatcher.events.single() is SageEvent.NavigateTo)
     }

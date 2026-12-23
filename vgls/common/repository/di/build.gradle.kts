@@ -24,7 +24,6 @@ kotlin {
                 implementation(projects.vgls.common.notif.api)
                 implementation(libs.sage.common.time)
                 implementation(libs.sage.common.ui.strings)
-                implementation(libs.sage.common.analytics)
                 implementation(libs.sage.common.di)
             }
         }

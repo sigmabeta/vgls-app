@@ -5,10 +5,10 @@ That history is stored on the device and is not sent as a whole to any server. I
 time from the settings menu. Opening a song, game or composer can be reported as it happens, as described
 below.
 
-The published apps can report how they are used in two ways:
-
-- **Telemetry**, the app's own, on Android and the desktop. Settings turns it off.
-- **Firebase**, from Google, in Android releases only. The Telemetry switch does not affect it.
+The published apps, on Android and the desktop, can report how they are used through **Telemetry**, which is the app's
+own. It includes the public names of the songs, games and composers you open. Settings turns it off. There are no
+advertising or third-party analytics SDKs. [Earlier Android versions](#earlier-android-versions) included Firebase, from
+Google.
 
 # Telemetry
 
@@ -38,7 +38,7 @@ Each Event has a name, a time, a severity (always `INFO`) and a few fields:
 | `composer_view` | You open a composer's page | `composer_id` and `composer_name`, as in the public catalog |
 | `search_performed` | A search has finished, whether it found anything or not | `result_count`: how many results, and `screen`: `Search`. Never what you searched for |
 | `action` | You do one of the things listed below | `action`: its name. For some, `detail`: one value from a fixed list |
-| `error` | The app logs an error. Once for each part of the app that logs one, and only a limited number each time the app runs | `operation`: the name of that part of the app. Never the error's text |
+| `error` | The app logs an error. Once for each part of the app that logs one, and only a limited number each time the app runs | `operation`: the name of that part of the app, such as `ImageLoading`. Never the error's text |
 | `crash` | The app crashed. Sent the next time the app starts | The kind of error, the thread it happened on, where in the code it happened, and the names of the parts of the app that had just logged an error. Not the error's message |
 
 Android 11 and later also sends crashes in native code and "app not responding" stops as `crash` Events,
@@ -95,21 +95,19 @@ Android doesn't back the app up. If you move to a new device by copying from the
 later, the app's settings can go with it: the new device then has the same Install id and the same choice.
 Unsent Events and crash reports don't.
 
-# Third-party services
+# Earlier Android versions
 
-Android releases can also include Firebase, from Google. Nightlies, the desktop app and builds you make
-yourself without a Firebase configuration don't. Telemetry's switch doesn't turn it off.
+Android releases up to 2.3.2 included Firebase, from Google, and have no setting that turns it off. Later versions don't
+include it: updating the app stops what is described here. The desktop app and nightlies never included it. In those
+earlier releases:
 
-- When the user visits a screen in the VGLeadSheets app, information about that screen visit is sent
-  to Firebase Analytics. This includes the number the app gave a setlist when it was made, for a setlist's
-  screen, but never its name. So are the names of the songs, games and composers the user opens, the part
-  they read, the kinds of action they take, such as reordering a setlist, and errors, with their messages.
-  What the user types is not sent. This collection is governed
-  by [Google's Privacy Policy](https://support.google.com/analytics/answer/7318509?hl=en).
-- If the user crashes, information about that crash is sent to Crashlytics. This collection is
-  governed by [Crashlytics' Privacy Policy](https://firebase.google.com/support/privacy).
-- Firebase Performance Monitoring measures how long the app takes to start and to load its screens, and the
-  address, size and duration of its network requests. In a release that has both, that includes the requests
-  that send Telemetry: Google can then see the address they go to, how large they are and how long they take,
-  but not the Events in them. This collection is governed by
+- When the user visits a screen, information about that visit is sent to Firebase Analytics. This includes the number the
+  app gave a setlist when it was made, for a setlist's screen, but never its name. So are the names of the songs, games
+  and composers the user opens, the part they read, the kinds of action they take, such as reordering a setlist, and
+  errors, with their messages. What the user types is not sent. This collection is governed by
+  [Google's Privacy Policy](https://support.google.com/analytics/answer/7318509?hl=en).
+- If the user crashes, information about that crash is sent to Crashlytics. This collection is governed by
+  [Crashlytics' Privacy Policy](https://firebase.google.com/support/privacy).
+- Firebase Performance Monitoring measures how long the app takes to start and to load its screens, and the address, size
+  and duration of its network requests. This collection is governed by
   [Firebase's Privacy Policy](https://firebase.google.com/support/privacy).

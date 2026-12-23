@@ -12,7 +12,6 @@ kotlin {
         named("commonMain") {
             dependencies {
                 implementation(projects.vgls.common.telemetry.api)
-                api(projects.vgls.common.analytics.api)
                 api(libs.sage.common.list)
                 api(projects.vgls.common.model.api)
                 api(projects.vgls.common.nav.api)
@@ -38,7 +37,6 @@ kotlin {
                 implementation(libs.sage.testing.testSupport)
                 implementation(libs.sage.common.settings.general)
                 implementation(libs.sage.common.debug)
-                implementation(projects.vgls.common.analytics.fake)
             }
         }
     }

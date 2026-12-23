@@ -19,8 +19,9 @@ for video game songs, laid out for reading at a jam session.
 ## Privacy
 
 Published builds can send a little Telemetry: the screens, songs, games and composers opened, a few actions, and
-crashes. Never your setlists or what you type, and Settings turns it off. Android releases can also include Firebase.
-A build you make yourself sends nothing. The [privacy policy](PRIVACY.md) lists all of it.
+crashes. Never your setlists or what you type, and Settings turns it off. There are no
+advertising or third-party analytics SDKs. A build you make yourself sends nothing. The [privacy policy](PRIVACY.md)
+lists all of it.
 
 ## Building
 
@@ -35,7 +36,6 @@ cd vgls-app
 ```
 
 If you cloned without `--recurse-submodules`, run `git submodule update --init --recursive` first.
-Builds without a `google-services.json` leave out Firebase and work without one.
 
 ## Documentation
 

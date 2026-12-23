@@ -50,7 +50,6 @@ jobs:
       # previous nightly and beside the release app.
       upload-key: ${{ secrets.UPLOAD_KEY }}
       upload-keypass: ${{ secrets.UPLOAD_KEYPASS }}
-      google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
       cache-user: ${{ secrets.GRADLE_CACHE_USER || 'ci' }}
       cache-password: ${{ secrets.GRADLE_CACHE_PASSWORD }}
       cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}

@@ -15,7 +15,6 @@ kotlin {
         named("commonMain") {
             dependencies {
                 implementation(projects.vgls.common.telemetry.api)
-                api(projects.vgls.common.analytics.api)
                 api(libs.androidx.lifecycle.runtimeCompose)
                 api(projects.vgls.common.wakelocks.api)
                 api(projects.vgls.common.nav.api)
@@ -55,7 +54,6 @@ kotlin {
                 implementation(libs.sage.common.time)
                 implementation(libs.sage.common.settings.general)
                 implementation(libs.sage.common.debug)
-                implementation(projects.vgls.common.analytics.fake)
                 implementation(projects.vgls.common.database.api)
                 implementation(projects.vgls.common.environment.api)
                 implementation(projects.vgls.common.settings.part.real)

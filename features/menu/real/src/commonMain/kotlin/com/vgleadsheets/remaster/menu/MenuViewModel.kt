@@ -27,8 +27,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import net.sigmabeta.sage.analytics.Analytics
-import net.sigmabeta.sage.analytics.AnalyticsScreen
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appcomm.EventSink
 import net.sigmabeta.sage.appcomm.LCE
@@ -54,7 +52,6 @@ import net.sigmabeta.sage.ui.settings.SageTelemetrySetting
 @Inject
 class MenuViewModel(
     stringProvider: StringProvider,
-    override val analytics: Analytics,
     private val hatchet: Hatchet,
     dispatchers: SageDispatchers,
     private val eventDispatcher: EventDispatcher,
@@ -81,8 +78,6 @@ class MenuViewModel(
     telemetrySetting = SageTelemetrySetting(telemetryConsent, VglsStringId.SETTINGS_CAPTION_TELEMETRY),
 ),
     EventSink {
-    override val screenIdentifier = AnalyticsScreen.SETTINGS
-
     /** Each setting as last loaded or picked: a second tap on the same value is no change. */
     private val currentSettings = mutableMapOf<VglsSetting, Any>()
 

@@ -9,7 +9,7 @@
   for assisted arguments): runs both the single-Sheet and Setlist reader modes. It follows Setlist
   entries and alternate-Sheet settings, updates off-screen Sheets ahead of time, records play history
   with a timer, starts/hides the chrome after a `TimerScale`-scaled timeout, holds the wake lock while
-  reading and logs Setlist read/skip analytics, and a skip to Telemetry. `ViewerArgs` carries the input.
+  reading and records a skipped Setlist Sheet in Telemetry. `ViewerArgs` carries the input.
 - Viewer state/types: `ViewerState`, `ViewerSheet`, `SetlistCursor`, `SheetsOnScreen`,
   `PreviewStrip`, `PaperDecoder` (maps the chosen Sheet colour mode to ink/paper colours),
   `TurnButton`, `ViewerTags`. `Action`s cover page turns, retry/skip on error, chrome toggles and
@@ -25,7 +25,7 @@ this module; the Android and desktop entry points supply the PDF decoder and wak
 
 - **Plugins:** `sage.kmp` + `sage.compose.kmp` + `metro` + Compose Multiplatform; **Targets:**
   Android + JVM; **Source sets:** `commonMain` and `jvmTest`.
-- **Dependencies:** `api` on analytics, lifecycle-runtime-compose, wakelocks API and nav;
+- **Dependencies:** `api` on lifecycle-runtime-compose, wakelocks API and nav;
   implementation on PDF API, downloader API, UI components API, SAGE
   composables/list-screens/PDF/page-strip/UI icons/logging/DI, viewmodel base real, repository,
   bitmaps, appcomm, theme, strings, display settings, images API, timers, immutable collections,
@@ -33,5 +33,5 @@ this module; the Android and desktop entry points supply the PDF decoder and wak
 - **Tests:** eight `jvmTest` classes pin the behaviour — `PaperDecoderTest` (4),
   `SetlistCursorTest` (7), `SetlistStripRestoreTest` (1), `SheetsOnScreenTest` (6),
   `ViewerChromeTimerTest` (2), `ViewerSheetTest` (1), `ViewerStateSheetTest` (5) and
-  `ViewerViewModelAnalyticsTest` (2); the full screen is covered by the UI spec in
+  `ViewerViewModelTelemetryTest` (2); the full screen is covered by the UI spec in
   `:vgls:common:uitest`.

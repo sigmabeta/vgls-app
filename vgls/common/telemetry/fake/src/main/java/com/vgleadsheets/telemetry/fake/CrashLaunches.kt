@@ -26,7 +26,7 @@ class CrashLaunches<G : VglsTelemetryLaunch>(
     private val marker: () -> String?,
 ) {
     /**
-     * Has [crash] go uncaught in a launch. [previous] is the crash handler that was there before it, as Crashlytics'
+     * Has [crash] go uncaught in a launch. [previous] is the crash handler that was there before it, as the system's
      * is.
      */
     fun crash(

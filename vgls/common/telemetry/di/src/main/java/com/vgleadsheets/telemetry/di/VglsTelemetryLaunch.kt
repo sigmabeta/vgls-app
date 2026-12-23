@@ -24,8 +24,8 @@ interface VglsTelemetryLaunch {
  * Starts crash reporting and Telemetry. Call it once, as soon as the graph exists, and in every build: one without an
  * endpoint sends nothing, but still keeps crash files and clears the drain's markers.
  *
- * Crashlytics installs its own crash handler in a `ContentProvider`, before any `Application` code. Ours is installed
- * over it and runs it afterwards, so both see every crash.
+ * Our crash handler writes its file and then runs the one that was there before, so on Android the system still ends
+ * the process.
  */
 fun VglsTelemetryLaunch.startTelemetry() {
     crashReporter.install() // first, so a failing start is seen

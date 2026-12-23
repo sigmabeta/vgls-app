@@ -13,7 +13,7 @@
 - `HostLifecycle`: report the shell host's resume/pause around a list screen.
 
 All list features (songs, composers, games, tags, …) build their screens on this module, so list
-state, analytics, chrome and reordering behave identically.
+state, chrome and reordering behave identically.
 
 ## Module facts
 

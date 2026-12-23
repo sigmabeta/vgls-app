@@ -21,7 +21,6 @@ kotlin {
                 implementation(projects.vgls.common.viewmodel.base.real)
                 implementation(projects.vgls.common.settings.part.real)
                 implementation(libs.sage.common.coroutines)
-                implementation(libs.sage.common.analytics)
                 implementation(libs.sage.common.debug)
                 implementation(libs.metrox.viewmodel)
                 implementation(libs.sage.common.di)
