@@ -206,6 +206,28 @@ class SetlistUpkeepTest {
     }
 
     @Test
+    fun aFetchThatFinishesAfterTheStoreLosesItsSheetDoesNotMarkItPresent() = runBlocking<Unit> {
+        val song = song(1)
+        val recorded = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        records.onRecord = {
+            if (recorded.complete(Unit)) resume.await()
+        }
+        keep(1, song)
+        upkeep.start()
+        withTimeout(WAIT) { recorded.await() }
+        awaitStatus(1) { it is SetlistOfflineStatus.Kept && it.downloaded == 1 }
+
+        store.present.clear()
+        refreshes.value++
+        awaitStatus(1) { it is SetlistOfflineStatus.Kept && it.downloaded == 0 }
+        resume.complete(Unit)
+
+        awaitPhase(1, Phase.DOWNLOADED)
+        assertEquals(song.offlineSheetFiles().toSet(), store.present.toSet())
+    }
+
+    @Test
     fun anOutdatedRecordShowsItsSheetsAsUpdatePendingWhileTheWorkerDownloadsTheirUpdate() = runBlocking<Unit> {
         val song = song(1)
         val sheets = song.offlineSheetFiles().size
@@ -725,6 +747,10 @@ class SetlistUpkeepTest {
 private class InMemoryRecords : RetainedSheetDataSource {
     private val rows = MutableStateFlow<List<RetainedSheet>>(emptyList())
 
+    /** Called after a record is stored, so a spec can hold the download that stored it. */
+    @Volatile
+    var onRecord: (suspend (RetainedSheet) -> Unit)? = null
+
     /** How many times every record has been asked for. */
     val allReads = AtomicInteger()
 
@@ -738,10 +764,13 @@ private class InMemoryRecords : RetainedSheetDataSource {
         .filter { it.fileName == fileName && it.partApiId == partApiId && it.isAlternate == isAlternate }
         .mapTo(HashSet()) { it.songId }
 
-    override suspend fun record(sheet: RetainedSheet) = rows.update { all ->
-        all.filterNot {
-            it.songId == sheet.songId && it.partApiId == sheet.partApiId && it.isAlternate == sheet.isAlternate
-        } + sheet
+    override suspend fun record(sheet: RetainedSheet) {
+        rows.update { all ->
+            all.filterNot {
+                it.songId == sheet.songId && it.partApiId == sheet.partApiId && it.isAlternate == sheet.isAlternate
+            } + sheet
+        }
+        onRecord?.invoke(sheet)
     }
 
     override suspend fun markOutdated(songIds: Collection<Long>, verifiedBefore: Long?) = rows.update { all ->

@@ -216,7 +216,9 @@ class SetlistUpkeep(
                                 (dueAt == null || dueAt <= elapsed)
                             if (ready) {
                                 val keptNow = kept ?: retention.keptSongIds().also { kept = it }
-                                val job = async(start = CoroutineStart.UNDISPATCHED) { fetch(file, songId, keptNow) }
+                                val job = async(start = CoroutineStart.UNDISPATCHED) {
+                                    fetch(file, songId, keptNow, order.scan)
+                                }
                                 inFlight = file to job
                                 val fetched = awaitDownload(job)
                                 inFlight = null
@@ -282,10 +284,11 @@ class SetlistUpkeep(
     /**
      * Downloads [songId]'s [file] if it is not current, recording it if [kept] names the Song. A
      * failure, even a cancellation not aimed at this download, is logged, and leaves any retained
-     * copy as it was.
+     * copy as it was. If a newer scan ran while it finished, the store is checked again rather than
+     * marking a Sheet present the scan has already found gone.
      */
     @Suppress("TooGenericExceptionCaught") // a failed Sheet must not stop the others
-    private suspend fun fetch(file: SheetFile, songId: Long, kept: Set<Long>): Boolean {
+    private suspend fun fetch(file: SheetFile, songId: Long, kept: Set<Long>, scan: Int): Boolean {
         val fetched = try {
             retention.keepCurrent(songId, file, kept)
             true
@@ -296,14 +299,16 @@ class SetlistUpkeep(
         }
         state.update { current ->
             current?.let {
-                if (fetched) {
-                    it.copy(
+                when {
+                    !fetched -> it.copy(failed = it.failed + file)
+
+                    it.scan == scan || store.isReadable(file) -> it.copy(
                         present = it.present + file,
                         retained = it.retained - file,
                         failed = it.failed - file,
                     )
-                } else {
-                    it.copy(failed = it.failed + file)
+
+                    else -> it.copy(present = it.present - file, retained = it.retained - file)
                 }
             }
         }
