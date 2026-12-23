@@ -24,7 +24,7 @@ kotlin {
                 implementation(libs.kotlinx.coroutines.core)
             }
         }
-        named("commonTest") {
+        named("jvmTest") {
             dependencies {
                 implementation(kotlin("test"))
             }
