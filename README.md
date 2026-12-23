@@ -18,7 +18,7 @@ for video game songs, laid out for reading at a jam session.
 
 ## Building
 
-You need JDK 17 or newer and the Android SDK, with `sdk.dir` set in `local.properties`.
+You need JDK 25 or newer and the Android SDK, with `sdk.dir` set in `local.properties`.
 
 ```sh
 git clone --recurse-submodules https://github.com/sigmabeta/vgls-app.git

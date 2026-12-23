@@ -9,7 +9,8 @@
   Compose Multiplatform and `sage.desktop.app`. The application main class is
   `com.vgleadsheets.jvm.MainKt`, packaged with jpackage for Deb, Rpm, Msi and Dmg under package name
   `vgleadsheets` or `vgleadsheets-nightly`, with icons, Windows upgrade UUID and bundle id
-  `com.vgleadsheets`; all modules are included, and `-Pvgls.jvm.jpackageJdk` can supply a JDK.
+  `com.vgleadsheets`; `sage.desktop.app` fills the runtime with every module the building JDK can link,
+  and `-Pvgls.jvm.jpackageJdk` can supply a JDK.
   SAGE's desktop-app convention supplies build info under package `com.vgleadsheets.jvm`, with
   fallbacks (version name `desktop`, code 1, branch `desktop`) and `VGLS_BUILD_*` /
   `-Pvgls.build.*` overrides (the CI workflows set `VGLS_BUILD_BRANCH`), and passes

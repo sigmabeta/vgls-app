@@ -40,7 +40,7 @@ compose.desktop {
     application {
         mainClass = "com.vgleadsheets.jvm.MainKt"
         // jpackage ships with a full JDK; a dev machine's Gradle JDK may be a stripped JBR without it.
-        // Override locally with -Pvgls.jvm.jpackageJdk=/path/to/jdk21. CI's Temurin 21 has jpackage, so
+        // Override locally with -Pvgls.jvm.jpackageJdk=/path/to/jdk25. CI's Temurin 25 has jpackage, so
         // it leaves this unset and Compose uses the build JDK.
         providers.gradleProperty("vgls.jvm.jpackageJdk").orNull?.let { javaHome = it }
         // The vgm-metadata server for IGDB cover art, read by JvmNetworkModule; unset turns it off.
@@ -62,9 +62,7 @@ compose.desktop {
             packageName = if (sageAppVersion.nightly.get()) "vgleadsheets-nightly" else "vgleadsheets"
             // No packageVersion: sage.desktop.app sets it from the build's version — the release tag's
             // numeric part, or a nightly's date as YY.M.D in jpackage's version shape.
-            // Bundle the full JDK runtime rather than a module-inferred subset, so a reflection or
-            // service-loader dependency can't fail only in the packaged app.
-            includeAllModules = true
+            // No includeAllModules either: sage.desktop.app bundles every module the JDK can link.
             windows {
                 // Stable UUID: a newer installer upgrades the existing install in place instead of
                 // stacking a second copy beside it. Generated once for VGLS; never change it.
