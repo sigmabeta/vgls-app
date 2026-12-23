@@ -10,7 +10,7 @@
 # Exception class names are matched by simpleName in ImageLoadErrorStringId (e.g. ktor's
 # ConnectTimeoutException / HttpRequestTimeoutException), and Telemetry sends them with a crash.
 # Names only: unused exceptions may still be shrunk.
--keepnames class * extends java.lang.Exception
+-keepnames class * extends java.lang.Throwable
 
 # ViewModel simple names are the `source` of SageEvent.NavigateBack, and used in log lines (VglsViewModel,
 # VglsListViewModel, PartsListViewModel). Keep their values stable across releases.
