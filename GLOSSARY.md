@@ -67,3 +67,8 @@ _Avoid_: Track, slot
 An address that opens one of the app's screens directly, with Home beneath it when the app was not
 already running.
 _Avoid_: App link, URL, shortcut
+
+### Telemetry
+
+**Telemetry**, **Event**, **Install id**, **Telemetry consent** and **Reporting build** mean what
+[SAGE's glossary](sage/GLOSSARY.md) says. Firebase's Analytics, Crashlytics and Performance are not Telemetry.

@@ -50,6 +50,24 @@ Run the desktop app (Compose Multiplatform, JVM):
 ./gradlew :apps:jvm:run
 ```
 
+## Telemetry
+
+What the app sends is in the [privacy policy](privacy.md). A build sends nothing unless it was given both of
+these in its environment:
+
+```sh
+SAGE_TELEMETRY_BUILD_URL=http://127.0.0.1:4318/v1/logs SAGE_TELEMETRY_BUILD_TOKEN=local ./gradlew :apps:jvm:run
+```
+
+Only `release.yml` and `nightly.yml` set them, from the `TELEMETRY_URL` Actions variable (the collector's address with
+its whole path, such as `https://collector.example.com/v1/logs`) and the `TELEMETRY_TOKEN` secret, and only on
+the Gradle steps that build what people install. With neither, the published apps send nothing; with only one,
+the build fails and names the missing one. Don't set them anywhere else: a desktop build made with them reports,
+whatever it was for. On Android only the `release` type takes them, and it refuses plain `http`.
+
+A desktop build keeps its settings and files where the installed app does. Run it with the system property
+`vgls.dataDir=<directory>` to keep them somewhere else.
+
 ## Checks
 
 `scripts/ci/verify.sh` mirrors CI's checks (ktlint, detekt, the Android API check, Paparazzi

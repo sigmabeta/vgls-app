@@ -38,7 +38,7 @@ class TelemetryScreensTest {
                 Destination.OFFLINE_UPDATES to "OfflineUpdates",
                 Destination.NONE to null,
             ),
-            Destination.entries.associateWith { destination -> destination.telemetryScreen?.let { it::class.simpleName } },
+            Destination.entries.associateWith { it.telemetryScreen?.let { screen -> screen::class.simpleName } },
         )
     }
 }

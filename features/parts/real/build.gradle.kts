@@ -24,5 +24,15 @@ kotlin {
                 implementation(libs.sage.common.di)
             }
         }
+
+        named("jvmTest") {
+            dependencies {
+                implementation(kotlin("test"))
+                implementation(libs.kotlinx.coroutines.test)
+                implementation(libs.sage.common.settings.general)
+                implementation(libs.sage.testing.testSupport)
+                implementation(projects.vgls.common.testing)
+            }
+        }
     }
 }

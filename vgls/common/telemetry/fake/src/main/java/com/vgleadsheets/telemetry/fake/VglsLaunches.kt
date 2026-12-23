@@ -89,4 +89,4 @@ fun <G : VglsTelemetryLaunch> TestCollector.bodiesAfterACrash(next: () -> G, que
 fun crashesIn(bodies: String): Int = bodies.split(CRASH).size - 1
 
 /** Only the Event's own name: an attribute repeats it. */
-private const val CRASH = "\"eventName\":\"crash\""
+private const val CRASH = """"eventName":"crash""""

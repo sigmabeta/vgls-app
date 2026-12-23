@@ -65,7 +65,9 @@ class TelemetryTest {
         val body = requireNotNull(bodyOfFirstRequest())
         val expected = listOf("Home", "SongDetail", "SetlistDetail", "SetlistReader", "SetlistDetail")
         assertEquals(expected, screenViews(body), body)
-        listOf("song_view", "favorite_toggled", "setlist_read").forEach { assertEquals(1, body.countOf(it), "$it in $body") }
+        listOf("song_view", "favorite_toggled", "setlist_read").forEach { name ->
+            assertEquals(1, body.countOf(name), "$name in $body")
+        }
         assertContains(body, song.name)
         assertFalse(SETLIST_NAME in body, body)
         assertFalse("setlists/" in body || "viewer/setlist" in body, body)
@@ -81,6 +83,20 @@ class TelemetryTest {
         val body = requireNotNull(bodyOfFirstRequest())
         assertEquals(1, body.countOf("search_performed"), body)
         assertFalse(QUERY in body, body)
+    }
+
+    @Test
+    fun aComposerIsOneViewHoweverOftenItsRowChanges() = runVglsUiTest(graph = graph) {
+        val composer = runBlocking { graph.composerRepository.getAllComposers().first { it.isNotEmpty() } }.first()
+        openLink("vgleadsheets://composers/${composer.id}")
+        waitForContent("Add to Favorites")
+        clickCta("Add to Favorites")
+        waitForContent("Remove from Favorites")
+        stay()
+
+        val body = requireNotNull(bodyOfFirstRequest())
+        assertEquals(1, body.countOf("composer_view"), body)
+        assertContains(body, composer.name)
     }
 
     @Test
@@ -119,8 +135,11 @@ class TelemetryTest {
     }
 
     /** How many Events or actions are called [name]; an Event has its name in it three times. */
-    private fun String.countOf(name: String): Int =
-        maxOf(split("\"eventName\":\"$name\"").size, split("{\"key\":\"action\",\"value\":{\"stringValue\":\"$name\"}").size) - 1
+    private fun String.countOf(name: String): Int {
+        val events = split(""""eventName":"$name"""").size - 1
+        val actions = split("""{"key":"action","value":{"stringValue":"$name"}""").size - 1
+        return events + actions
+    }
 
     private fun bodyOfFirstRequest(timeoutSeconds: Int = 30): String? = runBlocking {
         withTimeout(30.seconds) { graph.telemetryConsent.enabled.first() }

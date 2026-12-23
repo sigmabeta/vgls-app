@@ -8,6 +8,7 @@
   The only Events that carry a name or an id. Nothing the user made or typed goes through it.
 - `VglsTelemetryAction`: the closed list of actions, with `CatalogKind`, `SetlistDetail` and `VglsSetting` for their
   details. A new action is a new entry here, recorded with SAGE's `Telemetry.recordAction` once the change has happened.
+- `Telemetry.recordMark`: a favorite or offline mark, recorded only when it was known to be the other way before.
 - `VglsTelemetryScreen`: one object per screen. The names are sent, so don't rename them.
 
 The screens are recorded in one place, `RemasterAppUi`; no screen or ViewModel reports itself.

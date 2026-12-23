@@ -18,8 +18,8 @@ import okio.Path.Companion.toOkioPath
 /**
  * Android's own parts of Telemetry; `:vgls:common:telemetry:di` has the rest.
  *
- * Both write to `noBackupFilesDir`. The app has no cloud backup, but setting up a new device copies `filesDir` to it, which would send the
- * queued Events again, and crash files have whole error messages, which must not leave the device.
+ * Both write to `noBackupFilesDir`. The app has no cloud backup, but setting up a new device copies `filesDir` to it,
+ * which would send the queued Events again, and crash files have whole error messages, which must not leave the device.
  */
 @BindingContainer
 @ContributesTo(AppScope::class)

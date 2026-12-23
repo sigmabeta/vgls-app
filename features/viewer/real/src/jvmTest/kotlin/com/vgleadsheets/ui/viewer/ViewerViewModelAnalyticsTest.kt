@@ -52,10 +52,8 @@ class ViewerViewModelAnalyticsTest {
         runCurrent()
 
         assertEquals(listOf<CustomEvent>(CustomEvent.SetlistSkip), analytics.customEvents.toList())
-        assertEquals(
-            listOf<FakeTelemetry.Call>(FakeTelemetry.Call.Action(VglsTelemetryAction.SETLIST_SHEET_SKIPPED, detail = null)),
-            telemetry.calls.toList(),
-        )
+        val skip = FakeTelemetry.Call.Action(VglsTelemetryAction.SETLIST_SHEET_SKIPPED, detail = null)
+        assertEquals(listOf<FakeTelemetry.Call>(skip), telemetry.calls.toList())
         assertEquals(setOf(FIRST_ENTRY_ID), viewModel.uiState.value.setlist?.skipped)
     }
 

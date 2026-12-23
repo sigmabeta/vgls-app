@@ -9,6 +9,7 @@
   composers; records history only after a settled non-empty query, enforces a minimum query length,
   clears results on clear and navigates to the result's detail route.
 - `SearchState`: builds the history, empty, error and results list items.
+- `SearchTelemetryReporter`: records each settled search once in Telemetry, with the number of results and never the text.
 - `SearchScreen`: the composable wrapping SAGE's search screen with the app's text field, list and
   empty/error rendering.
 - `searchViewModel(...)`: injection helper for the assisted factory; the ViewModel contributes a
@@ -25,6 +26,6 @@
   composables/search screen/search/appcomm/UI icons/DI, UI list API, nav, viewmodel base real,
   repository, PDF real, URL-info real, timers, Metro ViewModel integrations; `androidMain` adds theme
   and preview tooling.
-- **Tests:** `SearchViewModelTest` (7 tests) pins debounce/settle behaviour, history recording, minimum
+- **Tests:** `SearchTelemetryReporterTest` pins which searches count; `SearchViewModelTest` (7 tests) pins debounce/settle behaviour, history recording, minimum
   query length, clearing and navigation; `SearchScreenTest` (4 tests) pins the Compose screen states;
   the same UI spec also runs on an Android device.

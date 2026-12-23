@@ -271,7 +271,7 @@ class ComposerDetailViewModel(
         }
     }
 
-    /** The composer is loaded again whenever its row changes, as marking it a favorite does; that is not another view. */
+    /** The composer is loaded again whenever its row changes, as a favorite mark does; that is not another view. */
     private fun recordViewOnce(composer: Composer) {
         if (isViewRecorded) return
         isViewRecorded = true

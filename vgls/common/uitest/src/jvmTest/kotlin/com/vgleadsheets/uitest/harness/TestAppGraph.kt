@@ -39,6 +39,7 @@ import com.vgleadsheets.remaster.home.modules.RngModule
 import com.vgleadsheets.remaster.home.RandomProvider
 import com.vgleadsheets.remaster.home.SystemRandomProvider
 import com.vgleadsheets.downloader.SheetRetention
+import com.vgleadsheets.repository.ComposerRepository
 import com.vgleadsheets.repository.SetlistRepository
 import com.vgleadsheets.repository.SongRepository
 import com.vgleadsheets.repository.UpdateManager
@@ -143,6 +144,7 @@ interface TestAppGraph : ViewModelGraph {
 
     // What the viewer spec reads and sets directly: the catalogue, the selected part and the event bus.
     val songRepository: SongRepository
+    val composerRepository: ComposerRepository
     val setlistRepository: SetlistRepository
     val songDataSource: SongDataSource
     val selectedPartManager: SelectedPartManager

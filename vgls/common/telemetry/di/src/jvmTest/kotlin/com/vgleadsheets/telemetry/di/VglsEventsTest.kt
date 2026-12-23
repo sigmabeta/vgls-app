@@ -45,7 +45,10 @@ class VglsEventsTest {
         val reporter = reporter(endpointUrl = "https://collector.example.com/v1/logs")
         VglsTelemetryScreen.SetlistDetail.let(reporter.telemetry::recordScreenView)
         reporter.telemetry.recordSearch(resultCount = 7, destination = VglsTelemetryScreen.Search)
-        reporter.telemetry.recordAction(VglsTelemetryAction.FAVORITE_TOGGLED, TelemetryDetail.of(CatalogKind.SONG, true))
+        reporter.telemetry.recordAction(
+            VglsTelemetryAction.FAVORITE_TOGGLED,
+            TelemetryDetail.of(CatalogKind.SONG, true),
+        )
         reporter.telemetry.recordAction(
             VglsTelemetryAction.SETTING_CHANGED,
             TelemetryDetail.of(VglsSetting.KEEP_SCREEN_ON, false),

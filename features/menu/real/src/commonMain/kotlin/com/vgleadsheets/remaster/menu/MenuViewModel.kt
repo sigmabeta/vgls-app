@@ -242,13 +242,15 @@ class MenuViewModel(
     private fun onKeepScreenOnClicked() {
         val oldValue = state.value.appState.keepScreenOn ?: return
         generalSettingsManager.setKeepScreenOn(!oldValue)
-        recordChange(VglsSetting.KEEP_SCREEN_ON, oldValue, !oldValue, TelemetryDetail.of(VglsSetting.KEEP_SCREEN_ON, !oldValue))
+        val detail = TelemetryDetail.of(VglsSetting.KEEP_SCREEN_ON, !oldValue)
+        recordChange(VglsSetting.KEEP_SCREEN_ON, oldValue, !oldValue, detail)
     }
 
     private fun onScrollFreelyInPortraitClicked() {
         val oldValue = state.value.appState.scrollFreelyInPortrait ?: return
         sheetScrollManager.setScrollFreelyInPortrait(!oldValue)
-        recordChange(VglsSetting.SCROLL_FREELY, oldValue, !oldValue, TelemetryDetail.of(VglsSetting.SCROLL_FREELY, !oldValue))
+        val detail = TelemetryDetail.of(VglsSetting.SCROLL_FREELY, !oldValue)
+        recordChange(VglsSetting.SCROLL_FREELY, oldValue, !oldValue, detail)
     }
 
     private fun onSheetColorModeSelected(mode: SheetColorMode) {

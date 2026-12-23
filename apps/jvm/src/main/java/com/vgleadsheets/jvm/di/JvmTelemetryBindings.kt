@@ -17,7 +17,9 @@ import okio.FileSystem
 import okio.Path.Companion.toOkioPath
 import java.io.File
 
-/** The desktop's own parts of Telemetry; `:vgls:common:telemetry:di` has the rest. Both write beside the app's settings. */
+/**
+ * The desktop's own parts of Telemetry; `:vgls:common:telemetry:di` has the rest. Both write beside the app's settings.
+ */
 @BindingContainer
 @ContributesTo(AppScope::class)
 object JvmTelemetryBindings {
@@ -36,5 +38,6 @@ object JvmTelemetryBindings {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideCrashDirectory(@Named("workDir") workDir: File): CrashDirectory = CrashDirectory(File(workDir, "crashes"))
+    fun provideCrashDirectory(@Named("workDir") workDir: File): CrashDirectory =
+        CrashDirectory(File(workDir, "crashes"))
 }
