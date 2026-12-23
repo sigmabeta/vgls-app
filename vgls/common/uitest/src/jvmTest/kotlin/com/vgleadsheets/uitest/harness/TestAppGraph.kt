@@ -48,6 +48,8 @@ import com.vgleadsheets.settings.display.SheetScrollManager
 import com.vgleadsheets.settings.display.vglsGeneralSettingsManager
 import com.vgleadsheets.settings.part.SelectedPartManager
 import com.vgleadsheets.strings.loadVglsStrings
+import com.vgleadsheets.telemetry.di.TelemetryWithoutAnalyticsBindings
+import com.vgleadsheets.telemetry.di.VglsTelemetryPlatform
 import com.vgleadsheets.timers.TimerScale
 import com.vgleadsheets.urlinfo.UrlInfoProvider
 import com.vgleadsheets.versions.AppVersionManager
@@ -57,6 +59,7 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.createGraphFactory
 import dev.zacsweers.metrox.viewmodel.ViewModelGraph
+import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
@@ -84,6 +87,13 @@ import net.sigmabeta.sage.settings.DebugSettingsManager
 import net.sigmabeta.sage.settings.GeneralSettingsManager
 import net.sigmabeta.sage.settings.environment.EnvironmentManager
 import net.sigmabeta.sage.storage.common.Storage
+import net.sigmabeta.sage.telemetry.ScreenViewRecorder
+import net.sigmabeta.sage.telemetry.StoredTelemetryConsentBindings
+import net.sigmabeta.sage.telemetry.TelemetryConsent
+import net.sigmabeta.sage.telemetry.TelemetryDevice
+import net.sigmabeta.sage.telemetry.TelemetryEndpoint
+import net.sigmabeta.sage.telemetry.TelemetryPlatform
+import net.sigmabeta.sage.telemetry.TelemetryReporter
 import net.sigmabeta.sage.testing.FakeStorage
 import net.sigmabeta.sage.time.JavaTimeProvider
 import net.sigmabeta.sage.time.TimeProvider
@@ -91,6 +101,8 @@ import net.sigmabeta.sage.ui.MapStringProvider
 import net.sigmabeta.sage.ui.StringProvider
 import net.sigmabeta.sage.viewmodel.factory.ViewModelFactoryBindings
 import okio.Path.Companion.toOkioPath
+import okio.Path.Companion.toPath
+import okio.fakefilesystem.FakeFileSystem
 import java.io.File
 import java.nio.file.Files
 import java.util.Random
@@ -104,13 +116,20 @@ import java.util.Random
  * Sheet as flat-colour Pages. The databases are the platform's own
  * (`TestDatabases`, one per test tree), in memory.
  *
+ * Telemetry runs over an in-memory queue and sends nothing, unless a spec asks for a mock collector.
+ *
  * Every `@ContributesIntoMap` ViewModel and `@ContributesTo` module on the test classpath aggregates
  * into it, as into the apps' graphs. One graph per test, so nothing a test does reaches the next.
  */
 @SingleIn(AppScope::class)
 @DependencyGraph(
     AppScope::class,
-    bindingContainers = [JvmDispatcherBindings::class, ViewModelFactoryBindings::class],
+    bindingContainers = [
+        JvmDispatcherBindings::class,
+        ViewModelFactoryBindings::class,
+        TelemetryWithoutAnalyticsBindings::class,
+        StoredTelemetryConsentBindings::class,
+    ],
     // Replaced by provideHomeModuleProvider below, which adds a section the specs can hold back.
     excludes = [HomeModuleBindings::class],
 )
@@ -154,6 +173,11 @@ interface TestAppGraph : ViewModelGraph {
     /** Home's sections: the apps' own, and a section a spec can hold back. */
     val homeModuleProvider: HomeModuleProvider
     val heldHomeSection: HeldHomeSection
+
+    /** What the shell and the Telemetry spec read; nothing starts the reporter unless a spec does. */
+    val screenViewRecorder: ScreenViewRecorder
+    val telemetryReporter: TelemetryReporter
+    val telemetryConsent: TelemetryConsent
 
     /** The app-lifetime scope; cancelled when the test ends, so no work outlives its test. */
     val coroutineScope: CoroutineScope
@@ -454,7 +478,7 @@ interface TestAppGraph : ViewModelGraph {
 
     @DependencyGraph.Factory
     fun interface Factory {
-        fun create(): TestAppGraph
+        fun create(@Provides telemetryPlatform: VglsTelemetryPlatform): TestAppGraph
     }
 
     companion object {
@@ -463,8 +487,22 @@ interface TestAppGraph : ViewModelGraph {
     }
 }
 
-/** Builds a fresh [TestAppGraph]: one per test, so seeded state never leaks between cases. */
-fun createTestAppGraph(): TestAppGraph = createGraphFactory<TestAppGraph.Factory>().create()
+/**
+ * Builds a fresh [TestAppGraph]: one per test, so seeded state never leaks between cases. It sends no Telemetry unless
+ * given an [endpoint], and then through [httpClient] once the spec starts the graph's reporter.
+ */
+fun createTestAppGraph(
+    endpoint: TelemetryEndpoint = TelemetryEndpoint(url = "", token = ""),
+    httpClient: () -> HttpClient = { error("A silent graph makes no client") },
+): TestAppGraph = createGraphFactory<TestAppGraph.Factory>().create(
+    VglsTelemetryPlatform(
+        endpoint = endpoint,
+        device = TelemetryDevice(TelemetryPlatform.DESKTOP, osVersion = "", modelIdentifier = "", abi = ""),
+        httpClient = httpClient,
+        fileSystem = FakeFileSystem(),
+        queuePath = "/telemetry/queue.jsonl".toPath(),
+    ),
+)
 
 private object NoDelayManager : DelayManager {
     override fun shouldDelay() = false

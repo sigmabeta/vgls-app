@@ -12,6 +12,10 @@ import com.vgleadsheets.repository.FavoriteRepository
 import com.vgleadsheets.repository.GameRepository
 import com.vgleadsheets.repository.OfflineRepository
 import com.vgleadsheets.repository.SongRepository
+import com.vgleadsheets.telemetry.CatalogKind
+import com.vgleadsheets.telemetry.CatalogTelemetry
+import com.vgleadsheets.telemetry.VglsTelemetryAction
+import com.vgleadsheets.telemetry.recordMark
 import com.vgleadsheets.viewmodel.list.VglsListViewModel
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -35,6 +39,7 @@ import net.sigmabeta.sage.debug.ShowDebugProvider
 import net.sigmabeta.sage.di.AppScope
 import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.logging.Hatchet
+import net.sigmabeta.sage.telemetry.Telemetry
 import net.sigmabeta.sage.ui.StringProvider
 
 @AssistedInject
@@ -52,8 +57,12 @@ class GameDetailViewModel(
     private val composerRepository: ComposerRepository,
     private val favoriteRepository: FavoriteRepository,
     private val offlineRepository: OfflineRepository,
+    private val telemetry: Telemetry,
+    private val catalogTelemetry: CatalogTelemetry,
 ) : VglsListViewModel<State>() {
     override val screenIdentifier = VglsAnalyticsScreen.DETAIL_GAME
+
+    private var isViewRecorded = false
 
     override fun initialState() = State()
 
@@ -154,6 +163,7 @@ class GameDetailViewModel(
         updateIsFavorite(LCE.Loading(LOAD_OPERATION_IS_FAVORITE))
         viewModelScope.launch(dispatchers.disk) {
             favoriteRepository.addFavoriteGame(game.data.id)
+            recordFavorite(was = state.isFavorite, now = true)
         }
     }
 
@@ -165,6 +175,7 @@ class GameDetailViewModel(
         updateIsFavorite(LCE.Loading(LOAD_OPERATION_IS_FAVORITE))
         viewModelScope.launch(dispatchers.disk) {
             favoriteRepository.removeFavoriteGame(game.data.id)
+            recordFavorite(was = state.isFavorite, now = false)
         }
     }
 
@@ -176,6 +187,7 @@ class GameDetailViewModel(
         updateIsAvailableOffline(LCE.Loading(LOAD_OPERATION_IS_OFFLINE))
         viewModelScope.launch(dispatchers.disk) {
             offlineRepository.addOfflineGame(game.data.id)
+            recordOffline(was = state.isAvailableOffline, now = true)
         }
     }
 
@@ -187,8 +199,17 @@ class GameDetailViewModel(
         updateIsAvailableOffline(LCE.Loading(LOAD_OPERATION_IS_OFFLINE))
         viewModelScope.launch(dispatchers.disk) {
             offlineRepository.removeOfflineGame(game.data.id)
+            recordOffline(was = state.isAvailableOffline, now = false)
         }
     }
+
+    private fun recordFavorite(was: LCE<Boolean>, now: Boolean) =
+        telemetry.recordMark(VglsTelemetryAction.FAVORITE_TOGGLED, CatalogKind.GAME, was.contentOrNull(), now)
+
+    private fun recordOffline(was: LCE<Boolean>, now: Boolean) =
+        telemetry.recordMark(VglsTelemetryAction.OFFLINE_TOGGLED, CatalogKind.GAME, was.contentOrNull(), now)
+
+    private fun LCE<Boolean>.contentOrNull(): Boolean? = (this as? LCE.Content)?.data
 
     private fun onSongClicked(id: Long) {
         emitEvent(
@@ -215,6 +236,7 @@ class GameDetailViewModel(
             analytics.logGameView(
                 gameName = gameData.name,
             )
+            recordViewOnce(gameData)
         }
 
         updateState {
@@ -222,6 +244,13 @@ class GameDetailViewModel(
                 game = game
             )
         }
+    }
+
+    /** The game is loaded again whenever its row changes, as marking it a favorite does; that is not another view. */
+    private fun recordViewOnce(game: Game) {
+        if (isViewRecorded) return
+        isViewRecorded = true
+        catalogTelemetry.recordGameView(id = game.id, name = game.name)
     }
 
     private fun updateIsAvailableOffline(isAvailableOffline: LCE<Boolean>) {

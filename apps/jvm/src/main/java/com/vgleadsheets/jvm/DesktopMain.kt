@@ -103,7 +103,7 @@ fun runDesktop(graph: JvmVglsGraph, args: Array<String> = emptyArray()) = applic
                         onInvalid = { graph.hatchet.w("Ignoring invalid link: $it") },
                     )
                 }
-                RemasterAppUi(modifier = Modifier.fillMaxSize())
+                RemasterAppUi(screenViews = graph.screenViewRecorder, modifier = Modifier.fillMaxSize())
             }
             }
         }

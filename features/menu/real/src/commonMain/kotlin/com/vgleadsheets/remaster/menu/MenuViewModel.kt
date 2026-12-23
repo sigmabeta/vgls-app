@@ -13,6 +13,8 @@ import com.vgleadsheets.repository.history.UserContentMigrator
 import com.vgleadsheets.settings.display.SheetColorManager
 import com.vgleadsheets.settings.display.SheetScrollManager
 import com.vgleadsheets.strings.VglsStringId
+import com.vgleadsheets.telemetry.VglsSetting
+import com.vgleadsheets.telemetry.VglsTelemetryAction
 import com.vgleadsheets.viewmodel.VglsScreenEvents
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -36,8 +38,13 @@ import net.sigmabeta.sage.di.AppScope
 import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.settings.DebugSettingsManager
 import net.sigmabeta.sage.settings.GeneralSettingsManager
+import net.sigmabeta.sage.telemetry.Telemetry
+import net.sigmabeta.sage.telemetry.TelemetryConsent
+import net.sigmabeta.sage.telemetry.TelemetryDetail
 import net.sigmabeta.sage.ui.StringProvider
+import net.sigmabeta.sage.ui.settings.SageSettingsAction
 import net.sigmabeta.sage.ui.settings.SageSettingsViewModel
+import net.sigmabeta.sage.ui.settings.SageTelemetrySetting
 
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 @ViewModelKey
@@ -58,6 +65,8 @@ class MenuViewModel(
     private val userContentMigrator: UserContentMigrator,
     private val appInfo: AppInfo,
     private val offlineWorkScheduler: OfflineWorkScheduler,
+    private val telemetry: Telemetry,
+    telemetryConsent: TelemetryConsent,
 ) : SageSettingsViewModel<State>(
     stringProvider = stringProvider,
     dispatchers = dispatchers,
@@ -66,9 +75,13 @@ class MenuViewModel(
     appInfo = appInfo,
     contributionOf = menuContributionOf,
     initialAppState = State(appInfo = appInfo),
+    telemetrySetting = SageTelemetrySetting(telemetryConsent, VglsStringId.SETTINGS_CAPTION_TELEMETRY),
 ),
     EventSink {
     override val screenIdentifier = AnalyticsScreen.SETTINGS
+
+    /** The value each setting was last recorded with. */
+    private val lastRecorded = mutableMapOf<VglsSetting, Any>()
 
     private val screenEvents by lazy {
         VglsScreenEvents(
@@ -124,6 +137,11 @@ class MenuViewModel(
 
     override fun sendAction(action: SageAction) {
         if (screenEvents.handleAction(action, this.javaClass.simpleName, ::emitEvent)) return
+        // SAGE handles the Theme row itself, so its change is recorded on the way there.
+        if (action is SageSettingsAction.ThemeSelected) {
+            val detail = TelemetryDetail.of(VglsSetting.THEME, action.mode)
+            recordChange(VglsSetting.THEME, state.value.themeMode, action.mode, detail)
+        }
         super.sendAction(action)
     }
 
@@ -224,16 +242,30 @@ class MenuViewModel(
     private fun onKeepScreenOnClicked() {
         val oldValue = state.value.appState.keepScreenOn ?: return
         generalSettingsManager.setKeepScreenOn(!oldValue)
+        recordChange(VglsSetting.KEEP_SCREEN_ON, oldValue, !oldValue, TelemetryDetail.of(VglsSetting.KEEP_SCREEN_ON, !oldValue))
     }
 
     private fun onScrollFreelyInPortraitClicked() {
         val oldValue = state.value.appState.scrollFreelyInPortrait ?: return
         sheetScrollManager.setScrollFreelyInPortrait(!oldValue)
+        recordChange(VglsSetting.SCROLL_FREELY, oldValue, !oldValue, TelemetryDetail.of(VglsSetting.SCROLL_FREELY, !oldValue))
     }
 
     private fun onSheetColorModeSelected(mode: SheetColorMode) {
+        val oldMode = state.value.appState.sheetColorMode
         sheetColorManager.setSheetColorMode(mode)
+        recordChange(VglsSetting.SHEET_COLORS, oldMode, mode, TelemetryDetail.of(VglsSetting.SHEET_COLORS, mode))
         collapseExpandedDropdown()
+    }
+
+    /**
+     * Records that [setting] went from [old], which is null while it is loading, to [new]. A value it already has is no
+     * change, and nor is the one just recorded: a second tap can come before the first one's value is back.
+     */
+    private fun <T : Any> recordChange(setting: VglsSetting, old: T?, new: T, detail: TelemetryDetail) {
+        if (old == null || new == old || lastRecorded[setting] == new) return
+        lastRecorded[setting] = new
+        telemetry.recordAction(VglsTelemetryAction.SETTING_CHANGED, detail)
     }
 
     private fun onLicensesLinkClicked() {

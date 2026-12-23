@@ -14,6 +14,7 @@ kotlin {
     sourceSets {
         named("commonMain") {
             dependencies {
+                implementation(projects.vgls.common.telemetry.api)
                 api(projects.vgls.common.analytics.api)
                 api(libs.androidx.lifecycle.runtimeCompose)
                 api(projects.vgls.common.wakelocks.api)

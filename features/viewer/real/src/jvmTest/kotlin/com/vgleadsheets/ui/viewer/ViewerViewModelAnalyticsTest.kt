@@ -3,6 +3,7 @@ package com.vgleadsheets.ui.viewer
 import com.vgleadsheets.analytics.RecordingVglsAnalytics
 import com.vgleadsheets.analytics.RecordingVglsAnalytics.CustomEvent
 import com.vgleadsheets.model.setlist.SetlistEntry
+import com.vgleadsheets.telemetry.VglsTelemetryAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -11,6 +12,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import net.sigmabeta.sage.testing.FakeTelemetry
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -21,6 +23,7 @@ import kotlin.test.assertTrue
 class ViewerViewModelAnalyticsTest {
     private val dispatcher = StandardTestDispatcher()
     private val analytics = RecordingVglsAnalytics()
+    private val telemetry = FakeTelemetry()
 
     @BeforeTest
     fun setUp() {
@@ -36,6 +39,7 @@ class ViewerViewModelAnalyticsTest {
         dispatcher = dispatcher,
         args = ViewerArgs.InSetlist(SETLIST_ID, FIRST_ENTRY_ID),
         analytics = analytics,
+        telemetry = telemetry,
         setlistEntries = entries,
     )
 
@@ -48,6 +52,10 @@ class ViewerViewModelAnalyticsTest {
         runCurrent()
 
         assertEquals(listOf<CustomEvent>(CustomEvent.SetlistSkip), analytics.customEvents.toList())
+        assertEquals(
+            listOf<FakeTelemetry.Call>(FakeTelemetry.Call.Action(VglsTelemetryAction.SETLIST_SHEET_SKIPPED, detail = null)),
+            telemetry.calls.toList(),
+        )
         assertEquals(setOf(FIRST_ENTRY_ID), viewModel.uiState.value.setlist?.skipped)
     }
 
@@ -60,6 +68,7 @@ class ViewerViewModelAnalyticsTest {
         runCurrent()
 
         assertTrue(analytics.customEvents.isEmpty())
+        assertTrue(telemetry.calls.isEmpty())
     }
 
     private fun entries() = listOf(

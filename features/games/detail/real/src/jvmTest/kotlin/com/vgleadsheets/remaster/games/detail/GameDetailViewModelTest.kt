@@ -18,11 +18,13 @@ import com.vgleadsheets.repository.RealFavoriteRepository
 import com.vgleadsheets.repository.RealGameRepository
 import com.vgleadsheets.repository.RealOfflineRepository
 import com.vgleadsheets.repository.RealSongRepository
+import com.vgleadsheets.telemetry.RealCatalogTelemetry
 import com.vgleadsheets.testing.stub
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -31,6 +33,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import net.sigmabeta.sage.analytics.http.TelemetryValue
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appcomm.EventSink
 import net.sigmabeta.sage.appcomm.LCE
@@ -41,17 +44,20 @@ import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.settings.DebugSettingsManager
 import net.sigmabeta.sage.testing.FakeStorage
 import net.sigmabeta.sage.testing.FakeStringProvider
+import net.sigmabeta.sage.testing.FakeTelemetry
 import net.sigmabeta.sage.testing.RecordingHatchet
 import net.sigmabeta.sage.time.TimeProvider
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertSame
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class GameDetailViewModelTest {
     private val dispatcher = StandardTestDispatcher()
+    private val telemetry = FakeTelemetry()
 
     @BeforeTest
     fun setUp() {
@@ -108,6 +114,8 @@ class GameDetailViewModelTest {
                 stub<DbStatisticsDataSource>(fallback = nothing),
                 stub<TimeProvider>(fallback = nothing),
             ),
+            telemetry = telemetry,
+            catalogTelemetry = RealCatalogTelemetry(telemetry),
         )
     }
 
@@ -130,6 +138,35 @@ class GameDetailViewModelTest {
 
         assertIs<LCE.Loading>(viewModel.state.value.game)
     }
+
+    @Test
+    fun `a game loaded again is one game_view, with its public id and name`() = runTest(dispatcher) {
+        val games = MutableStateFlow(game(sheetsPlayed = 0))
+        viewModel(games)
+        advanceUntilIdle()
+
+        games.value = game(sheetsPlayed = 1)
+        advanceUntilIdle()
+
+        val event = (telemetry.calls.single() as FakeTelemetry.Call.Recorded).event
+        assertEquals("game_view", event.name)
+        assertEquals(
+            mapOf("game_id" to TelemetryValue.Integer(GAME_ID), "game_name" to TelemetryValue.Text("Quest")),
+            event.attributes,
+        )
+    }
+
+    private fun game(sheetsPlayed: Int) = Game(
+        id = GAME_ID,
+        name = "Quest",
+        songs = null,
+        hasVocalSongs = false,
+        songCount = 1,
+        photoUrl = null,
+        sheetsPlayed = sheetsPlayed,
+        isFavorite = false,
+        isAvailableOffline = false,
+    )
 
     private companion object {
         const val GAME_ID = 7L

@@ -5,6 +5,7 @@ import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
 import net.sigmabeta.sage.debug.ListItemOverlayProvider
 import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.pdf.DocumentRegionDecoderSource
+import net.sigmabeta.sage.telemetry.ScreenViewRecorder
 import net.sigmabeta.sage.ui.StringProvider
 
 /**
@@ -26,6 +27,9 @@ interface ActivityGraph {
 
     /** Collected at the Compose root for the list-item debug overlay. */
     val listItemOverlayProvider: ListItemOverlayProvider
+
+    /** Records in Telemetry which screens are shown; the shell feeds it. */
+    val screenViewRecorder: ScreenViewRecorder
 
     /** Backs `metroViewModel()` / `assistedMetroViewModel()` in composition and `by viewModels { }`. */
     val metroViewModelFactory: MetroViewModelFactory

@@ -8,6 +8,7 @@ import com.vgleadsheets.model.setlist.SetlistEntry
 import com.vgleadsheets.nav.Destination
 import com.vgleadsheets.offline.SetlistOfflineKeeper
 import com.vgleadsheets.repository.SetlistRepository
+import com.vgleadsheets.telemetry.VglsTelemetryAction
 import com.vgleadsheets.viewmodel.list.VglsListViewModel
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -27,6 +28,7 @@ import net.sigmabeta.sage.debug.ShowDebugProvider
 import net.sigmabeta.sage.di.AppScope
 import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.logging.Hatchet
+import net.sigmabeta.sage.telemetry.Telemetry
 import net.sigmabeta.sage.ui.StringProvider
 
 @AssistedInject
@@ -41,8 +43,15 @@ class SetlistViewModel(
     override val showDebugProvider: ShowDebugProvider,
     private val setlistRepository: SetlistRepository,
     private val setlistOfflineKeeper: SetlistOfflineKeeper,
+    private val telemetry: Telemetry,
 ) : VglsListViewModel<SetlistState>() {
     override val screenIdentifier = VglsAnalyticsScreen.DETAIL_SETLIST
+
+    /** The reader is opening: a second tap before it covers this Screen is not another reading. */
+    private var isReadRecorded = false
+
+    /** No offline action can really happen twice in a row, so a repeat is a second tap on the same button. */
+    private var lastOfflineAction: SetlistOfflineAction? = null
 
     override fun initialState() = SetlistState()
 
@@ -53,6 +62,7 @@ class SetlistViewModel(
     override fun handleAction(action: SageAction) {
         when (action) {
             is SageAction.InitWithId -> start(idArg)
+            is SageAction.Resume -> isReadRecorded = false
             is SetlistAction.EntryClicked -> openEntry(action.entryId)
             is SetlistOfflineAction -> onOfflineAction(action)
             else -> handleEditAction(action)
@@ -79,11 +89,13 @@ class SetlistViewModel(
                 is SetlistEditCommand.Reorder -> {
                     setlistRepository.reorderEntries(idArg, command.entryIdsInOrder)
                     analytics.logSetlistReorder()
+                    telemetry.recordAction(VglsTelemetryAction.SETLIST_REORDERED)
                 }
 
                 is SetlistEditCommand.RemoveEntry -> {
                     setlistRepository.removeEntry(idArg, command.entryId)
                     analytics.logSetlistRemoveEntry()
+                    telemetry.recordAction(VglsTelemetryAction.SETLIST_ENTRY_REMOVED)
                 }
 
                 SetlistEditCommand.Delete -> {
@@ -107,6 +119,8 @@ class SetlistViewModel(
     }
 
     private fun onOfflineAction(action: SetlistOfflineAction) {
+        val isRepeat = action == lastOfflineAction
+        lastOfflineAction = action
         viewModelScope.launch(dispatchers.disk) {
             when (action) {
                 SetlistOfflineAction.DownloadClicked -> {
@@ -129,8 +143,17 @@ class SetlistViewModel(
                     analytics.logSetlistStopKeeping()
                 }
             }
+            if (!isRepeat) telemetry.recordAction(action.telemetryAction)
         }
     }
+
+    private val SetlistOfflineAction.telemetryAction: VglsTelemetryAction
+        get() = when (this) {
+            SetlistOfflineAction.DownloadClicked -> VglsTelemetryAction.SETLIST_DOWNLOAD_STARTED
+            SetlistOfflineAction.CancelClicked -> VglsTelemetryAction.SETLIST_DOWNLOAD_CANCELLED
+            SetlistOfflineAction.ResumeClicked -> VglsTelemetryAction.SETLIST_DOWNLOAD_RESUMED
+            SetlistOfflineAction.StopKeepingClicked -> VglsTelemetryAction.SETLIST_DOWNLOAD_STOPPED
+        }
 
     private fun collectSetlist(id: Long) {
         updateSetlist(LCE.Loading(LOAD_OPERATION_SETLIST))
@@ -151,6 +174,8 @@ class SetlistViewModel(
     /** Opens the reader on the entry, on its Page 1, reading on through this Setlist. */
     private fun openEntry(entryId: Long) {
         analytics.logSetlistRead()
+        if (!isReadRecorded) telemetry.recordAction(VglsTelemetryAction.SETLIST_READ)
+        isReadRecorded = true
         emitEvent(
             SageEvent.NavigateTo(
                 Destination.SETLIST_READER.forTwoArgs(idArg, entryId),

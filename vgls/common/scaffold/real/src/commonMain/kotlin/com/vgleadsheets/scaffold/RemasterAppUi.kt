@@ -3,6 +3,7 @@ package com.vgleadsheets.scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -11,7 +12,9 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.vgleadsheets.nav.NavViewModel
 import com.vgleadsheets.nav.SystemUiVisibility
+import com.vgleadsheets.nav.VglsRouteCodec
 import com.vgleadsheets.strings.VglsStringId
+import com.vgleadsheets.telemetry.VglsTelemetryScreen
 import com.vgleadsheets.topbar.PartPickerAction
 import com.vgleadsheets.topbar.TopBarAction
 import com.vgleadsheets.topbar.TopBarTitle
@@ -20,6 +23,8 @@ import com.vgleadsheets.topbar.vglsTopBarColors
 import com.vgleadsheets.ui.theme.AppTheme
 import com.vgleadsheets.ui.theme.LocalSheetColorMode
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import net.sigmabeta.sage.telemetry.ScreenViewRecorder
 import net.sigmabeta.sage.ui.composables.text
 import net.sigmabeta.sage.ui.list.currentWindowWidthClass
 import net.sigmabeta.sage.ui.navscaffold.TopBarCollapse
@@ -33,11 +38,19 @@ import net.sigmabeta.sage.ui.voyager.LocalScreenLifecycleOwner
  *
  * Navigation events from the view models reach the shell through [NavViewModel], which every screen
  * attaches the shell's navigator to while it is composed.
+ *
+ * [screenViews] records in Telemetry which screens are shown. This is the only place that does; no screen or ViewModel
+ * reports itself.
  */
 @Composable
 fun RemasterAppUi(
-    modifier: Modifier
+    screenViews: ScreenViewRecorder,
+    modifier: Modifier,
 ) {
+    // The screen on display, for Telemetry, set from the shell's routes.
+    val shownScreen = remember { MutableStateFlow<VglsTelemetryScreen?>(null) }
+    LaunchedEffect(screenViews) { screenViews.follow(shownScreen) }
+
     val snackbarScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -86,7 +99,10 @@ fun RemasterAppUi(
                 topBarCollapse = TopBarCollapse.ShortWindowsOnly(),
                 snackbarHostState = snackbarHostState,
                 onRouteChanged = { target ->
-                    VglsShellRoutes.routeOf(target)?.let(navViewModel::onRouteShown)
+                    VglsShellRoutes.routeOf(target)?.let { route ->
+                        navViewModel.onRouteShown(route)
+                        shownScreen.value = VglsRouteCodec.decode(route)?.destination?.telemetryScreen
+                    }
                 },
                 onOuterBack = navViewModel::onOuterBack,
             )

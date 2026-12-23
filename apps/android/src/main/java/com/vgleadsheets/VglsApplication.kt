@@ -19,6 +19,7 @@ import net.sigmabeta.sage.appinfo.readAppInfo
 import net.sigmabeta.sage.debug.ListItemOverlayProvider
 import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.pdf.DocumentRegionDecoderSource
+import net.sigmabeta.sage.telemetry.ScreenViewRecorder
 import net.sigmabeta.sage.telemetry.androidTelemetryEndpoint
 import net.sigmabeta.sage.ui.StringProvider
 import net.sigmabeta.sage.ui.perf.isPerfMeasurementEnabled
@@ -59,6 +60,7 @@ class VglsApplication :
     override val metroViewModelFactory: MetroViewModelFactory get() = appGraph.metroViewModelFactory
     override val stringProvider: StringProvider get() = appGraph.stringProvider
     override val listItemOverlayProvider: ListItemOverlayProvider get() = appGraph.listItemOverlayProvider
+    override val screenViewRecorder: ScreenViewRecorder get() = appGraph.screenViewRecorder
     override val firstContentEnabled: Boolean get() = BuildConfig.BENCHMARK
 
     override fun bindActivity(activity: Activity) = appGraph.wakeLockManager.bindActivity(activity)
