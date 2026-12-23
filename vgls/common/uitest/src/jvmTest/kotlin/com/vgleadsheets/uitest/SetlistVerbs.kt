@@ -62,6 +62,16 @@ fun VglsUiTest.selectAlternate(song: Song) = runBlocking {
     if (!graph.songRepository.isAlternateSelected(song.id).first()) graph.songRepository.toggleAlternate(song.id)
 }
 
+/**
+ * Opens the Setlists index through Browse's link, which every window width has: the navigation
+ * rail's Setlists tab exists only on a wide window.
+ */
+fun VglsUiTest.openSetlistsFromBrowse() {
+    clickWhenShown("Browse")
+    clickBrowseLink("Setlists")
+    waitForContent("New Setlist")
+}
+
 /** Opens the Setlists index, then the Setlist called [name], and waits for its entries. */
 fun VglsUiTest.openSetlist(name: String, firstEntry: Song) {
     openSetlists()

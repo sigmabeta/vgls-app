@@ -12,13 +12,13 @@ class SetlistEntriesScreenTest {
     @Test
     fun addToSetlistAppendsToAnExistingSetlistAndReturnsToTheSong() = runVglsUiTest {
         val song = songWith { it.id > 0 }
-        clickWhenShown("Setlists")
+        openSetlistsFromBrowse()
         newSetlist("Setlist 1")
         openSongDetail(song)
 
         addToExistingSetlist("Setlist 1")
 
-        clickWhenShown("Setlists")
+        openSetlistsFromBrowse()
         clickItem<IconNameCaptionListModel>("Setlist 1")
         assertImageNameCaptionItemDisplayed(song.name, song.gameName)
     }
@@ -34,7 +34,7 @@ class SetlistEntriesScreenTest {
         waitForContent(ADD_TO_SETLIST)
         assertCtaDisplayed(ADD_TO_SETLIST)
 
-        clickWhenShown("Setlists")
+        openSetlistsFromBrowse()
         assertIconNameCaptionItemDisplayed("Setlist 1")
         clickItem<IconNameCaptionListModel>("Setlist 1")
         assertImageNameCaptionItemDisplayed(song.name, song.gameName)
@@ -43,14 +43,14 @@ class SetlistEntriesScreenTest {
     @Test
     fun theSameSongCanBeAddedTwiceWithIndependentEntries() = runVglsUiTest {
         val song = songWith { it.id > 0 }
-        clickWhenShown("Setlists")
+        openSetlistsFromBrowse()
         newSetlist("Setlist 1")
         openSongDetail(song)
 
         addToExistingSetlist("Setlist 1")
         addToExistingSetlist("Setlist 1")
 
-        clickWhenShown("Setlists")
+        openSetlistsFromBrowse()
         clickItem<IconNameCaptionListModel>("Setlist 1")
         assertDisplayedTimes(song.name, 2)
     }
@@ -58,7 +58,7 @@ class SetlistEntriesScreenTest {
     @Test
     fun thePickerListsTheMostRecentlyUpdatedSetlistFirst() = runVglsUiTest {
         val song = songWith { it.id > 0 }
-        clickWhenShown("Setlists")
+        openSetlistsFromBrowse()
         newSetlist("Setlist 1")
         newSetlist("Setlist 2")
         openSongDetail(song)
@@ -77,12 +77,12 @@ class SetlistEntriesScreenTest {
     @Test
     fun tappingAnEntryOpensTheReader() = runVglsUiTest {
         val song = songWith { it.id > 0 }
-        clickWhenShown("Setlists")
+        openSetlistsFromBrowse()
         newSetlist("Setlist 1")
         openSongDetail(song)
         addToExistingSetlist("Setlist 1")
 
-        clickWhenShown("Setlists")
+        openSetlistsFromBrowse()
         clickItem<IconNameCaptionListModel>("Setlist 1")
         clickItem<ImageNameCaptionListModel>(song.name)
 
@@ -92,13 +92,13 @@ class SetlistEntriesScreenTest {
     @Test
     fun anEntryWhoseSongLeftTheCatalogueReadsAsUnknownSong() = runVglsUiTest {
         val song = songWith { it.id > 0 }
-        clickWhenShown("Setlists")
+        openSetlistsFromBrowse()
         newSetlist("Setlist 1")
         openSongDetail(song)
         addToExistingSetlist("Setlist 1")
         forgetSong(song)
 
-        clickWhenShown("Setlists")
+        openSetlistsFromBrowse()
         clickItem<IconNameCaptionListModel>("Setlist 1")
         assertImageNameCaptionItemDisplayed(UNKNOWN_SONG)
     }

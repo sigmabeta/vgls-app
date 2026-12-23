@@ -1,5 +1,6 @@
 package com.vgleadsheets.uitest
 
+import androidx.compose.ui.unit.dp
 import net.sigmabeta.sage.components.IconNameCaptionListModel
 import kotlin.test.Test
 
@@ -16,6 +17,7 @@ class SetlistsScreenTest {
 
     @Test
     fun wideRailOpensTheSetlists() = runVglsUiTest {
+        setWindowSize(width = WIDE_WIDTH, height = WINDOW_HEIGHT, reportToApp = true)
         assertExistsWhenShown("VGLeadSheets")
         clickWhenShown("Setlists")
         assertEmptyStateDisplayedWhenShown(EMPTY_SETLISTS)
@@ -24,7 +26,7 @@ class SetlistsScreenTest {
     @Test
     fun newSetlistOpensANumberedSetlistAndListsIt() = runVglsUiTest {
         assertExistsWhenShown("VGLeadSheets")
-        clickWhenShown("Setlists")
+        openSetlistsFromBrowse()
         clickWhenShown("New Setlist")
         assertExistsWhenShown("Setlist 1")
         assertEmptyStateDisplayedWhenShown(EMPTY_SETLIST)
@@ -46,7 +48,7 @@ class SetlistsScreenTest {
     @Test
     fun aListedSetlistOpensAgain() = runVglsUiTest {
         assertExistsWhenShown("VGLeadSheets")
-        clickWhenShown("Setlists")
+        openSetlistsFromBrowse()
         clickWhenShown("New Setlist")
         assertExistsWhenShown("Setlist 1")
         clickContentDescription("Go back")
@@ -63,6 +65,9 @@ class SetlistsScreenTest {
     }
 
     private companion object {
+        val WIDE_WIDTH = 1024.dp
+        val WINDOW_HEIGHT = 480.dp
+
         const val EMPTY_SETLISTS = "Make a Setlist to keep the Songs for your next jam in order."
         const val EMPTY_SETLIST = "This Setlist has no Songs yet."
     }

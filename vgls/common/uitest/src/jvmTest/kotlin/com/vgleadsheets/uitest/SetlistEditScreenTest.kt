@@ -212,7 +212,7 @@ class SetlistEditScreenTest {
     /** From the Setlists index: creates a Setlist holding [songs] in order, and opens it. */
     private fun VglsUiTest.openSetlistWith(vararg songs: Song) {
         waitForContent(APP_NAME)
-        clickWhenShown(NAV_SETLISTS)
+        openSetlistsFromBrowse()
         clickCta(NEW_SETLIST)
         waitForContent(DEFAULT_NAME)
         clickContentDescription(GO_BACK)
@@ -221,7 +221,7 @@ class SetlistEditScreenTest {
             openSongDetail(song)
             addToSetlist(DEFAULT_NAME)
         }
-        clickWhenShown(NAV_SETLISTS)
+        openSetlistsFromBrowse()
         clickItem<IconNameCaptionListModel>(DEFAULT_NAME)
         waitForContent(EDIT)
     }
@@ -238,7 +238,7 @@ class SetlistEditScreenTest {
     /** From the Setlists index: creates an empty Setlist called [name] and opens it. */
     private fun VglsUiTest.openEmptySetlist(name: String = DEFAULT_NAME) {
         waitForContent(APP_NAME)
-        clickWhenShown(NAV_SETLISTS)
+        openSetlistsFromBrowse()
         clickCta(NEW_SETLIST)
         waitForContent(name)
         clickContentDescription(GO_BACK)
@@ -259,7 +259,6 @@ class SetlistEditScreenTest {
 
     private companion object {
         const val APP_NAME = "VGLeadSheets"
-        const val NAV_SETLISTS = "Setlists"
         const val NEW_SETLIST = "New Setlist"
         const val DEFAULT_NAME = "Setlist 1"
         const val SIBLING_NAME = "Setlist 2"
