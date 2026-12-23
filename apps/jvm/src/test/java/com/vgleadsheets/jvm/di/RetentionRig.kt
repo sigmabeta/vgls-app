@@ -267,10 +267,20 @@ class RetentionRig(root: File) : Closeable {
         retention = newRetention()
     }
 
+    /** Test hook run at the start of [close], before any database is closed. */
+    @Volatile
+    var onClose: (() -> Unit)? = null
+
+    /** When non-null, [close] throws it after closing its databases. */
+    @Volatile
+    var closeFailure: Throwable? = null
+
     override fun close() {
+        onClose?.invoke()
         stopBackgroundWork()
         userContent.close()
         catalog.close()
+        closeFailure?.let { throw it }
     }
 
     /**
@@ -467,16 +477,38 @@ class RetentionRig(root: File) : Closeable {
 /**
  * Runs [block] with this rig and closes it afterwards, first cancelling and joining the coroutines the
  * test started in its own job: closing the databases while those jobs still use them would hide the
- * failure, such as a timeout, that ended the test.
+ * failure, such as a timeout, that ended the test. A failure from cancelling those jobs or closing
+ * is attached to the test's own failure, as [AutoCloseable.use] does.
  */
+@Suppress("TooGenericExceptionCaught") // a close failure must be attached to the test's own failure
 suspend fun <R> RetentionRig.use(block: suspend (RetentionRig) -> R): R {
     val testJob = currentCoroutineContext()[Job]
+    var outcome: Result<R>? = null
+    var cleanupFailure: Throwable? = null
     try {
-        return block(this)
+        outcome = Result.success(block(this))
+    } catch (e: Throwable) {
+        outcome = Result.failure(e)
     } finally {
         withContext(NonCancellable) {
-            testJob?.children?.toList()?.forEach { it.cancelAndJoin() }
-            close()
+            try {
+                testJob?.children?.toList()?.forEach { it.cancelAndJoin() }
+            } catch (e: Throwable) {
+                cleanupFailure = e
+            }
+            try {
+                close()
+            } catch (e: Throwable) {
+                cleanupFailure?.addSuppressed(e) ?: run { cleanupFailure = e }
+            }
         }
     }
+    val result = checkNotNull(outcome)
+    val failure = result.exceptionOrNull()
+    if (failure != null) {
+        cleanupFailure?.let(failure::addSuppressed)
+        throw failure
+    }
+    cleanupFailure?.let { throw it }
+    return result.getOrThrow()
 }
