@@ -20,6 +20,13 @@ import net.sigmabeta.sage.debug.ShowDebugProvider
 import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.settings.DebugSettingsManager
 import net.sigmabeta.sage.testing.FakeStorage
+import net.sigmabeta.sage.testing.FakeTelemetry
+
+/** Each recorded action as its wire name and detail; fails on anything else. */
+internal fun FakeTelemetry.actions(): List<String> = calls.map { call ->
+    val recorded = call as FakeTelemetry.Call.Action
+    listOfNotNull(recorded.action.wireName, recorded.detail?.wireValue).joinToString(" ")
+}
 
 internal fun testDispatchers(dispatcher: CoroutineDispatcher) =
     SageDispatchers(dispatcher, dispatcher, dispatcher, dispatcher)

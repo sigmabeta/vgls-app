@@ -85,8 +85,11 @@ import net.sigmabeta.sage.testing.uitest.runSageUiTest
  * ```
  */
 @OptIn(ExperimentalTestApi::class)
-fun runVglsUiTest(setUp: TestAppGraph.() -> Unit = {}, block: VglsUiTest.() -> Unit) {
-    val graph = createTestAppGraph()
+fun runVglsUiTest(
+    setUp: TestAppGraph.() -> Unit = {},
+    graph: TestAppGraph = createTestAppGraph(),
+    block: VglsUiTest.() -> Unit,
+) {
     graph.setUp()
     // What each app starts once its UI is up.
     graph.setlistUpkeep.start()
@@ -180,7 +183,7 @@ class VglsUiTest internal constructor(
             LocalTimerScale provides graph.timerScale,
         ) {
             ProvideVglsRenderers(graph.stringProvider, showListItemDebugOverlay) {
-                window.Host { RemasterAppUi(modifier = Modifier.fillMaxSize()) }
+                window.Host { RemasterAppUi(screenViews = graph.screenViewRecorder, modifier = Modifier.fillMaxSize()) }
             }
         }
     }

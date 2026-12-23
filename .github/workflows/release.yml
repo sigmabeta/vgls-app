@@ -10,6 +10,8 @@ name: Release
 #                                   release build fails its signing check without them)
 #   ANDROID_PUBLISHER_CREDENTIALS   Play service-account JSON, read by the Triplet play plugin
 #   GOOGLE_SERVICES_JSON            optional; turns Firebase on (checkShouldIncludeFirebase())
+#   TELEMETRY_TOKEN                 optional, with the TELEMETRY_URL variable: the Telemetry collector's
+#                                   write token. Without both, the apps send no Telemetry
 
 on:
   push:
@@ -40,7 +42,9 @@ jobs:
     with:
       mode: release
       version: ${{ github.ref_name }}
+      telemetry-url: ${{ vars.TELEMETRY_URL }}
     secrets:
+      telemetry-token: ${{ secrets.TELEMETRY_TOKEN }}
       upload-key: ${{ secrets.UPLOAD_KEY }}
       upload-keypass: ${{ secrets.UPLOAD_KEYPASS }}
       google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
@@ -100,6 +104,8 @@ jobs:
           VGLS_BUILD_BRANCH: ${{ github.ref_name }}
           UPLOAD_KEY: ${{ secrets.UPLOAD_KEY }}
           UPLOAD_KEYPASS: ${{ secrets.UPLOAD_KEYPASS }}
+          SAGE_TELEMETRY_BUILD_URL: ${{ vars.TELEMETRY_URL }}
+          SAGE_TELEMETRY_BUILD_TOKEN: ${{ secrets.TELEMETRY_TOKEN }}
         run: ./gradlew :apps:android:bundleRelease --no-daemon --max-workers=4
       - name: Check that there is one bundle to upload
         run: |

@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import com.vgleadsheets.analytics.VglsAnalyticsScreen
 import com.vgleadsheets.model.Part
 import com.vgleadsheets.settings.part.SelectedPartManager
+import com.vgleadsheets.telemetry.VglsSetting
+import com.vgleadsheets.telemetry.VglsTelemetryAction
 import com.vgleadsheets.viewmodel.list.VglsListViewModel
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -19,6 +21,8 @@ import net.sigmabeta.sage.debug.ShowDebugProvider
 import net.sigmabeta.sage.di.AppScope
 import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.logging.Hatchet
+import net.sigmabeta.sage.telemetry.Telemetry
+import net.sigmabeta.sage.telemetry.TelemetryDetail
 import net.sigmabeta.sage.ui.StringProvider
 
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
@@ -33,8 +37,12 @@ class PartsListViewModel(
     override val eventDispatcher: EventDispatcher,
     override val showDebugProvider: ShowDebugProvider,
     private val selectedPartManager: SelectedPartManager,
+    private val telemetry: Telemetry,
 ) : VglsListViewModel<State>() {
     override val screenIdentifier = VglsAnalyticsScreen.PART_PICKER
+
+    /** The part in use, as last loaded or picked: a second tap on the same one is no change. */
+    private var currentPart: Part? = null
 
     override fun initialState() = State()
 
@@ -57,6 +65,7 @@ class PartsListViewModel(
     }
 
     private fun onSelectedPartLoaded(part: Part) {
+        currentPart = part
         updateState {
             it.copy(
                 selectedPart = part
@@ -65,9 +74,12 @@ class PartsListViewModel(
     }
 
     private fun onPartSelected(option: PartSelectorOption) {
-        selectedPartManager.setPart(
-            Part.valueOf(option.name)
-        )
+        val part = Part.valueOf(option.name)
+        selectedPartManager.setPart(part)
+        if (currentPart != null && currentPart != part) {
+            telemetry.recordAction(VglsTelemetryAction.SETTING_CHANGED, TelemetryDetail.of(VglsSetting.PART, part))
+        }
+        currentPart = part
         emitEvent(SageEvent.NavigateBack(this.javaClass.simpleName))
     }
 }

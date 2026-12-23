@@ -16,6 +16,9 @@
 `:vgls:common:scaffold:real` maps `composers/{id}` to this ViewModel; the shared renderers draw the
 sections.
 
+Opening a composer is recorded once in Telemetry as `composer_view`, with its public id and name, through `CatalogTelemetry`;
+favorite and offline marks say only that it was a composer.
+
 ## Module facts
 
 - **Plugins:** `sage.kmp` + `metro`; **Targets:** Android + JVM; **Source sets:** `commonMain` and

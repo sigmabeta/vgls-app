@@ -13,6 +13,7 @@ kotlin {
     sourceSets {
         named("commonMain") {
             dependencies {
+                implementation(projects.vgls.common.telemetry.api)
                 api(libs.androidx.lifecycle.runtimeCompose)
                 implementation(projects.vgls.common.strings.api)
                 implementation(libs.sage.common.ui.composables)

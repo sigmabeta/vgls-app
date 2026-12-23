@@ -12,6 +12,9 @@ kotlin {
     sourceSets {
         named("commonMain") {
             dependencies {
+                // The apps hand the shell a `ScreenViewRecorder`.
+                api(projects.vgls.common.telemetry.api)
+                implementation(projects.vgls.common.nav.api)
                 implementation(libs.metrox.viewmodel)
                 implementation(libs.metrox.viewmodel.compose)
                 implementation(libs.sage.common.di)

@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.setMain
 import net.sigmabeta.sage.appcomm.SageAction
 import net.sigmabeta.sage.coroutines.SageDispatchers
 import net.sigmabeta.sage.testing.FakeStringProvider
+import net.sigmabeta.sage.testing.FakeTelemetry
 import net.sigmabeta.sage.testing.RecordingHatchet
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -25,6 +26,7 @@ import kotlin.test.assertEquals
 class SetlistViewModelAnalyticsTest {
     private val dispatcher = StandardTestDispatcher()
     private val analytics = RecordingVglsAnalytics()
+    private val telemetry = FakeTelemetry()
     private val eventDispatcher = RecordingEventDispatcher()
     private val keeper = FakeSetlistOfflineKeeper()
     private val repository = FakeSetlistRepository(
@@ -60,6 +62,7 @@ class SetlistViewModelAnalyticsTest {
             showDebugProvider = showDebugProvider(dispatchers),
             setlistRepository = repository,
             setlistOfflineKeeper = keeper,
+            telemetry = telemetry,
         )
     }
 
@@ -72,6 +75,7 @@ class SetlistViewModelAnalyticsTest {
         advanceUntilIdle()
 
         assertEquals(listOf<CustomEvent>(CustomEvent.SetlistRead), analytics.customEvents.toList())
+        assertEquals(listOf("setlist_read"), telemetry.actions())
     }
 
     @Test
@@ -94,6 +98,7 @@ class SetlistViewModelAnalyticsTest {
             repository.reordered,
         )
         assertEquals(listOf<CustomEvent>(CustomEvent.SetlistReorder), analytics.customEvents.toList())
+        assertEquals(listOf("setlist_reordered"), telemetry.actions())
     }
 
     @Test
@@ -108,6 +113,7 @@ class SetlistViewModelAnalyticsTest {
 
         assertEquals(listOf(SETLIST_ID to SECOND_ENTRY_ID), repository.removed)
         assertEquals(listOf<CustomEvent>(CustomEvent.SetlistRemoveEntry), analytics.customEvents.toList())
+        assertEquals(listOf("setlist_entry_removed"), telemetry.actions())
     }
 
     @Test
@@ -120,6 +126,7 @@ class SetlistViewModelAnalyticsTest {
 
         assertEquals(listOf("keep:$SETLIST_ID"), keeper.calls)
         assertEquals(listOf<CustomEvent>(CustomEvent.SetlistDownload), analytics.customEvents.toList())
+        assertEquals(listOf("setlist_download_started"), telemetry.actions())
     }
 
     @Test
@@ -132,6 +139,7 @@ class SetlistViewModelAnalyticsTest {
 
         assertEquals(listOf("cancel:$SETLIST_ID"), keeper.calls)
         assertEquals(listOf<CustomEvent>(CustomEvent.SetlistDownloadCancel), analytics.customEvents.toList())
+        assertEquals(listOf("setlist_download_cancelled"), telemetry.actions())
     }
 
     @Test
@@ -144,6 +152,7 @@ class SetlistViewModelAnalyticsTest {
 
         assertEquals(listOf("resume:$SETLIST_ID"), keeper.calls)
         assertEquals(listOf<CustomEvent>(CustomEvent.SetlistDownloadResume), analytics.customEvents.toList())
+        assertEquals(listOf("setlist_download_resumed"), telemetry.actions())
     }
 
     @Test
@@ -156,6 +165,39 @@ class SetlistViewModelAnalyticsTest {
 
         assertEquals(listOf("stopKeeping:$SETLIST_ID"), keeper.calls)
         assertEquals(listOf<CustomEvent>(CustomEvent.SetlistStopKeeping), analytics.customEvents.toList())
+        assertEquals(listOf("setlist_download_stopped"), telemetry.actions())
+    }
+
+    @Test
+    fun `a second tap on the same button is not another action in Telemetry`() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        listOf(
+            SetlistOfflineAction.DownloadClicked,
+            SetlistOfflineAction.DownloadClicked,
+            SetlistOfflineAction.StopKeepingClicked,
+            SetlistOfflineAction.DownloadClicked,
+            SetlistAction.EntryClicked(FIRST_ENTRY_ID),
+            SetlistAction.EntryClicked(FIRST_ENTRY_ID),
+            // Back from the reader.
+            SageAction.Resume,
+            SetlistAction.EntryClicked(FIRST_ENTRY_ID),
+        ).forEach {
+            viewModel.sendAction(it)
+            advanceUntilIdle()
+        }
+
+        assertEquals(
+            listOf(
+                "setlist_download_started",
+                "setlist_download_stopped",
+                "setlist_download_started",
+                "setlist_read",
+                "setlist_read",
+            ),
+            telemetry.actions(),
+        )
     }
 
     private companion object {

@@ -23,6 +23,8 @@
   `LocalSheetDecoderSource`, `LocalShellPlatformBack` and `ProvideVglsRenderers`. `NavViewModel`'s
   activity events map `Finish` to exit, `LaunchUrl` to the desktop browser and `Restart` to a no-op;
   the first CLI argument is opened as a launch link.
+- **Telemetry and crash reporting**: `main` calls `startTelemetry()` as soon as the graph exists. `JvmTelemetryBindings`
+  supplies the desktop's part; its files are in the app's data directory, which `-Dvgls.dataDir` overrides.
 - **Platform services**: `JvmNetworkStatusProvider` extends SAGE's probing provider (initially
   online, polls TCP port 53 on public DNS servers every 10 seconds, checks sooner on focus, probes
   the API on initial check and logs transitions). `DataDirMigration` moves the old
@@ -48,7 +50,7 @@ storage, retention and download logic is tested end to end.
   PDF, image, strings, navigation and feature modules; Ktor/OkHttp, Room + bundled SQLite,
   Compose Multiplatform desktop, Coil core/ktor3, SAGE desktop/appdirs/atomic-files helpers and the
   fake analytics module.
-- **Tests** (JUnit 4 with test-support helpers in `src/test`): `JvmNetworkStatusProviderTest` (13),
+- **Tests** (JUnit 4 with test-support helpers in `src/test`): `JvmTelemetryLaunchTest` (the real graph's launch against a loopback collector), `JvmNetworkStatusProviderTest` (13),
   `DataDirMigrationTest` (7), `LaunchLinkTest` (3), `OpenSheetUpdateTest` (4),
   `SetlistCatalogRefreshTest` (1), `CatalogDatabaseMigrationTest` (1),
   `SheetRetentionPendingChangesTest` (4), `UserContentPersistenceTest` (19),

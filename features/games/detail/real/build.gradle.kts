@@ -11,6 +11,7 @@ kotlin {
     sourceSets {
         named("commonMain") {
             dependencies {
+                implementation(projects.vgls.common.telemetry.api)
                 api(projects.vgls.common.analytics.api)
                 api(libs.sage.common.images)
                 api(libs.sage.common.list)
@@ -31,6 +32,7 @@ kotlin {
             dependencies {
                 implementation(projects.vgls.common.repository.real)
                 implementation(projects.vgls.common.testing)
+                implementation(projects.vgls.common.telemetry.real)
                 implementation(kotlin("test"))
                 implementation(libs.kotlinx.coroutines.test)
                 implementation(libs.sage.testing.testSupport)

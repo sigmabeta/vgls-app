@@ -43,6 +43,7 @@ import net.sigmabeta.sage.settings.DebugSettingsManager
 import net.sigmabeta.sage.testing.FakeAnalytics
 import net.sigmabeta.sage.testing.FakeStorage
 import net.sigmabeta.sage.testing.FakeStringProvider
+import net.sigmabeta.sage.testing.FakeTelemetry
 import net.sigmabeta.sage.testing.RecordingHatchet
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -53,6 +54,7 @@ import kotlin.test.assertIs
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchViewModelTest {
     private val dispatcher = StandardTestDispatcher()
+    private val telemetry = FakeTelemetry()
 
     @BeforeTest
     fun setUp() {
@@ -132,6 +134,7 @@ class SearchViewModelTest {
             searchRepository = repository,
             timerScale = timerScale,
             showDebugProvider = ShowDebugProvider(DebugSettingsManager(FakeStorage()), backgroundScope, dispatchers),
+            telemetry = telemetry,
             textUpdater = {},
         )
         return Fixture(history, viewModel)

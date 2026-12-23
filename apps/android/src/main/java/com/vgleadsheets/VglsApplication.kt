@@ -12,11 +12,15 @@ import com.vgleadsheets.offline.OfflineDownloadWorker
 import com.vgleadsheets.offline.WorkManagerOfflineWorkScheduler
 import com.vgleadsheets.remaster.ActivityDependencyInitializer
 import com.vgleadsheets.remaster.ActivityGraph
+import com.vgleadsheets.telemetry.di.startTelemetry
 import dev.zacsweers.metro.createGraphFactory
 import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
+import net.sigmabeta.sage.appinfo.readAppInfo
 import net.sigmabeta.sage.debug.ListItemOverlayProvider
 import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.pdf.DocumentRegionDecoderSource
+import net.sigmabeta.sage.telemetry.ScreenViewRecorder
+import net.sigmabeta.sage.telemetry.androidTelemetryEndpoint
 import net.sigmabeta.sage.ui.StringProvider
 import net.sigmabeta.sage.ui.perf.isPerfMeasurementEnabled
 
@@ -39,14 +43,13 @@ class VglsApplication :
     private val appForeground = AppForeground(onFirstActivityCreated = { appGraph.setlistUpkeep.start() })
 
     /**
-     * Built on first read: in practice WorkManager's [workManagerConfiguration], which
-     * [onCreate]'s scheduling reads. Building it opens nothing; Metro creates each scoped binding (the
-     * databases, the upkeep) when it is first used. The factory binds this Application into the
-     * graph, and Context flows from `provideAppContext`.
+     * Made first thing in [onCreate], so only a `ContentProvider`, which Android creates earlier, can't
+     * use it. Building it opens nothing; Metro creates each scoped binding (the databases, the upkeep)
+     * when it is first used. The factory binds this Application into the graph, and Context flows from
+     * `provideAppContext`.
      */
-    val appGraph: VglsAppGraph by lazy {
-        createGraphFactory<VglsAppGraph.Factory>().create(this, appForeground)
-    }
+    lateinit var appGraph: VglsAppGraph
+        private set
 
     // --- ActivityGraph: read by RemasteredActivity via (application as ActivityGraph) ---
     override val hatchet: Hatchet get() = appGraph.hatchet
@@ -57,6 +60,7 @@ class VglsApplication :
     override val metroViewModelFactory: MetroViewModelFactory get() = appGraph.metroViewModelFactory
     override val stringProvider: StringProvider get() = appGraph.stringProvider
     override val listItemOverlayProvider: ListItemOverlayProvider get() = appGraph.listItemOverlayProvider
+    override val screenViewRecorder: ScreenViewRecorder get() = appGraph.screenViewRecorder
     override val firstContentEnabled: Boolean get() = BuildConfig.BENCHMARK
 
     override fun bindActivity(activity: Activity) = appGraph.wakeLockManager.bindActivity(activity)
@@ -64,6 +68,15 @@ class VglsApplication :
 
     override fun onCreate() {
         super.onCreate()
+        appGraph = createGraphFactory<VglsAppGraph.Factory>().create(
+            application = this,
+            appForeground = appForeground,
+            appInfo = readAppInfo(this, isDebug = BuildConfig.DEBUG),
+            telemetryEndpoint = androidTelemetryEndpoint(this),
+        )
+        // Before anything else, so that a failing start is reported too.
+        appGraph.startTelemetry()
+
         // Shared components and screens wrap their work in SAGE's perf measurement; keep that
         // visibility in debug builds and skip the timing overhead in release.
         isPerfMeasurementEnabled = BuildConfig.DEBUG

@@ -7,6 +7,8 @@
 
 - `RemasterAppUi`: applies the app theme, provides the navigation items, system UI and shell, and
   hosts the active route.
+  It takes the graph's `ScreenViewRecorder` and records every screen shown in Telemetry; nothing else does.
+- `Destination.telemetryScreen` (`TelemetryScreens.kt`): the name each destination has in Telemetry, without arguments.
 - `VglsScreens`: the `VglsScreen` hierarchy and route mapping (`screenForRoute`, `TabRootScreen`,
   `LocalDisplayWidthClass`), mapping typed routes onto ViewModel-backed screens. Route strings are
   decoded in `:vgls:common:nav:real` (`NavViewModel`) with SAGE's `:common:route-url` codec
@@ -29,6 +31,6 @@ screens and ViewModels; only the apps call into it.
   and nav `real` modules, UI components/list/theme modules, strings, display settings, viewmodel
   base/real, SAGE's tab shell/voyager/nav scaffold/composables/settings screen/general settings/DI
   modules and Metro's ViewModel integrations.
-- **Tests:** `ScreenForRouteTest` pins `screenForRoute` for every `Destination` (closed set),
+- **Tests:** `TelemetryScreensTest` pins each destination's Telemetry name. `ScreenForRouteTest` pins `screenForRoute` for every `Destination` (closed set),
   decoded arguments and a route with no screen; the shell and every route are also covered by the
   UI specs in `:vgls:common:uitest` and the screenshots in `:vgls:android:ui:previews:real`.

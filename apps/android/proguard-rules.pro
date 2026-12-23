@@ -24,6 +24,16 @@
 # name and error text of the home screen's error rows, which reach analytics via logError.
 -keepnames class * extends com.vgleadsheets.remaster.home.HomeModule
 
+# Telemetry sends the simple names of the screens shown, of the classes that log errors and of the exceptions the app
+# throws. Without this rule a release would send names that change with every build.
+-keepnames class com.vgleadsheets.**
+
+# The screens are nested objects. Unless R8 keeps both the outer and the nested class, and what says that one is in the
+# other, their simple name is "VglsTelemetryScreen$Home" and not "Home".
+-keepattributes InnerClasses,EnclosingMethod
+-keep class com.vgleadsheets.telemetry.VglsTelemetryScreen
+-keep class com.vgleadsheets.telemetry.VglsTelemetryScreen$*
+
 # VglsWorkerFactory matches OfflineDownloadWorker::class.java.name against the class name persisted in
 # WorkManager's database by earlier (un-obfuscated) releases, so it must keep its exact name.
 # (WorkManager's own consumer rule already keeps ListenableWorker subclasses; this is the explicit guarantee.)

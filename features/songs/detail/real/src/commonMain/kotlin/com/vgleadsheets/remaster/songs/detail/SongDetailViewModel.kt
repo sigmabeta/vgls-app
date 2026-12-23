@@ -16,6 +16,10 @@ import com.vgleadsheets.repository.GameRepository
 import com.vgleadsheets.repository.OfflineRepository
 import com.vgleadsheets.repository.SongRepository
 import com.vgleadsheets.repository.TagRepository
+import com.vgleadsheets.telemetry.CatalogKind
+import com.vgleadsheets.telemetry.CatalogTelemetry
+import com.vgleadsheets.telemetry.VglsTelemetryAction
+import com.vgleadsheets.telemetry.recordMark
 import com.vgleadsheets.urlinfo.UrlInfo
 import com.vgleadsheets.urlinfo.UrlInfoProvider
 import com.vgleadsheets.viewmodel.list.VglsListViewModel
@@ -45,6 +49,7 @@ import net.sigmabeta.sage.debug.ShowDebugProvider
 import net.sigmabeta.sage.di.AppScope
 import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.logging.Hatchet
+import net.sigmabeta.sage.telemetry.Telemetry
 import net.sigmabeta.sage.ui.StringProvider
 
 @AssistedInject
@@ -64,6 +69,8 @@ class SongDetailViewModel(
     private val offlineRepository: OfflineRepository,
     private val tagRepository: TagRepository,
     private val urlInfoProvider: UrlInfoProvider,
+    private val telemetry: Telemetry,
+    private val catalogTelemetry: CatalogTelemetry,
 ) : VglsListViewModel<State>() {
     override val screenIdentifier = VglsAnalyticsScreen.DETAIL_SHEET
 
@@ -209,6 +216,12 @@ class SongDetailViewModel(
                 gameName = songData.gameName,
                 transposition = partId,
             )
+            catalogTelemetry.recordSongView(
+                id = songData.id,
+                name = songData.name,
+                gameName = songData.gameName,
+                part = partId,
+            )
         }
     }
 
@@ -220,6 +233,7 @@ class SongDetailViewModel(
         updateIsFavorite(LCE.Loading(LOAD_OPERATION_IS_FAVORITE))
         viewModelScope.launch(dispatchers.disk) {
             favoriteRepository.addFavoriteSong(song.data.id)
+            recordFavorite(was = state.isFavorite, now = true)
         }
     }
 
@@ -231,6 +245,7 @@ class SongDetailViewModel(
         updateIsFavorite(LCE.Loading(LOAD_OPERATION_IS_FAVORITE))
         viewModelScope.launch(dispatchers.disk) {
             favoriteRepository.removeFavoriteSong(song.data.id)
+            recordFavorite(was = state.isFavorite, now = false)
         }
     }
 
@@ -242,6 +257,7 @@ class SongDetailViewModel(
         updateIsAvailableOffline(LCE.Loading(LOAD_OPERATION_IS_OFFLINE))
         viewModelScope.launch(dispatchers.disk) {
             offlineRepository.addOfflineSong(song.data.id)
+            recordOffline(was = state.isAvailableOffline, now = true)
         }
     }
 
@@ -253,8 +269,17 @@ class SongDetailViewModel(
         updateIsAvailableOffline(LCE.Loading(LOAD_OPERATION_IS_OFFLINE))
         viewModelScope.launch(dispatchers.disk) {
             offlineRepository.removeOfflineSong(song.data.id)
+            recordOffline(was = state.isAvailableOffline, now = false)
         }
     }
+
+    private fun recordFavorite(was: LCE<Boolean>, now: Boolean) =
+        telemetry.recordMark(VglsTelemetryAction.FAVORITE_TOGGLED, CatalogKind.SONG, was.contentOrNull(), now)
+
+    private fun recordOffline(was: LCE<Boolean>, now: Boolean) =
+        telemetry.recordMark(VglsTelemetryAction.OFFLINE_TOGGLED, CatalogKind.SONG, was.contentOrNull(), now)
+
+    private fun LCE<Boolean>.contentOrNull(): Boolean? = (this as? LCE.Content)?.data
 
     private fun onToggleAltSelectedClicked() {
         val state = internalUiState.value

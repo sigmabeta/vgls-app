@@ -16,6 +16,12 @@ for video game songs, laid out for reading at a jam session.
 
 <img src="demo-screenshot.png" height="704" alt="Demo Screenshot">    ![Demo Video](https://github.com/user-attachments/assets/5baa9e1a-db63-49c7-ae79-61ec07120029)
 
+## Privacy
+
+Published builds can send a little Telemetry: the screens, songs, games and composers opened, a few actions, and
+crashes. Never your setlists or what you type, and Settings turns it off. Android releases can also include Firebase.
+A build you make yourself sends nothing. The [privacy policy](PRIVACY.md) lists all of it.
+
 ## Building
 
 You need JDK 25 or newer and the Android SDK, with `sdk.dir` set in `local.properties`.

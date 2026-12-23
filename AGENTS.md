@@ -72,6 +72,10 @@ Android (minSdk 26 / compileSdk 37) and desktop JVM (`:apps:jvm`).
   non-list base (justified in `vgls/common/viewmodel/base/real/README.md`).
 - **Screenshots:** the single shared previews leaf (`:vgls:android:ui:previews:real`) uses SAGE's
   screenshot harness; why it stays one module is recorded in its README.
+- **Telemetry** is `:vgls:common:telemetry:*` over SAGE's, beside Firebase until Firebase is removed. A ViewModel logs to
+  `VglsAnalytics` (Firebase) and to `Telemetry` or `CatalogTelemetry` separately; neither forwards to the other. Only
+  the shell records screens. Only `CatalogTelemetry` takes a name or an id, and only the public catalogue's: never pass a
+  Setlist, search text or anything typed. Anything new that is sent goes in `PRIVACY.md` in the same change.
 - **UI guidelines:** follow [`sage/docs/ui-guidelines.md`](sage/docs/ui-guidelines.md) for the
   shell, top bar, list rows, settings and shared components.
 

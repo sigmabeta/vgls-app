@@ -11,6 +11,7 @@ kotlin {
     sourceSets {
         named("commonMain") {
             dependencies {
+                implementation(projects.vgls.common.telemetry.api)
                 implementation(projects.vgls.common.appcomm.api)
                 api(libs.sage.common.appinfo)
                 api(libs.sage.common.list)
