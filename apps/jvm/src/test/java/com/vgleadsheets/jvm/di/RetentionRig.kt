@@ -44,15 +44,19 @@ import com.vgleadsheets.testing.OpenFilesFileSystem
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import net.sigmabeta.sage.connectivity.NetworkStatus
 import net.sigmabeta.sage.connectivity.NetworkStatusProvider
@@ -457,5 +461,22 @@ class RetentionRig(root: File) : Closeable {
             .let { Regex("/Count (\\d+)").find(it) }
             ?.groupValues?.get(1)?.toInt()
             ?: error("$path is not one of the server's PDFs.")
+    }
+}
+
+/**
+ * Runs [block] with this rig and closes it afterwards, first cancelling and joining the coroutines the
+ * test started in its own job: closing the databases while those jobs still use them would hide the
+ * failure, such as a timeout, that ended the test.
+ */
+suspend fun <R> RetentionRig.use(block: suspend (RetentionRig) -> R): R {
+    val testJob = currentCoroutineContext()[Job]
+    try {
+        return block(this)
+    } finally {
+        withContext(NonCancellable) {
+            testJob?.children?.toList()?.forEach { it.cancelAndJoin() }
+            close()
+        }
     }
 }
