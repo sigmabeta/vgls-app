@@ -11,7 +11,7 @@ A modern, fully multiplatform Kotlin stack.
 
 ## Prerequisites
 
-You need JDK 17 or newer and the Android SDK, with `sdk.dir` set in `local.properties`.
+You need JDK 25 or newer and the Android SDK, with `sdk.dir` set in `local.properties`.
 
 Clone with the `sage` submodule:
 

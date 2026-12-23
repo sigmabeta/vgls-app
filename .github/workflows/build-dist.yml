@@ -70,7 +70,7 @@ jobs:
   android:
     runs-on: ubuntu-latest
     steps:
-      - uses: sigmabeta/sage/.github/actions/setup@v14
+      - uses: sigmabeta/sage/.github/actions/setup@v15
         with:
           ref: ${{ inputs.ref }}
           lfs: 'false'
@@ -120,7 +120,7 @@ jobs:
     steps:
       # lfs: 'false' — no Paparazzi golden is read here. android-native: 'false' — nothing on this job
       # builds native code.
-      - uses: sigmabeta/sage/.github/actions/setup@v14
+      - uses: sigmabeta/sage/.github/actions/setup@v15
         with:
           ref: ${{ inputs.ref }}
           android-native: 'false'
@@ -129,7 +129,7 @@ jobs:
           cache-user: ${{ secrets.cache-user }}
           cache-password: ${{ secrets.cache-password }}
           cache-encryption-key: ${{ secrets.cache-encryption-key }}
-      # fakeroot + binutils: jpackage's .deb step. rpm: jpackage's .rpm step (rpmbuild). Temurin 21
+      # fakeroot + binutils: jpackage's .deb step. rpm: jpackage's .rpm step (rpmbuild). Temurin 25
       # from the setup action ships jpackage itself.
       - name: Install jpackage packaging tools (.deb / .rpm)
         run: sudo apt-get update && sudo apt-get install -y fakeroot binutils rpm
@@ -165,7 +165,7 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: sigmabeta/sage/.github/actions/setup@v14
+      - uses: sigmabeta/sage/.github/actions/setup@v15
         with:
           ref: ${{ inputs.ref }}
           android-native: 'false'
@@ -231,7 +231,7 @@ jobs:
   macos:
     runs-on: macos-latest
     steps:
-      - uses: sigmabeta/sage/.github/actions/setup@v14
+      - uses: sigmabeta/sage/.github/actions/setup@v15
         with:
           ref: ${{ inputs.ref }}
           android-native: 'false'
