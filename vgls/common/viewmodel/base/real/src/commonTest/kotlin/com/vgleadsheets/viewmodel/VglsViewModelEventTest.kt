@@ -13,7 +13,6 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import net.sigmabeta.sage.analytics.AnalyticsScreenId
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appcomm.EventSink
 import net.sigmabeta.sage.appcomm.SageAction
@@ -24,7 +23,6 @@ import net.sigmabeta.sage.debug.ShowDebugProvider
 import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.settings.DebugSettingsManager
-import net.sigmabeta.sage.testing.FakeAnalytics
 import net.sigmabeta.sage.testing.FakeStorage
 import net.sigmabeta.sage.testing.RecordingHatchet
 import kotlin.coroutines.CoroutineContext
@@ -113,13 +111,11 @@ private class EmittingViewModel(
     val bus: RecordingEventDispatcher = RecordingEventDispatcher(),
 ) : VglsViewModel<NoState>() {
     override val hatchet: Hatchet = RecordingHatchet()
-    override val analytics = FakeAnalytics()
     override val delayManager = object : DelayManager {
         override fun shouldDelay() = false
     }
     override val eventDispatcher: EventDispatcher = bus
     override val showDebugProvider = ShowDebugProvider(DebugSettingsManager(FakeStorage()), scope, dispatchers)
-    override val screenIdentifier: AnalyticsScreenId? = null
 
     override fun initialState() = NoState
 

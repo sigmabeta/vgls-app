@@ -13,6 +13,6 @@ Reached from the Tag values screen; `:vgls:common:scaffold:real` maps its route 
 ## Module facts
 
 - **Plugins:** `sage.kmp` + `metro`; **Targets:** Android + JVM; **Source set:** `commonMain`.
-- **Dependencies:** `api` on analytics, images, list, model, nav, repository, SAGE PDF/UI components,
+- **Dependencies:** `api` on images, list, model, nav, repository, SAGE PDF/UI components,
   URL-info and viewmodel real; implementation on Metro ViewModel support, strings and SAGE DI.
 - **Tests:** none in this module; the list is covered by the UI specs.

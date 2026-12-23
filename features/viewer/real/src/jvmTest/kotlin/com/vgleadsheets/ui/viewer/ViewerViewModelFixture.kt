@@ -1,7 +1,5 @@
 package com.vgleadsheets.ui.viewer
 
-import com.vgleadsheets.analytics.NoopVglsAnalytics
-import com.vgleadsheets.analytics.VglsAnalytics
 import com.vgleadsheets.database.dao.ComposerDataSource
 import com.vgleadsheets.database.dao.GameDataSource
 import com.vgleadsheets.database.dao.SongAliasDataSource
@@ -56,7 +54,6 @@ internal fun TestScope.viewerViewModel(
     dispatcher: TestDispatcher,
     args: ViewerArgs,
     timerScale: TimerScale = TimerScale.Identity,
-    analytics: VglsAnalytics = NoopVglsAnalytics(),
     telemetry: Telemetry = FakeTelemetry(),
     songs: List<Song> = emptyList(),
     setlistEntries: List<SetlistEntry> = emptyList(),
@@ -109,7 +106,6 @@ internal fun TestScope.viewerViewModel(
         wakeLockManager = NoWakeLockManager,
         timerScale = timerScale,
         hatchet = RecordingHatchet(),
-        analytics = analytics,
         telemetry = telemetry,
         dispatchers = dispatchers,
         delayManager = NoDelayManager,

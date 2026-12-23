@@ -17,7 +17,7 @@ the catalogue browser for everything else; `:vgls:common:scaffold:real` maps its
 ## Module facts
 
 - **Plugins:** `sage.kmp` + `metro`; **Targets:** Android + JVM; **Source set:** `commonMain`.
-- **Dependencies:** `api` on analytics, SAGE list, viewmodel real, nav and repository; implementation
+- **Dependencies:** `api` on SAGE list, viewmodel real, nav and repository; implementation
   on Metro ViewModel support, strings, SAGE UI components and DI.
 - **Tests:** none in this module; the route list is rendered and clicked through in the UI specs in
   `:vgls:common:uitest`.

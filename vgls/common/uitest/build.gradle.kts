@@ -116,7 +116,6 @@ val harnessDependencies: KotlinDependencyHandler.() -> Unit = {
     implementation(projects.vgls.common.settings.part.real)
     implementation(projects.vgls.common.strings.api)
     implementation(projects.vgls.common.wakelocks.fake)
-    implementation(projects.vgls.common.analytics.fake)
     // Telemetry, over an in-memory queue and Ktor's mock engine.
     implementation(projects.vgls.common.telemetry.di)
     implementation(libs.ktor.client.mock)

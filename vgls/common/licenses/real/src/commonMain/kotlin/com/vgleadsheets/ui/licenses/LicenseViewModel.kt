@@ -8,8 +8,6 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.launch
-import net.sigmabeta.sage.analytics.Analytics
-import net.sigmabeta.sage.analytics.AnalyticsScreen
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appcomm.SageAction
 import net.sigmabeta.sage.appcomm.SageEvent
@@ -25,13 +23,10 @@ import net.sigmabeta.sage.logging.Hatchet
 class LicenseViewModel(
     override val hatchet: Hatchet,
     override val dispatchers: SageDispatchers,
-    override val analytics: Analytics,
     override val delayManager: DelayManager,
     override val eventDispatcher: EventDispatcher,
     override val showDebugProvider: ShowDebugProvider,
 ) : VglsViewModel<State>() {
-    override val screenIdentifier = AnalyticsScreen.LICENSE
-
     init {
         viewModelScope.launch(dispatchers.main) {
             sendInitAction()

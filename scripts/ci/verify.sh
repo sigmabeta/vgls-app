@@ -10,9 +10,8 @@
 #   - --max-workers is left at the machine default.
 #   - The local-only rows CI does not run: the `download-page` and `shell-test` script tests, and the
 #     scaled-timer UI specs (`ui-scaled`).
-#   - Both `apk` (assembleDebug) and `apk-release` (assembleRelease) run. Release builds locally now
-#     that Firebase is optional (no google-services.json -> Noop backend) and signing falls back to
-#     the committed dev keystore — so the release APK is dev-signed, not upload-signed.
+#   - Both `apk` (assembleDebug) and `apk-release` (assembleRelease) run. Release builds locally because
+#     signing falls back to the committed dev keystore, so the release APK is dev-signed, not upload-signed.
 #   - CI's android-lint job (`:apps:android:lintRelease`) isn't a separate task here, but `apk-release`
 #     compiles the same release variant; run `./gradlew :apps:android:lintRelease` for the lint checks.
 #   - The Google Play publish path is not mirrored here (needs the Play + upload-signing secrets); it's
@@ -110,7 +109,7 @@ verify_collect() {
   if verify_ran apk && [ -d apps/android/build/outputs/apk/debug ]; then
     mkdir -p "$VERIFY_OUT_DIR/apk"; cp -r apps/android/build/outputs/apk/debug/. "$VERIFY_OUT_DIR/apk/"
   fi
-  # Release APK (dev-signed, no Firebase).
+  # Release APK (dev-signed).
   if verify_ran apk-release && [ -d apps/android/build/outputs/apk/release ]; then
     mkdir -p "$VERIFY_OUT_DIR/apk-release"; cp -r apps/android/build/outputs/apk/release/. "$VERIFY_OUT_DIR/apk-release/"
   fi

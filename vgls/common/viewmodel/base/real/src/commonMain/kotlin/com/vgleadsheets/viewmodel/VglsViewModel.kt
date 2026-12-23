@@ -18,9 +18,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
-import net.sigmabeta.sage.analytics.Analytics
-import net.sigmabeta.sage.analytics.AnalyticsScreenId
-import net.sigmabeta.sage.analytics.isInitAction
 import net.sigmabeta.sage.appcomm.ActionSink
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appcomm.EventSink
@@ -37,7 +34,6 @@ abstract class VglsViewModel<StateType : SageState> :
     ActionSink,
     EventSink {
     protected abstract val hatchet: Hatchet
-    protected abstract val analytics: Analytics
     protected abstract val dispatchers: SageDispatchers
     protected abstract val delayManager: DelayManager
     protected abstract val eventDispatcher: EventDispatcher
@@ -65,8 +61,6 @@ abstract class VglsViewModel<StateType : SageState> :
         }
     }
 
-    abstract val screenIdentifier: AnalyticsScreenId?
-
     abstract fun initialState(): StateType
 
     protected abstract fun handleAction(action: SageAction)
@@ -76,14 +70,6 @@ abstract class VglsViewModel<StateType : SageState> :
     protected abstract fun sendInitAction()
 
     override fun sendAction(action: SageAction) {
-        if (screenIdentifier != null) {
-            if (action.isInitAction()) {
-                analytics.logScreenView(action, screenIdentifier!!)
-            } else {
-                analytics.logAction(action, screenIdentifier!!)
-            }
-        }
-
         if (action is SageAction.DeviceBack) {
             emitEvent(SageEvent.NavigateBack(this.javaClass.simpleName))
             return

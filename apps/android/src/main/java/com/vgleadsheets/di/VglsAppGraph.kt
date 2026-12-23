@@ -6,7 +6,6 @@ import com.vgleadsheets.offline.AppForegroundSignal
 import com.vgleadsheets.offline.OfflineDownloader
 import com.vgleadsheets.offline.SetlistUpkeep
 import com.vgleadsheets.remaster.ActivityDependencyInitializer
-import com.vgleadsheets.telemetry.di.TelemetryWithoutAnalyticsBindings
 import com.vgleadsheets.telemetry.di.VglsTelemetryLaunch
 import com.vgleadsheets.wakelocks.WakeLockManagerImpl
 import dev.zacsweers.metro.DependencyGraph
@@ -22,6 +21,7 @@ import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.pdf.DocumentRegionDecoderSource
 import net.sigmabeta.sage.telemetry.ScreenViewRecorder
 import net.sigmabeta.sage.telemetry.StoredTelemetryConsentBindings
+import net.sigmabeta.sage.telemetry.TelemetryBindings
 import net.sigmabeta.sage.telemetry.TelemetryEndpoint
 import net.sigmabeta.sage.ui.StringProvider
 import net.sigmabeta.sage.viewmodel.factory.ViewModelFactoryBindings
@@ -42,7 +42,7 @@ import net.sigmabeta.sage.viewmodel.factory.ViewModelFactoryBindings
     AppScope::class,
     bindingContainers = [
         ViewModelFactoryBindings::class,
-        TelemetryWithoutAnalyticsBindings::class,
+        TelemetryBindings::class,
         StoredTelemetryConsentBindings::class,
         CrashBindings::class,
         ExitInfoCrashBindings::class,

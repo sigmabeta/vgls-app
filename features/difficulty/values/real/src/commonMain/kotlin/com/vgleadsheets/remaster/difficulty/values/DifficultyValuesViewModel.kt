@@ -1,6 +1,5 @@
 package com.vgleadsheets.remaster.difficulty.values
 
-import com.vgleadsheets.analytics.VglsAnalyticsScreen
 import com.vgleadsheets.model.tag.TagKey
 import com.vgleadsheets.model.tag.TagValue
 import com.vgleadsheets.nav.Destination
@@ -13,7 +12,6 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import kotlinx.coroutines.flow.onEach
-import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.appcomm.SageAction
@@ -30,7 +28,6 @@ import net.sigmabeta.sage.ui.StringProvider
 class DifficultyValuesViewModel(
     @Assisted private val idArg: Long,
     override val stringProvider: StringProvider,
-    override val analytics: Analytics,
     override val hatchet: Hatchet,
     override val dispatchers: SageDispatchers,
     override val delayManager: DelayManager,
@@ -38,8 +35,6 @@ class DifficultyValuesViewModel(
     override val showDebugProvider: ShowDebugProvider,
     private val tagRepository: TagRepository,
 ) : VglsListViewModel<State>() {
-    override val screenIdentifier = VglsAnalyticsScreen.LIST_DIFFICULTY_VALUES
-
     override fun initialState() = State()
 
     init {

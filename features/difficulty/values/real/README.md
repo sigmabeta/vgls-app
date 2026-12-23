@@ -14,6 +14,6 @@ Reached from the Difficulty list; `:vgls:common:scaffold:real` maps its route wi
 ## Module facts
 
 - **Plugins:** `sage.kmp` + `metro`; **Targets:** Android + JVM; **Source set:** `commonMain`.
-- **Dependencies:** `api` on analytics, images, list, model, nav, repository, URL-info, viewmodel
+- **Dependencies:** `api` on images, list, model, nav, repository, URL-info, viewmodel
   real and SAGE UI components; implementation on Metro ViewModel support, strings and SAGE DI.
 - **Tests:** none in this module; the labels and navigation are covered by the UI specs.

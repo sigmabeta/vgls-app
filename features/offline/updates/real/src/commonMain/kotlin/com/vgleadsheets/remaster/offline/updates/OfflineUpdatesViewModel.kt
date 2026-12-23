@@ -1,7 +1,6 @@
 package com.vgleadsheets.remaster.offline.updates
 
 import androidx.lifecycle.ViewModel
-import com.vgleadsheets.analytics.VglsAnalyticsScreen
 import com.vgleadsheets.repository.OfflineRepository
 import com.vgleadsheets.viewmodel.list.VglsListViewModel
 import dev.zacsweers.metro.ContributesIntoMap
@@ -10,7 +9,6 @@ import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.onEach
-import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.appcomm.SageAction
@@ -27,7 +25,6 @@ import net.sigmabeta.sage.ui.StringProvider
 @Inject
 class OfflineUpdatesViewModel(
     override val stringProvider: StringProvider,
-    override val analytics: Analytics,
     override val hatchet: Hatchet,
     override val dispatchers: SageDispatchers,
     override val delayManager: DelayManager,
@@ -36,8 +33,6 @@ class OfflineUpdatesViewModel(
     private val offlineRepository: OfflineRepository,
     private val threeTenTime: TimeProvider,
 ) : VglsListViewModel<State>() {
-    override val screenIdentifier = VglsAnalyticsScreen.OFFLINE_UPDATES
-
     override fun initialState() = State()
 
     init {

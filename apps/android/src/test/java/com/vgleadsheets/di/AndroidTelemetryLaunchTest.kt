@@ -2,6 +2,8 @@ package com.vgleadsheets.di
 
 import android.app.Application
 import android.content.Context
+import coil3.util.Logger
+import com.vgleadsheets.di.images.ImagesModule
 import com.vgleadsheets.offline.AlwaysInForeground
 import com.vgleadsheets.storage.common.di.StorageModule
 import com.vgleadsheets.telemetry.VglsTelemetryScreen
@@ -30,6 +32,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import kotlin.time.Duration.Companion.seconds
 
@@ -87,6 +90,26 @@ class AndroidTelemetryLaunchTest {
     }
 
     @Test
+    fun `an image that fails to load is an error without its address or message`() {
+        val sent = collector.bodiesOfTwoLaunches(
+            first = graph(collector.endpoint, consent = true),
+            next = { graph(collector.endpoint, consent = true) },
+            queue = File(noBackupFilesDir, "telemetry/queue.jsonl"),
+            expected = listOf("\"ImageLoading\""),
+        ) {
+            ImagesModule.provideCoilLogger(hatchet, telemetryReporter.analytics).log(
+                tag = "RealImageLoader",
+                level = Logger.Level.Error,
+                message = "Failed - https://example.com/$PRIVATE_TEXT",
+                throwable = IOException(PRIVATE_TEXT),
+            )
+        }
+
+        assertFalse(sent, PRIVATE_TEXT in sent)
+        assertFalse(sent, "example.com" in sent)
+    }
+
+    @Test
     fun `a build without an endpoint sends nothing and keeps no queue`() {
         val silent = graph(NO_ENDPOINT, consent = true)
         val sent = collector.bodiesOfOneLaunch(silent) { recordSomething() }
@@ -127,7 +150,7 @@ class AndroidTelemetryLaunchTest {
         launches.launchInSilence()
 
         val sent = collector.bodies.joinToString("\n")
-        assertEquals("Crashlytics' handler still gets the crash", listOf<Throwable>(crash), seenByPrevious)
+        assertEquals("the handler that was there first still gets the crash", listOf<Throwable>(crash), seenByPrevious)
         assertEquals("ours has written its file by then", listOf(1), filesSeenByPrevious)
         assertEquals(sent, 1, launches.sentOrQueued())
         assertTrue(sent, "IllegalStateException" in sent)

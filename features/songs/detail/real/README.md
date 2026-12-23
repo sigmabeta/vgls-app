@@ -23,7 +23,7 @@ favorite and offline marks say only that it was a song.
 
 - **Plugins:** `sage.kmp` + `metro`; **Targets:** Android + JVM; **Source sets:** `commonMain` and
   `jvmTest`.
-- **Dependencies:** `api` on analytics, model, nav, repository, SAGE images/list/PDF/UI components,
+- **Dependencies:** `api` on model, nav, repository, SAGE images/list/PDF/UI components,
   URL-info and viewmodel real; implementation on appcomm API, Metro ViewModel support, strings and
   SAGE DI.
 - **Tests:** `SongDetailStateTest` (2 tests) pins the loading call-to-action placeholders; the full

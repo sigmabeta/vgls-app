@@ -1,7 +1,6 @@
 package com.vgleadsheets.remaster.parts
 
 import androidx.lifecycle.ViewModel
-import com.vgleadsheets.analytics.VglsAnalyticsScreen
 import com.vgleadsheets.model.Part
 import com.vgleadsheets.settings.part.SelectedPartManager
 import com.vgleadsheets.telemetry.VglsSetting
@@ -12,7 +11,6 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.onEach
-import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appcomm.SageAction
 import net.sigmabeta.sage.appcomm.SageEvent
@@ -30,7 +28,6 @@ import net.sigmabeta.sage.ui.StringProvider
 @Inject
 class PartsListViewModel(
     override val stringProvider: StringProvider,
-    override val analytics: Analytics,
     override val hatchet: Hatchet,
     override val dispatchers: SageDispatchers,
     override val delayManager: DelayManager,
@@ -39,8 +36,6 @@ class PartsListViewModel(
     private val selectedPartManager: SelectedPartManager,
     private val telemetry: Telemetry,
 ) : VglsListViewModel<State>() {
-    override val screenIdentifier = VglsAnalyticsScreen.PART_PICKER
-
     /** The part in use, as last loaded or picked: a second tap on the same one is no change. */
     private var currentPart: Part? = null
 

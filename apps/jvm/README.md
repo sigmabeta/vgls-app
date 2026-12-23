@@ -36,7 +36,7 @@
   `JvmNetworkModule`; `JvmUserContentDatabase` provides the local user-content database. The graph
   includes every shared module, the repository/conversion/database/network/downloader/offline
   modules and every feature `real` module, so desktop runs the same feature ViewModels as Android.
-- **Analytics/images**: uses the recording/no-op fake analytics and Coil core with the Ktor 3
+- **Images**: uses Coil core with the Ktor 3
   fetcher.
 
 The desktop app is run and tested directly on the JVM, which makes it the main place the shared
@@ -48,8 +48,7 @@ storage, retention and download logic is tested end to end.
   **Target:** JVM only; **Source sets:** `src/main/java` and `src/test`.
 - **Dependencies:** all shared, repository, database, network, downloader, offline, settings, UI,
   PDF, image, strings, navigation and feature modules; Ktor/OkHttp, Room + bundled SQLite,
-  Compose Multiplatform desktop, Coil core/ktor3, SAGE desktop/appdirs/atomic-files helpers and the
-  fake analytics module.
+  Compose Multiplatform desktop, Coil core/ktor3, SAGE desktop/appdirs/atomic-files helpers.
 - **Tests** (JUnit 4 with test-support helpers in `src/test`): `JvmTelemetryLaunchTest` (the real graph's launch against a loopback collector), `JvmNetworkStatusProviderTest` (13),
   `DataDirMigrationTest` (7), `LaunchLinkTest` (3), `OpenSheetUpdateTest` (4),
   `SetlistCatalogRefreshTest` (1), `CatalogDatabaseMigrationTest` (1),

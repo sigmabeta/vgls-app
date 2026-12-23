@@ -1,6 +1,6 @@
 # `:vgls:common:viewmodel:base:real`
 
-> `VglsViewModel`, the base for screens that are not lists: state flow, events, analytics, back
+> `VglsViewModel`, the base for screens that are not lists: state flow, events, back
 > handling and background work.
 
 ## Contents
@@ -11,7 +11,7 @@
   forwarded through an unconfined dispatcher to SAGE's `EventDispatcher`.
 - Helpers: `sendAction`/`sendEvent` on the injected main dispatcher, `updateState`, `mapList`,
   `runInBackground` on the injected disk dispatcher with the injected delay manager and
-  `viewModelScope`, analytics screen logging, and a `DeviceBack` action that navigates back.
+  `viewModelScope`, and a `DeviceBack` action that navigates back.
   `onCleared` removes the event sink.
 
 Search, the Licenses screen and other non-list screens extend it; `NavViewModel` also uses it.
@@ -32,7 +32,7 @@ wiring directly.
 ## Module facts
 
 - **Plugin:** `sage.kmp`; **Targets:** Android + JVM; **Source sets:** `commonMain` and `commonTest`.
-- **Dependencies:** `api` on lifecycle-viewmodel, SAGE's analytics/coroutines/debug/list/perf,
+- **Dependencies:** `api` on lifecycle-viewmodel, SAGE's coroutines/debug/list/perf,
   `:vgls:common:nav:api` and `:vgls:common:repository:api`; implementation on SAGE's UI components,
   logging, DI and Metro ViewModel support.
 - **Tests:** `VglsViewModelEventTest` (3 tests) pins that events are not replayed to a late

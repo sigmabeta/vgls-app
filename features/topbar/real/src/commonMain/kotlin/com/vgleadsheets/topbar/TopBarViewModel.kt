@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appcomm.SageAction
 import net.sigmabeta.sage.appcomm.SageEvent
@@ -28,15 +27,12 @@ import com.vgleadsheets.nav.Destination
 @Inject
 class TopBarViewModel(
     private val selectedPartManager: SelectedPartManager,
-    override val analytics: Analytics,
     override val dispatchers: SageDispatchers,
     override val delayManager: DelayManager,
     override val hatchet: Hatchet,
     override val eventDispatcher: EventDispatcher,
     override val showDebugProvider: ShowDebugProvider,
 ) : VglsViewModel<TopBarState>() {
-    override val screenIdentifier = null
-
     override fun initialState() = TopBarState()
 
     override fun sendInitAction() = Unit

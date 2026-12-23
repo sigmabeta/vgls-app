@@ -12,7 +12,6 @@ kotlin {
         named("commonMain") {
             dependencies {
                 implementation(projects.vgls.common.telemetry.api)
-                api(projects.vgls.common.analytics.api)
                 implementation(projects.vgls.common.appcomm.api)
                 api(libs.sage.common.images)
                 api(libs.sage.common.list)

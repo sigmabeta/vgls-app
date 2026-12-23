@@ -24,7 +24,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appcomm.SageAction
 import net.sigmabeta.sage.appcomm.SageEvent
@@ -46,7 +45,6 @@ class NavViewModel(
     override val dispatchers: SageDispatchers,
     override val delayManager: DelayManager,
     override val hatchet: Hatchet,
-    override val analytics: Analytics,
     override val eventDispatcher: EventDispatcher,
     private val notifManager: NotifManager,
     private val updateManager: UpdateManager,
@@ -84,8 +82,6 @@ class NavViewModel(
 
     private val activityEventChannel = Channel<ActivityEvent>()
     val activityEvents: ReceiveChannel<ActivityEvent> = activityEventChannel
-
-    override val screenIdentifier = null
 
     override fun initialState() = NavState()
 

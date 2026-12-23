@@ -16,9 +16,9 @@ it instead of the rail.
 
 - **Plugins:** `sage.kmp` + `metro`; **Targets:** Android + JVM; **Source sets:** `commonMain` and
   `jvmTest`.
-- **Dependencies:** `api` on analytics, model, nav, repository, SAGE list/PDF/UI components and
+- **Dependencies:** `api` on model, nav, repository, SAGE list/PDF/UI components and
   viewmodel real; implementation on Metro ViewModel support, strings and SAGE DI; tests add repository
-  real, testing helpers, coroutine test, test support, settings, debug, time, fake analytics and
+  real, testing helpers, coroutine test, test support, settings, debug, time and
   database API.
 - **Tests:** `FavoritesViewModelTest` (2 tests) pins that a load failure shows an error and
   cancellation is not an error.

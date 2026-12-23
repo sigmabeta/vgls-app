@@ -4,7 +4,7 @@
 
 ## Contents
 
-- `LicenseViewModel` (Metro-contributed, screen identifier `AnalyticsScreen.LICENSE`), `State` and
+- `LicenseViewModel` (Metro-contributed), `State` and
   `Action`, holding the license page URL (`file:///android_asset/open_source_licenses.html`).
 - `LicenseScreen`, an `expect` composable: Android renders the asset in a WebView and shows SAGE's
   error indicator if it fails to load; desktop renders an `EmptyListIndicator` explaining licenses

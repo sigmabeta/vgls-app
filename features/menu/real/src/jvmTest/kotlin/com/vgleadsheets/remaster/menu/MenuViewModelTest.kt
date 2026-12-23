@@ -32,7 +32,6 @@ import net.sigmabeta.sage.coroutines.SageDispatchers
 import net.sigmabeta.sage.settings.DebugSettingsManager
 import net.sigmabeta.sage.settings.GeneralSettingsManager
 import net.sigmabeta.sage.settings.ThemeMode
-import net.sigmabeta.sage.testing.FakeAnalytics
 import net.sigmabeta.sage.testing.FakeStorage
 import net.sigmabeta.sage.testing.FakeStringProvider
 import net.sigmabeta.sage.testing.FakeTelemetry
@@ -65,7 +64,6 @@ class MenuViewModelTest {
 
     private fun viewModel() = MenuViewModel(
         stringProvider = FakeStringProvider.ids(),
-        analytics = FakeAnalytics(),
         hatchet = RecordingHatchet(),
         dispatchers = SageDispatchers(dispatcher, dispatcher, dispatcher, dispatcher),
         eventDispatcher = bus,

@@ -26,8 +26,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import net.sigmabeta.sage.analytics.Analytics
-import net.sigmabeta.sage.analytics.AnalyticsScreen
 import net.sigmabeta.sage.appcomm.ActionSink
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appcomm.EventSink
@@ -53,7 +51,6 @@ class SearchViewModel(
     override val dispatchers: SageDispatchers,
     override val delayManager: DelayManager,
     override val hatchet: Hatchet,
-    override val analytics: Analytics,
     override val eventDispatcher: EventDispatcher,
     val stringProvider: StringProvider,
     private val searchRepository: SearchRepository,
@@ -85,8 +82,6 @@ class SearchViewModel(
 
     /** The trimmed query last typed, to tell a new query from an edit that only changes whitespace. */
     private var lastTrimmedQuery = ""
-
-    override val screenIdentifier = AnalyticsScreen.SEARCH
 
     init {
         viewModelScope.launch(dispatchers.main) {

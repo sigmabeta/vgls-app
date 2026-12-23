@@ -4,7 +4,6 @@ import com.vgleadsheets.database.dao.TagKeyDataSource
 import com.vgleadsheets.database.dao.TagValueDataSource
 import com.vgleadsheets.model.tag.TagKey
 import com.vgleadsheets.repository.RealTagRepository
-import com.vgleadsheets.analytics.NoopVglsAnalytics
 import com.vgleadsheets.testing.stub
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -54,7 +53,6 @@ class TagListViewModelTest {
         val nothing: (String) -> Any? = { emptyFlow<Nothing>() }
         return TagListViewModel(
             stringProvider = FakeStringProvider.ids(),
-            analytics = NoopVglsAnalytics(),
             hatchet = RecordingHatchet(),
             dispatchers = dispatchers,
             delayManager = object : DelayManager {

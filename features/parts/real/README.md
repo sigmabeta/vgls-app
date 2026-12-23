@@ -14,6 +14,6 @@ the `parts` route.
 ## Module facts
 
 - **Plugins:** `sage.kmp` + `metro`; **Targets:** Android + JVM; **Source sets:** `commonMain` and `jvmTest`.
-- **Dependencies:** `api` on analytics, model, nav, `:vgls:common:settings:part:real`, strings,
+- **Dependencies:** `api` on model, nav, `:vgls:common:settings:part:real`, strings,
   viewmodel real, SAGE list and UI components; implementation on Metro ViewModel support and SAGE DI.
 - **Tests:** `PartsListViewModelTest` (what counts as a change in Telemetry); selection is covered by the UI specs.

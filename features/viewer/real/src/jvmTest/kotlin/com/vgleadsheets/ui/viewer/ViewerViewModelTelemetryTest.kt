@@ -1,7 +1,5 @@
 package com.vgleadsheets.ui.viewer
 
-import com.vgleadsheets.analytics.RecordingVglsAnalytics
-import com.vgleadsheets.analytics.RecordingVglsAnalytics.CustomEvent
 import com.vgleadsheets.model.setlist.SetlistEntry
 import com.vgleadsheets.telemetry.VglsTelemetryAction
 import kotlinx.coroutines.Dispatchers
@@ -20,9 +18,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class ViewerViewModelAnalyticsTest {
+class ViewerViewModelTelemetryTest {
     private val dispatcher = StandardTestDispatcher()
-    private val analytics = RecordingVglsAnalytics()
     private val telemetry = FakeTelemetry()
 
     @BeforeTest
@@ -38,34 +35,31 @@ class ViewerViewModelAnalyticsTest {
     private fun TestScope.viewModel(entries: List<SetlistEntry>) = viewerViewModel(
         dispatcher = dispatcher,
         args = ViewerArgs.InSetlist(SETLIST_ID, FIRST_ENTRY_ID),
-        analytics = analytics,
         telemetry = telemetry,
         setlistEntries = entries,
     )
 
     @Test
-    fun `skipping a failed Sheet in the Setlist reader logs setlist_skip`() = runTest(dispatcher) {
+    fun `skipping a failed Sheet in the Setlist reader records setlist_sheet_skipped`() = runTest(dispatcher) {
         val viewModel = viewModel(entries())
         runCurrent()
 
         viewModel.sendAction(Action.SkipEntry(FIRST_ENTRY_ID))
         runCurrent()
 
-        assertEquals(listOf<CustomEvent>(CustomEvent.SetlistSkip), analytics.customEvents.toList())
         val skip = FakeTelemetry.Call.Action(VglsTelemetryAction.SETLIST_SHEET_SKIPPED, detail = null)
         assertEquals(listOf<FakeTelemetry.Call>(skip), telemetry.calls.toList())
         assertEquals(setOf(FIRST_ENTRY_ID), viewModel.uiState.value.setlist?.skipped)
     }
 
     @Test
-    fun `skipping an entry that is not readable logs no Setlist event`() = runTest(dispatcher) {
+    fun `skipping an entry that is not readable records nothing`() = runTest(dispatcher) {
         val viewModel = viewModel(entries())
         runCurrent()
 
         viewModel.sendAction(Action.SkipEntry(UNKNOWN_ENTRY_ID))
         runCurrent()
 
-        assertTrue(analytics.customEvents.isEmpty())
         assertTrue(telemetry.calls.isEmpty())
     }
 

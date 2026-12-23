@@ -11,7 +11,6 @@ kotlin {
         named("commonMain") {
             dependencies {
                 api(libs.androidx.lifecycle.viewmodel)
-                api(libs.sage.common.analytics)
                 api(libs.sage.common.coroutines)
                 api(libs.sage.common.debug)
                 api(libs.sage.common.list)

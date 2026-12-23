@@ -71,4 +71,4 @@ _Avoid_: App link, URL, shortcut
 ### Telemetry
 
 **Telemetry**, **Event**, **Install id**, **Telemetry consent** and **Reporting build** mean what
-[SAGE's glossary](sage/GLOSSARY.md) says. Firebase's Analytics, Crashlytics and Performance are not Telemetry.
+[SAGE's glossary](sage/GLOSSARY.md) says.

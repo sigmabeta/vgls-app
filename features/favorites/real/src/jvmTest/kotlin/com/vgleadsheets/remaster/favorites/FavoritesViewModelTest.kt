@@ -8,7 +8,6 @@ import com.vgleadsheets.database.source.FavoriteGameDataSource
 import com.vgleadsheets.database.source.FavoriteSongDataSource
 import com.vgleadsheets.model.history.Favorite
 import com.vgleadsheets.repository.RealFavoriteRepository
-import com.vgleadsheets.analytics.NoopVglsAnalytics
 import com.vgleadsheets.testing.stub
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -58,7 +57,6 @@ class FavoritesViewModelTest {
         val nothing: (String) -> Any? = { emptyFlow<Nothing>() }
         return FavoritesViewModel(
             stringProvider = FakeStringProvider.ids(),
-            analytics = NoopVglsAnalytics(),
             hatchet = RecordingHatchet(),
             dispatchers = dispatchers,
             delayManager = object : DelayManager {

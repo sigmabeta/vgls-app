@@ -3,8 +3,6 @@ package com.vgleadsheets.viewmodel.list
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Runnable
-import net.sigmabeta.sage.analytics.AnalyticsScreen
-import net.sigmabeta.sage.analytics.AnalyticsScreenId
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appcomm.EventSink
 import net.sigmabeta.sage.appcomm.SageAction
@@ -17,7 +15,6 @@ import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.list.ListState
 import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.settings.DebugSettingsManager
-import net.sigmabeta.sage.testing.FakeAnalytics
 import net.sigmabeta.sage.testing.FakeStorage
 import net.sigmabeta.sage.testing.FakeStringProvider
 import net.sigmabeta.sage.testing.RecordingHatchet
@@ -78,13 +75,11 @@ class TitledViewModel(
     override val eventDispatcher: EventDispatcher = bus
     override val stringProvider: StringProvider = FakeStringProvider.ids()
     override val hatchet: Hatchet = RecordingHatchet()
-    override val analytics = FakeAnalytics()
     override val dispatchers: SageDispatchers = dispatchers
     override val delayManager = object : DelayManager {
         override fun shouldDelay() = false
     }
     override val showDebugProvider = ShowDebugProvider(DebugSettingsManager(FakeStorage()), scope, dispatchers)
-    override val screenIdentifier: AnalyticsScreenId? = AnalyticsScreen.SEARCH
 
     val handled = mutableListOf<SageAction>()
 

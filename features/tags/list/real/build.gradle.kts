@@ -11,7 +11,6 @@ kotlin {
     sourceSets {
         named("commonMain") {
             dependencies {
-                api(projects.vgls.common.analytics.api)
                 api(libs.sage.common.images)
                 api(libs.sage.common.list)
                 api(projects.vgls.common.model.api)
@@ -35,7 +34,6 @@ kotlin {
                 implementation(libs.sage.common.settings.general)
                 implementation(libs.sage.common.debug)
                 implementation(libs.sage.common.time)
-                implementation(projects.vgls.common.analytics.fake)
                 implementation(projects.vgls.common.database.api)
             }
         }

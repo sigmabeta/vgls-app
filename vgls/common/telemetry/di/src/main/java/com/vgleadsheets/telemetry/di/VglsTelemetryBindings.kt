@@ -20,7 +20,7 @@ import net.sigmabeta.sage.telemetry.TelemetrySession
 
 /**
  * The reporter every app graph shares, over the [VglsTelemetryPlatform] the app provides. A graph also lists
- * [TelemetryWithoutAnalyticsBindings] and SAGE's `StoredTelemetryConsentBindings`.
+ * SAGE's `TelemetryBindings` and `StoredTelemetryConsentBindings`.
  */
 @BindingContainer
 @ContributesTo(AppScope::class)

@@ -2,7 +2,6 @@ package com.vgleadsheets.remaster.songs.list
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.vgleadsheets.analytics.VglsAnalyticsScreen
 import com.vgleadsheets.model.Song
 import com.vgleadsheets.nav.Destination
 import com.vgleadsheets.repository.SongRepository
@@ -14,7 +13,6 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
-import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.appcomm.SageAction
@@ -38,7 +36,6 @@ import net.sigmabeta.sage.ui.StringProvider
 @Inject
 class SongListViewModel(
     override val stringProvider: StringProvider,
-    override val analytics: Analytics,
     override val hatchet: Hatchet,
     override val dispatchers: SageDispatchers,
     override val delayManager: DelayManager,
@@ -46,8 +43,6 @@ class SongListViewModel(
     override val showDebugProvider: ShowDebugProvider,
     private val songRepository: SongRepository,
 ) : VglsListViewModel<State>() {
-    override val screenIdentifier = VglsAnalyticsScreen.LIST_SHEET
-
     override fun initialState() = State()
 
     private val paging = PagedWindowController<Song>(

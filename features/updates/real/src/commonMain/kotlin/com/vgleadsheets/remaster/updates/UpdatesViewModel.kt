@@ -1,14 +1,12 @@
 package com.vgleadsheets.remaster.updates
 
 import androidx.lifecycle.ViewModel
-import com.vgleadsheets.analytics.VglsAnalyticsScreen
 import com.vgleadsheets.model.updates.AppUpdate
 import com.vgleadsheets.viewmodel.list.VglsListViewModel
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
-import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.appcomm.SageAction
@@ -24,15 +22,12 @@ import net.sigmabeta.sage.ui.StringProvider
 @Inject
 class UpdatesViewModel(
     override val stringProvider: StringProvider,
-    override val analytics: Analytics,
     override val hatchet: Hatchet,
     override val dispatchers: SageDispatchers,
     override val delayManager: DelayManager,
     override val eventDispatcher: EventDispatcher,
     override val showDebugProvider: ShowDebugProvider,
 ) : VglsListViewModel<State>() {
-    override val screenIdentifier = VglsAnalyticsScreen.UPDATES
-
     override fun initialState() = State()
 
     init {

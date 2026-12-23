@@ -1,8 +1,6 @@
 package com.vgleadsheets.remaster.games.detail
 
 import androidx.lifecycle.viewModelScope
-import com.vgleadsheets.analytics.VglsAnalytics
-import com.vgleadsheets.analytics.VglsAnalyticsScreen
 import com.vgleadsheets.model.Composer
 import com.vgleadsheets.model.Game
 import com.vgleadsheets.model.Song
@@ -46,7 +44,6 @@ import net.sigmabeta.sage.ui.StringProvider
 class GameDetailViewModel(
     @Assisted private val idArg: Long,
     override val stringProvider: StringProvider,
-    override val analytics: VglsAnalytics,
     override val hatchet: Hatchet,
     override val dispatchers: SageDispatchers,
     override val delayManager: DelayManager,
@@ -60,8 +57,6 @@ class GameDetailViewModel(
     private val telemetry: Telemetry,
     private val catalogTelemetry: CatalogTelemetry,
 ) : VglsListViewModel<State>() {
-    override val screenIdentifier = VglsAnalyticsScreen.DETAIL_GAME
-
     private var isViewRecorded = false
 
     override fun initialState() = State()
@@ -231,12 +226,7 @@ class GameDetailViewModel(
 
     private fun updateGame(game: LCE<Game>) {
         if (game is LCE.Content) {
-            val gameData = game.data
-
-            analytics.logGameView(
-                gameName = gameData.name,
-            )
-            recordViewOnce(gameData)
+            recordViewOnce(game.data)
         }
 
         updateState {

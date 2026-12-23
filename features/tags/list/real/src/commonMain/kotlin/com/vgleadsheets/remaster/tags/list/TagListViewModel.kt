@@ -1,7 +1,6 @@
 package com.vgleadsheets.remaster.tags.list
 
 import androidx.lifecycle.ViewModel
-import com.vgleadsheets.analytics.VglsAnalyticsScreen
 import com.vgleadsheets.model.tag.TagKey
 import com.vgleadsheets.nav.Destination
 import com.vgleadsheets.repository.TagRepository
@@ -11,7 +10,6 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.onEach
-import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.appcomm.SageAction
@@ -29,7 +27,6 @@ import net.sigmabeta.sage.ui.StringProvider
 @Inject
 class TagListViewModel(
     override val stringProvider: StringProvider,
-    override val analytics: Analytics,
     override val hatchet: Hatchet,
     override val dispatchers: SageDispatchers,
     override val delayManager: DelayManager,
@@ -37,8 +34,6 @@ class TagListViewModel(
     override val showDebugProvider: ShowDebugProvider,
     private val tagRepository: TagRepository,
 ) : VglsListViewModel<State>() {
-    override val screenIdentifier = VglsAnalyticsScreen.LIST_TAG_KEY
-
     override fun initialState() = State()
 
     init {

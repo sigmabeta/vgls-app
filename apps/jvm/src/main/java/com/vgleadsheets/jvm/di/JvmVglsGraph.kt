@@ -2,7 +2,6 @@ package com.vgleadsheets.jvm.di
 
 import coil3.ImageLoader
 import com.vgleadsheets.offline.SetlistUpkeep
-import com.vgleadsheets.telemetry.di.TelemetryWithoutAnalyticsBindings
 import com.vgleadsheets.telemetry.di.VglsTelemetryLaunch
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
@@ -19,6 +18,7 @@ import net.sigmabeta.sage.pdf.DocumentRegionDecoderSource
 import net.sigmabeta.sage.storage.common.Storage
 import net.sigmabeta.sage.telemetry.ScreenViewRecorder
 import net.sigmabeta.sage.telemetry.StoredTelemetryConsentBindings
+import net.sigmabeta.sage.telemetry.TelemetryBindings
 import net.sigmabeta.sage.telemetry.TelemetryEndpoint
 import net.sigmabeta.sage.ui.StringProvider
 import net.sigmabeta.sage.ui.desktopwindow.WindowFocus
@@ -37,7 +37,7 @@ import net.sigmabeta.sage.viewmodel.factory.ViewModelFactoryBindings
         JvmDispatcherBindings::class,
         AppScopeBindings::class,
         ViewModelFactoryBindings::class,
-        TelemetryWithoutAnalyticsBindings::class,
+        TelemetryBindings::class,
         StoredTelemetryConsentBindings::class,
         CrashBindings::class,
     ],

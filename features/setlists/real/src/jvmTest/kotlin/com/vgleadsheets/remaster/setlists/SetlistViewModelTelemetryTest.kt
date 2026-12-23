@@ -1,7 +1,5 @@
 package com.vgleadsheets.remaster.setlists
 
-import com.vgleadsheets.analytics.RecordingVglsAnalytics
-import com.vgleadsheets.analytics.RecordingVglsAnalytics.CustomEvent
 import com.vgleadsheets.model.setlist.Setlist
 import com.vgleadsheets.model.setlist.SetlistEntry
 import kotlinx.coroutines.Dispatchers
@@ -23,9 +21,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class SetlistViewModelAnalyticsTest {
+class SetlistViewModelTelemetryTest {
     private val dispatcher = StandardTestDispatcher()
-    private val analytics = RecordingVglsAnalytics()
     private val telemetry = FakeTelemetry()
     private val eventDispatcher = RecordingEventDispatcher()
     private val keeper = FakeSetlistOfflineKeeper()
@@ -54,7 +51,6 @@ class SetlistViewModelAnalyticsTest {
         return SetlistViewModel(
             idArg = SETLIST_ID,
             stringProvider = FakeStringProvider.prefixed(),
-            analytics = analytics,
             hatchet = RecordingHatchet(),
             dispatchers = dispatchers,
             delayManager = neverDelay(),
@@ -67,19 +63,18 @@ class SetlistViewModelAnalyticsTest {
     }
 
     @Test
-    fun `tapping an entry logs setlist_read`() = runTest(dispatcher) {
+    fun `tapping an entry records setlist_read`() = runTest(dispatcher) {
         val viewModel = viewModel()
         advanceUntilIdle()
 
         viewModel.sendAction(SetlistAction.EntryClicked(FIRST_ENTRY_ID))
         advanceUntilIdle()
 
-        assertEquals(listOf<CustomEvent>(CustomEvent.SetlistRead), analytics.customEvents.toList())
         assertEquals(listOf("setlist_read"), telemetry.actions())
     }
 
     @Test
-    fun `reordering entries logs setlist_reorder`() = runTest(dispatcher) {
+    fun `reordering entries records setlist_reordered`() = runTest(dispatcher) {
         val viewModel = viewModel()
         advanceUntilIdle()
 
@@ -97,12 +92,11 @@ class SetlistViewModelAnalyticsTest {
             listOf(SETLIST_ID to listOf(SECOND_ENTRY_ID, FIRST_ENTRY_ID)),
             repository.reordered,
         )
-        assertEquals(listOf<CustomEvent>(CustomEvent.SetlistReorder), analytics.customEvents.toList())
         assertEquals(listOf("setlist_reordered"), telemetry.actions())
     }
 
     @Test
-    fun `removing an entry logs setlist_remove_entry`() = runTest(dispatcher) {
+    fun `removing an entry records setlist_entry_removed`() = runTest(dispatcher) {
         val viewModel = viewModel()
         advanceUntilIdle()
 
@@ -112,12 +106,11 @@ class SetlistViewModelAnalyticsTest {
         advanceUntilIdle()
 
         assertEquals(listOf(SETLIST_ID to SECOND_ENTRY_ID), repository.removed)
-        assertEquals(listOf<CustomEvent>(CustomEvent.SetlistRemoveEntry), analytics.customEvents.toList())
         assertEquals(listOf("setlist_entry_removed"), telemetry.actions())
     }
 
     @Test
-    fun `downloading the Setlist logs setlist_download`() = runTest(dispatcher) {
+    fun `downloading the Setlist records setlist_download_started`() = runTest(dispatcher) {
         val viewModel = viewModel()
         advanceUntilIdle()
 
@@ -125,12 +118,11 @@ class SetlistViewModelAnalyticsTest {
         advanceUntilIdle()
 
         assertEquals(listOf("keep:$SETLIST_ID"), keeper.calls)
-        assertEquals(listOf<CustomEvent>(CustomEvent.SetlistDownload), analytics.customEvents.toList())
         assertEquals(listOf("setlist_download_started"), telemetry.actions())
     }
 
     @Test
-    fun `cancelling the download logs setlist_download_cancel`() = runTest(dispatcher) {
+    fun `cancelling the download records setlist_download_cancelled`() = runTest(dispatcher) {
         val viewModel = viewModel()
         advanceUntilIdle()
 
@@ -138,12 +130,11 @@ class SetlistViewModelAnalyticsTest {
         advanceUntilIdle()
 
         assertEquals(listOf("cancel:$SETLIST_ID"), keeper.calls)
-        assertEquals(listOf<CustomEvent>(CustomEvent.SetlistDownloadCancel), analytics.customEvents.toList())
         assertEquals(listOf("setlist_download_cancelled"), telemetry.actions())
     }
 
     @Test
-    fun `resuming the download logs setlist_download_resume`() = runTest(dispatcher) {
+    fun `resuming the download records setlist_download_resumed`() = runTest(dispatcher) {
         val viewModel = viewModel()
         advanceUntilIdle()
 
@@ -151,12 +142,11 @@ class SetlistViewModelAnalyticsTest {
         advanceUntilIdle()
 
         assertEquals(listOf("resume:$SETLIST_ID"), keeper.calls)
-        assertEquals(listOf<CustomEvent>(CustomEvent.SetlistDownloadResume), analytics.customEvents.toList())
         assertEquals(listOf("setlist_download_resumed"), telemetry.actions())
     }
 
     @Test
-    fun `stopping keeping the Setlist offline logs setlist_stop_keeping`() = runTest(dispatcher) {
+    fun `stopping keeping the Setlist offline records setlist_download_stopped`() = runTest(dispatcher) {
         val viewModel = viewModel()
         advanceUntilIdle()
 
@@ -164,12 +154,11 @@ class SetlistViewModelAnalyticsTest {
         advanceUntilIdle()
 
         assertEquals(listOf("stopKeeping:$SETLIST_ID"), keeper.calls)
-        assertEquals(listOf<CustomEvent>(CustomEvent.SetlistStopKeeping), analytics.customEvents.toList())
         assertEquals(listOf("setlist_download_stopped"), telemetry.actions())
     }
 
     @Test
-    fun `a second tap on the same button is not another action in Telemetry`() = runTest(dispatcher) {
+    fun `a second tap on the same button is not another action`() = runTest(dispatcher) {
         val viewModel = viewModel()
         advanceUntilIdle()
 

@@ -162,9 +162,6 @@ dependencies {
     // Telemetry and crash reporting, minus the desktop's own parts (JvmTelemetryBindings).
     implementation(projects.vgls.common.telemetry.di)
 
-    // Fake (no-op) analytics.
-    implementation(projects.vgls.common.analytics.fake)
-
     // --- Feature modules (enumerated so Metro aggregates their @ContributesIntoMap VMs) ---
     implementation(projects.features.browse.real)
     implementation(projects.features.composers.detail.real)

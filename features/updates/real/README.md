@@ -14,6 +14,6 @@ The Menu's What's New link opens it; `:vgls:common:scaffold:real` maps the `upda
 ## Module facts
 
 - **Plugins:** `sage.kmp` + `metro`; **Targets:** Android + JVM; **Source set:** `commonMain`.
-- **Dependencies:** `api` on analytics, model, nav, repository, strings, SAGE appinfo/list/time/UI
+- **Dependencies:** `api` on model, nav, repository, strings, SAGE appinfo/list/time/UI
   components and viewmodel real; implementation on Metro ViewModel support and SAGE DI.
 - **Tests:** none in this module; the list is covered by the UI specs and screenshots.

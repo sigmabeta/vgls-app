@@ -1,8 +1,6 @@
 package com.vgleadsheets.remaster.setlists
 
 import androidx.lifecycle.viewModelScope
-import com.vgleadsheets.analytics.VglsAnalytics
-import com.vgleadsheets.analytics.VglsAnalyticsScreen
 import com.vgleadsheets.model.setlist.Setlist
 import com.vgleadsheets.nav.Destination
 import com.vgleadsheets.offline.SetlistOfflineKeeper
@@ -48,7 +46,6 @@ import net.sigmabeta.sage.ui.StringProvider
 class SetlistsViewModel(
     @Assisted private val pendingSongId: Long?,
     override val stringProvider: StringProvider,
-    override val analytics: VglsAnalytics,
     override val hatchet: Hatchet,
     override val dispatchers: SageDispatchers,
     override val delayManager: DelayManager,
@@ -58,8 +55,6 @@ class SetlistsViewModel(
     private val setlistOfflineKeeper: SetlistOfflineKeeper,
     private val telemetry: Telemetry,
 ) : VglsListViewModel<SetlistsState>() {
-    override val screenIdentifier = VglsAnalyticsScreen.LIST_SETLIST
-
     override fun initialState() = SetlistsState(pendingSongId = pendingSongId)
 
     init {
@@ -118,13 +113,10 @@ class SetlistsViewModel(
         viewModelScope.launch(dispatchers.disk) {
             if (songId == null) {
                 val id = setlistRepository.createSetlist(::defaultName)
-                analytics.logSetlistCreate(withSong = false)
                 recordCreated(withSong = false)
                 openSetlist(id)
             } else {
                 val setlist = setlistRepository.createSetlistWithSong(songId, ::defaultName)
-                analytics.logSetlistCreate(withSong = true)
-                analytics.logSetlistAddSong()
                 recordCreated(withSong = true)
                 telemetry.recordAction(VglsTelemetryAction.SETLIST_SONG_ADDED)
                 confirmAddedTo(setlist.name)
@@ -142,7 +134,6 @@ class SetlistsViewModel(
         val name = setlistName(id) ?: return
         viewModelScope.launch(dispatchers.disk) {
             setlistRepository.addEntry(id, songId)
-            analytics.logSetlistAddSong()
             telemetry.recordAction(VglsTelemetryAction.SETLIST_SONG_ADDED)
             confirmAddedTo(name)
         }

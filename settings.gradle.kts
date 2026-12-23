@@ -37,8 +37,6 @@ include(
     ":benchmark",
 
     ":vgls:android:activity:real",
-    ":vgls:android:analytics:real",
-    ":vgls:android:analytics:di",
     ":vgls:android:icons:real",
     ":vgls:android:offline:real",
     ":vgls:android:storage:common:di",
@@ -48,8 +46,6 @@ include(
 
     ":vgls:common:appcomm:api",
     ":vgls:common:appcomm:real",
-    ":vgls:common:analytics:api",
-    ":vgls:common:analytics:fake",
     ":vgls:common:bitmaps:real",
     ":vgls:common:conversion:api",
     ":vgls:common:conversion:real",

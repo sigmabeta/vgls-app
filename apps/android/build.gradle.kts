@@ -15,12 +15,6 @@ plugins {
 //    alias(libs.plugins.licenses) //  No support for AGP 9 yet
 }
 
-if (checkShouldIncludeFirebase()) {
-    apply(plugin = "com.google.firebase.firebase-perf")
-    apply(plugin = "com.google.firebase.crashlytics")
-    apply(plugin = "com.google.gms.google-services")
-}
-
 /** The build's versioning mode: a release, a nightly, or a dev build. */
 val buildMode: VersioningMode = versioningMode()
 
@@ -279,43 +273,12 @@ android {
         buildConfig = false
     }
 
-    // Which perf backend the app wires is decided by whether Firebase is included, NOT by build type.
-    // Firebase needs google-services.json (the google-services plugin fails without it), so its presence
-    // is the gate — see checkShouldIncludeFirebase(). Add exactly one PerfBackendModule source dir to
-    // src/main so a release build with no google-services.json (local, or CI checks) compiles against the
-    // Noop backend and pulls no Firebase, instead of failing on unresolved Firebase references.
-    //
-    // The benchmark variant never includes Firebase, even when google-services.json is present, so the
-    // seam is per build type rather than in src/main: debug/release take the Firebase dir only when the
-    // file exists, benchmark always takes the Noop one.
+    // The shipping builds take the real clock, APIs and HTTP clients; src/benchmark holds the Fixture twins of these,
+    // and nothing from it may reach debug or release.
     sourceSets {
         listOf("debug", "release").forEach { buildType ->
-            getByName(buildType).java.directories.add(
-                if (checkShouldIncludeFirebase()) "src/firebase/java" else "src/noFirebase/java"
-            )
-            // The shipping builds take the real clock, APIs and HTTP clients; src/benchmark holds the Fixture
-            // twins of these, and nothing from it may reach debug or release.
             getByName(buildType).java.directories.add("src/nonBenchmark/java")
             getByName(buildType).kotlin.directories.add("src/nonBenchmark/java")
-        }
-        getByName("benchmark").java.directories.add("src/noFirebase/java")
-    }
-}
-
-// The Firebase Gradle plugins act on every variant, and google-services fails on an application ID it
-// has no client for (the benchmark suffix), so switch them off for the benchmark variant.
-if (checkShouldIncludeFirebase()) {
-    // The Perf plugin also rewrites bytecode (OkHttp call sites in Coil etc.) to call Firebase classes the
-    // benchmark variant doesn't have, which R8 then reports as missing. The plugin's per-build-type
-    // extension isn't on the script classpath, so it is reached reflectively.
-    android.buildTypes.getByName("benchmark").let { benchmark ->
-        val perf = (benchmark as ExtensionAware).extensions.getByName("FirebasePerformance")
-        perf.javaClass.getMethod("setInstrumentationEnabled", Boolean::class.javaPrimitiveType).invoke(perf, false)
-    }
-
-    tasks.configureEach {
-        if (name.contains("Benchmark") && (name.contains("GoogleServices") || name.contains("Crashlytics"))) {
-            enabled = false
         }
     }
 }
@@ -361,6 +324,7 @@ dependencies {
     implementation(projects.vgls.common.downloader.real)
     implementation(projects.vgls.common.downloader.fake)
     implementation(libs.sage.common.debug)
+    implementation(libs.sage.common.perf)
     implementation(libs.sage.common.ui.settingsScreen)
     implementation(libs.sage.common.events)
     implementation(projects.vgls.common.network.api)
@@ -409,27 +373,6 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging)
 
-    val shouldIncludeFirebase = checkShouldIncludeFirebase()
-    logger.quiet("Including firebase: $shouldIncludeFirebase")
-    // The benchmark variant always takes the no-Firebase set, so it is measured without the SDKs' startup
-    // work and needs no google-services client for its application ID.
-    if (shouldIncludeFirebase) {
-        listOf("debug", "release").forEach { buildType ->
-            // Analytics must be in this module, or else contentprovider init doesn"t happen
-            add("${buildType}Implementation", libs.firebase.analytics)
-            add("${buildType}Implementation", libs.firebase.crashlytics)
-
-            add("${buildType}Implementation", libs.sage.android.firebase)
-            add("${buildType}Implementation", libs.sage.android.analytics)
-            add("${buildType}Implementation", projects.vgls.android.analytics.di)
-        }
-        add("benchmarkImplementation", libs.sage.common.perf)
-        add("benchmarkImplementation", projects.vgls.common.analytics.fake)
-    } else {
-        implementation(libs.sage.common.perf)
-        implementation(projects.vgls.common.analytics.fake)
-    }
-
     // The Fixture, its restore code and its API stand-ins exist only in the benchmark variant.
     add("benchmarkImplementation", projects.vgls.common.fixture.api)
     add("benchmarkImplementation", projects.vgls.common.fixture.real)
@@ -450,12 +393,6 @@ dependencies {
 
     // UI tests: the specs run on the desktop and on a device from :vgls:common:uitest, over a Metro test graph.
 }
-
-// google-services.json is a gitignored secret; when absent, Firebase is left out entirely (deps,
-// plugins, and the perf backend — see the src/main sourceSets wiring above). Resolved against this
-// module's directory: a bare relative File resolves against the daemon's, which the configuration cache
-// then tracks as the wrong path.
-fun checkShouldIncludeFirebase(): Boolean = file("google-services.json").exists()
 
 /**
  * The vgm-metadata server root, from `vgm.metadata.url` in local.properties, a `-Pvgm.metadata.url`
