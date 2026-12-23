@@ -308,7 +308,9 @@ class SetlistReaderScreenTest {
         assertPageInStrip(middle, page = 0)
         val middleOpens = sheetOpensOf(middle).size
 
-        // Let the viewer's app bars finish hiding, so the tap isn't dropped by the resize under it.
+        // Wait for the app bars to hide and the viewer to stop resizing before tapping Retry, so the
+        // click is aimed at Retry where it settles. A press held across the hide still reaches the
+        // button it started on; a tap at the old position could land on the retry background instead.
         awaitViewerSettled()
         clickWhenShown(RETRY)
 
