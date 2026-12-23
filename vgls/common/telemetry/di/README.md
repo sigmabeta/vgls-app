@@ -20,7 +20,9 @@ A `VglsTelemetryPlatform`, a `CrashDirectory`, SAGE's `StoredTelemetryConsentBin
 ## Firebase
 
 Telemetry runs beside Firebase, and neither gets the other's events: features call `VglsAnalytics` for Firebase and
-`Telemetry` or `CatalogTelemetry` for this. Crashlytics installs its crash handler before `Application.onCreate`, so
+`Telemetry` or `CatalogTelemetry` for this. Firebase does see the requests: its Performance plugin rewrites the app's
+OkHttp calls, so an Android release that includes Firebase reports the address, size and duration of Telemetry's own
+requests to Google, though not their contents. That ends when Firebase is removed. Crashlytics installs its crash handler before `Application.onCreate`, so
 `startTelemetry()` puts ours over it. Ours writes its file and then runs Crashlytics'.
 
 ## Tests

@@ -48,7 +48,7 @@ The actions are:
 
 | `action` | `detail` |
 | --- | --- |
-| `favorite_toggled`, `offline_toggled` | Whether it was a song, a game or a composer, and on or off, such as `song=on`. Never which one |
+| `favorite_toggled`, `offline_toggled` | Whether it was a song, a game or a composer, and on or off, such as `song=on`. The Event doesn't say which one |
 | `setlist_created` | `with_song=on` if it was made to hold a song, or `with_song=off` |
 | `setlist_song_added`, `setlist_reordered`, `setlist_entry_removed`, `setlist_read`, `setlist_sheet_skipped` | none |
 | `setlist_download_started`, `setlist_download_cancelled`, `setlist_download_resumed`, `setlist_download_stopped` | none |
@@ -68,9 +68,12 @@ Every Event also says which app and device it comes from:
 ## What is never sent
 
 - What you type: searches and setlist names.
-- Your setlists: neither which ones you have nor which songs are in them. A song you open from a setlist is
-  sent like any other only if you open its page.
-- Which songs, games and composers are your favorites or kept offline.
+- Your setlists: no Event says which ones you have or which songs are in them. A song you open from a setlist
+  is sent like any other only if you open its page.
+- A list of your favorites, or of what you keep offline. The Event for marking something doesn't say what it
+  was. The order of Events can still suggest it: if you open a song's page and then mark it as a favorite, keep
+  it offline or add it to a setlist, a `song_view` with its name comes just before. The same goes for games and
+  composers.
 - The history the app keeps of the sheets you have read.
 - Error messages.
 
@@ -106,5 +109,7 @@ yourself without a Firebase configuration don't. Telemetry's switch doesn't turn
 - If the user crashes, information about that crash is sent to Crashlytics. This collection is
   governed by [Crashlytics' Privacy Policy](https://firebase.google.com/support/privacy).
 - Firebase Performance Monitoring measures how long the app takes to start and to load its screens, and the
-  address, size and duration of its network requests. This collection is governed by
+  address, size and duration of its network requests. In a release that has both, that includes the requests
+  that send Telemetry: Google can then see the address they go to, how large they are and how long they take,
+  but not the Events in them. This collection is governed by
   [Firebase's Privacy Policy](https://firebase.google.com/support/privacy).
