@@ -8,6 +8,7 @@ import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metrox.viewmodel.ViewModelGraph
+import net.sigmabeta.sage.appinfo.AppInfo
 import net.sigmabeta.sage.coroutines.bindings.AppScopeBindings
 import net.sigmabeta.sage.coroutines.bindings.JvmDispatcherBindings
 import net.sigmabeta.sage.crash.CrashBindings
@@ -62,6 +63,9 @@ interface JvmVglsGraph :
 
     // Fed by the window via WindowFocus.TrackWindowFocus; gaining focus checks the network at once.
     val windowFocus: WindowFocus
+
+    // Whether this is a development build, which main reads.
+    val appInfo: AppInfo
 
     // Records which screens are shown; the shell feeds it.
     val screenViewRecorder: ScreenViewRecorder
