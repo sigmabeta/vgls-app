@@ -302,11 +302,7 @@ class VglsUiTest internal constructor(
         compose.waitUntil(timeoutMillis = LOAD_TIMEOUT_MS) {
             compose.onAllNodes(hasContentDescription(description)).fetchSemanticsNodes().isNotEmpty()
         }
-        // The viewer hides the app chrome a moment after it opens, which grows it to the whole window
-        // and makes the strip place its Page again. A gesture sent while that happens is dropped, so
-        // wait for the viewer to fill the window, and for the strip to stop placing itself, first.
-        eventually("the viewer fills the window") { stripFillsRoot() }
-        awaitStripAtRest()
+        awaitViewerSettled()
         // The Page's node appears a frame before the strip is laid out: its Turn controls stay
         // disabled, and its scroll state unreadable, until telephoto reports the viewport. A gesture
         // sent in that window is swallowed, so wait for the strip to be armed first.
@@ -318,6 +314,16 @@ class VglsUiTest internal constructor(
         }
         compose.waitForIdle()
         pauseForObservation()
+    }
+
+    /**
+     * Waits for the viewer to have hidden its app chrome, which grows it to the whole window and makes
+     * the strip place its Page again, and for the strip to stop placing itself. A gesture sent while
+     * that happens is dropped.
+     */
+    fun awaitViewerSettled() {
+        eventually("the viewer fills the window") { stripFillsRoot() }
+        awaitStripAtRest()
     }
 
     /**

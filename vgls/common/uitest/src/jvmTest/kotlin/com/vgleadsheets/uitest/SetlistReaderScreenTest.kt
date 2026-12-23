@@ -308,6 +308,8 @@ class SetlistReaderScreenTest {
         assertPageInStrip(middle, page = 0)
         val middleOpens = sheetOpensOf(middle).size
 
+        // Let the viewer's app bars finish hiding, so the tap isn't dropped by the resize under it.
+        awaitViewerSettled()
         clickWhenShown(RETRY)
 
         awaitViewer(first, page = 0)
