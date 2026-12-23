@@ -210,6 +210,34 @@ class MenuViewModelTest {
     }
 
     @Test
+    fun `a setting changed, changed back and changed again in quick succession is three changes`() =
+        runTest(dispatcher) {
+            val viewModel = viewModel()
+            advanceUntilIdle()
+
+            // None of these has been read back before the next.
+            listOf(ThemeMode.DARK, ThemeMode.SYSTEM, ThemeMode.DARK).forEach {
+                viewModel.sendAction(SageSettingsAction.ThemeSelected(it))
+            }
+            listOf(SheetColorMode.GENTLE, SheetColorMode.LIGHT, SheetColorMode.GENTLE).forEach {
+                viewModel.sendAction(Action.SheetColorModeSelected(it))
+            }
+            advanceUntilIdle()
+
+            assertEquals(
+                listOf(
+                    "theme=dark",
+                    "theme=system",
+                    "theme=dark",
+                    "sheet_colors=gentle",
+                    "sheet_colors=light",
+                    "sheet_colors=gentle",
+                ),
+                telemetry.calls.map { (it as FakeTelemetry.Call.Action).detail?.wireValue },
+            )
+        }
+
+    @Test
     fun `picking the value a setting already has records nothing`() = runTest(dispatcher) {
         val viewModel = viewModel()
         advanceUntilIdle()

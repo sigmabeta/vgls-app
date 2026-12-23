@@ -21,8 +21,10 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import net.sigmabeta.sage.analytics.Analytics
@@ -43,6 +45,7 @@ import net.sigmabeta.sage.telemetry.TelemetryConsent
 import net.sigmabeta.sage.telemetry.TelemetryDetail
 import net.sigmabeta.sage.ui.StringProvider
 import net.sigmabeta.sage.ui.settings.SageSettingsAction
+import net.sigmabeta.sage.ui.settings.SageSettingsState
 import net.sigmabeta.sage.ui.settings.SageSettingsViewModel
 import net.sigmabeta.sage.ui.settings.SageTelemetrySetting
 
@@ -80,8 +83,8 @@ class MenuViewModel(
     EventSink {
     override val screenIdentifier = AnalyticsScreen.SETTINGS
 
-    /** The value each setting was last recorded with. */
-    private val lastRecorded = mutableMapOf<VglsSetting, Any>()
+    /** Each setting as last loaded or picked: a second tap on the same value is no change. */
+    private val currentSettings = mutableMapOf<VglsSetting, Any>()
 
     private val screenEvents by lazy {
         VglsScreenEvents(
@@ -125,7 +128,19 @@ class MenuViewModel(
                 current.copy(debugShouldShowRenderOverlay = value)
             }
         }
+        followSetting(VglsSetting.THEME) { it.themeMode }
+        followSetting(VglsSetting.SHEET_COLORS) { it.appState.sheetColorMode }
+        followSetting(VglsSetting.KEEP_SCREEN_ON) { it.appState.keepScreenOn }
+        followSetting(VglsSetting.SCROLL_FREELY) { it.appState.scrollFreelyInPortrait }
         sendAction(SageAction.InitNoArgs)
+    }
+
+    private fun followSetting(setting: VglsSetting, valueIn: (SageSettingsState<State>) -> Any?) {
+        state
+            .map(valueIn)
+            .distinctUntilChanged()
+            .onEach { value -> if (value != null) currentSettings[setting] = value }
+            .launchIn(viewModelScope)
     }
 
     private fun <T> observeApp(flow: Flow<T>, transform: (State, T) -> State) {
@@ -140,7 +155,7 @@ class MenuViewModel(
         // SAGE handles the Theme row itself, so its change is recorded on the way there.
         if (action is SageSettingsAction.ThemeSelected) {
             val detail = TelemetryDetail.of(VglsSetting.THEME, action.mode)
-            recordChange(VglsSetting.THEME, state.value.themeMode, action.mode, detail)
+            recordChange(VglsSetting.THEME, action.mode, detail)
         }
         super.sendAction(action)
     }
@@ -243,31 +258,29 @@ class MenuViewModel(
         val oldValue = state.value.appState.keepScreenOn ?: return
         generalSettingsManager.setKeepScreenOn(!oldValue)
         val detail = TelemetryDetail.of(VglsSetting.KEEP_SCREEN_ON, !oldValue)
-        recordChange(VglsSetting.KEEP_SCREEN_ON, oldValue, !oldValue, detail)
+        recordChange(VglsSetting.KEEP_SCREEN_ON, !oldValue, detail)
     }
 
     private fun onScrollFreelyInPortraitClicked() {
         val oldValue = state.value.appState.scrollFreelyInPortrait ?: return
         sheetScrollManager.setScrollFreelyInPortrait(!oldValue)
         val detail = TelemetryDetail.of(VglsSetting.SCROLL_FREELY, !oldValue)
-        recordChange(VglsSetting.SCROLL_FREELY, oldValue, !oldValue, detail)
+        recordChange(VglsSetting.SCROLL_FREELY, !oldValue, detail)
     }
 
     private fun onSheetColorModeSelected(mode: SheetColorMode) {
-        val oldMode = state.value.appState.sheetColorMode
         sheetColorManager.setSheetColorMode(mode)
-        recordChange(VglsSetting.SHEET_COLORS, oldMode, mode, TelemetryDetail.of(VglsSetting.SHEET_COLORS, mode))
+        recordChange(VglsSetting.SHEET_COLORS, mode, TelemetryDetail.of(VglsSetting.SHEET_COLORS, mode))
         collapseExpandedDropdown()
     }
 
     /**
-     * Records that [setting] went from [old], which is null while it is loading, to [new]. A value it already has is no
-     * change, and nor is the one just recorded: a second tap can come before the first one's value is back.
+     * Records that [setting] became [new], unless it already was or hasn't loaded yet. The state can't tell: a second
+     * tap can come before the first one's value has been read back.
      */
-    private fun <T : Any> recordChange(setting: VglsSetting, old: T?, new: T, detail: TelemetryDetail) {
-        if (old == null || new == old || lastRecorded[setting] == new) return
-        lastRecorded[setting] = new
-        telemetry.recordAction(VglsTelemetryAction.SETTING_CHANGED, detail)
+    private fun recordChange(setting: VglsSetting, new: Any, detail: TelemetryDetail) {
+        val old = currentSettings.put(setting, new)
+        if (old != null && old != new) telemetry.recordAction(VglsTelemetryAction.SETTING_CHANGED, detail)
     }
 
     private fun onLicensesLinkClicked() {
