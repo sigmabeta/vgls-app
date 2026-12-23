@@ -239,7 +239,9 @@ class SetlistUpkeep(
                     val failed = current != null &&
                         order.wanted.keys.any { it in current.failed && it !in current.present }
                     if (!canDownload || !failed) {
-                        runs.update { UpkeepRun((it?.number ?: 0) + 1, canDownload, order.wanted.size) }
+                        if (current == null || current.scan <= order.scan) {
+                            runs.update { UpkeepRun((it?.number ?: 0) + 1, canDownload, order.wanted.size) }
+                        }
                         break
                     }
                     // The backoff counts in unscaled time; only the real wait is scaled.

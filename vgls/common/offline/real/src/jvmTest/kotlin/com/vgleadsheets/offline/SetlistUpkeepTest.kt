@@ -502,6 +502,47 @@ class SetlistUpkeepTest {
 
     @Test
     @OptIn(ExperimentalCoroutinesApi::class)
+    fun aPassWhoseScanIsSupersededByItsLastFetchDoesNotPublishARun() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val sessionScope = CoroutineScope(SupervisorJob() + dispatcher)
+        val resume = CompletableDeferred<Unit>()
+        try {
+            val song = song(1)
+            val sheets = song.offlineSheetFiles()
+            val recordsWritten = AtomicInteger()
+            val lastRecorded = CompletableDeferred<Unit>()
+            records.onRecord = {
+                if (recordsWritten.incrementAndGet() == sheets.size) {
+                    lastRecorded.complete(Unit)
+                    resume.await()
+                }
+            }
+            val virtualUpkeep = newUpkeep(
+                scope = sessionScope,
+                dispatchers = SageDispatchers(dispatcher, dispatcher, dispatcher, dispatcher),
+            )
+            keep(1, song)
+            virtualUpkeep.start()
+            testScheduler.runCurrent()
+            withTimeout(WAIT) { lastRecorded.await() }
+            resume.complete(Unit)
+            refreshes.value++
+            testScheduler.runCurrent()
+            withTimeout(WAIT) {
+                virtualUpkeep.status(1).first { it is SetlistOfflineStatus.Kept && it.phase == Phase.DOWNLOADED }
+            }
+            withTimeout(WAIT) { virtualUpkeep.lastRun.first { it != null && it.wanted == sheets.size } }
+            testScheduler.advanceTimeBy(SETTLE_MS)
+            testScheduler.runCurrent()
+            assertEquals(1, virtualUpkeep.lastRun.value?.number, "a pass whose scan was superseded published a run")
+        } finally {
+            resume.complete(Unit)
+            sessionScope.cancel()
+        }
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun aPermanentlyFailingSheetStaysIncompleteWhileItIsRetried() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val sessionScope = CoroutineScope(SupervisorJob() + dispatcher)
