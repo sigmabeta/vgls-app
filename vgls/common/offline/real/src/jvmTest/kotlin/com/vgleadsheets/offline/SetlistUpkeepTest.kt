@@ -206,6 +206,33 @@ class SetlistUpkeepTest {
     }
 
     @Test
+    fun aFetchThatFinishesAfterARefreshOutdatedItsRecordFetchesTheUpdateAgain() = runBlocking<Unit> {
+        val song = song(1)
+        val sheets = song.offlineSheetFiles()
+        val recorded = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        records.onRecord = {
+            if (recorded.complete(Unit)) resume.await()
+        }
+        keep(1, song)
+        upkeep.start()
+        withTimeout(WAIT) { recorded.await() }
+        awaitStatus(1) { it is SetlistOfflineStatus.Kept && it.downloaded == 1 }
+        val held = store.requests.single()
+
+        records.markOutdated(listOf(song.id))
+        awaitStatus(1) { it is SetlistOfflineStatus.Kept && it.updatePending == 1 }
+        resume.complete(Unit)
+
+        awaitStatus(1) {
+            it is SetlistOfflineStatus.Kept && it.phase == Phase.DOWNLOADED && it.updatePending == 0
+        }
+        assertEquals(2, store.requests.count { it == held }, "the outdated Sheet was not fetched again")
+        assertEquals(sheets.size + 1, store.requests.size, "only the outdated Sheet was fetched again")
+        assertEquals(sheets.toSet(), store.present.toSet())
+    }
+
+    @Test
     fun aFetchThatFinishesAfterTheStoreLosesItsSheetDoesNotMarkItPresent() = runBlocking<Unit> {
         val song = song(1)
         val recorded = CompletableDeferred<Unit>()

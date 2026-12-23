@@ -284,8 +284,8 @@ class SetlistUpkeep(
     /**
      * Downloads [songId]'s [file] if it is not current, recording it if [kept] names the Song. A
      * failure, even a cancellation not aimed at this download, is logged, and leaves any retained
-     * copy as it was. If a newer scan ran while it finished, the store is checked again rather than
-     * marking a Sheet present the scan has already found gone.
+     * copy as it was. If a newer scan ran while it finished, its decision is left alone: the next
+     * pass calls keepCurrent, which downloads nothing when the copy is current.
      */
     @Suppress("TooGenericExceptionCaught") // a failed Sheet must not stop the others
     private suspend fun fetch(file: SheetFile, songId: Long, kept: Set<Long>, scan: Int): Boolean {
@@ -302,13 +302,13 @@ class SetlistUpkeep(
                 when {
                     !fetched -> it.copy(failed = it.failed + file)
 
-                    it.scan == scan || store.isReadable(file) -> it.copy(
+                    it.scan == scan -> it.copy(
                         present = it.present + file,
                         retained = it.retained - file,
                         failed = it.failed - file,
                     )
 
-                    else -> it.copy(present = it.present - file, retained = it.retained - file)
+                    else -> it
                 }
             }
         }
