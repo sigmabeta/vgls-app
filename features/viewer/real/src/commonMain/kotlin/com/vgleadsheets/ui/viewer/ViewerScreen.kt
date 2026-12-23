@@ -93,8 +93,10 @@ import net.sigmabeta.sage.ui.vector
  *   open, in running order, with a small gap between them ([SetlistStrip]): Turns, swipes and scrolls
  *   carry on from one Sheet into the next, and stop at the Setlist's ends.
  * - A Sheet that cannot be opened shows the error with Retry, and in a Setlist a Skip that leaves
- *   that entry out of the rest of the reading pass. In a Setlist, R and S retry and skip the failed
- *   Sheet the reader is on, which the strip also offers as accessibility actions.
+ *   that entry out of the rest of the reading pass. A lone Sheet's error page also retries on a
+ *   tap; in a Setlist only Retry and Skip do, so a tap aimed at Skip as the app bars hide can't
+ *   retry by landing where Skip was. In a Setlist, R and S retry and skip the failed Sheet the
+ *   reader is on, which the strip also offers as accessibility actions.
  * - Under inspection mode (previews and screenshots) there is no decoder, so the Pages are drawn as
  *   placeholder sheets.
  */
@@ -372,9 +374,11 @@ private fun errorPage(focused: StripFocus?, key: Any, documents: List<StripDocum
 /**
  * A Setlist entry's Sheet that could not be opened, in its place in the strip, a Page wide per Page
  * it would have: the error, Retry and Skip on [errorPage] alone, so they show once, where the reader
- * is. Tapping that Page also retries. Its controls never take the keyboard focus from the strip, so
- * the Turn keys and a pedal still Turn after a Retry or a Skip has removed them; the keyboard and
- * accessibility services reach Retry and Skip through the strip instead ([failedSheetActions]).
+ * is. Only Retry and Skip act on a tap: the Page behind them doesn't retry, so a tap aimed at Skip
+ * as the app bars hide can't retry the Sheet by landing where Skip was. Its controls never take the
+ * keyboard focus from the strip, so the Turn keys and a pedal still Turn after a Retry or a Skip has
+ * removed them; the keyboard and accessibility services reach Retry and Skip through the strip
+ * instead ([failedSheetActions]).
  */
 @Composable
 private fun SheetPlaceholder(
@@ -387,7 +391,9 @@ private fun SheetPlaceholder(
     Row(Modifier.fillMaxSize()) {
         repeat(pageCount) { page ->
             Box(Modifier.weight(1f).fillMaxHeight()) {
-                if (page == errorPage) SheetError(failed, onSkip, showDebug, controlsTakeFocus = false)
+                if (page == errorPage) {
+                    SheetError(failed, onSkip, showDebug, controlsTakeFocus = false, retryOnPageTap = false)
+                }
             }
         }
     }
@@ -478,8 +484,11 @@ private fun BoxScope.SheetStrip(
 
 /**
  * The Sheet could not be opened: the viewer's error, with Retry beside it and, when [onSkip] is
- * given (in a Setlist), Skip, which leaves this entry out of the rest of the reading pass. Tapping
- * anywhere on it also retries. Unless [controlsTakeFocus], its controls can't take the keyboard focus.
+ * given (in a Setlist), Skip, which leaves this entry out of the rest of the reading pass. When
+ * [retryOnPageTap] (a Sheet opened on its own), tapping anywhere on it also retries; in a Setlist
+ * the Page behind the buttons doesn't, so a tap aimed at Skip as the app bars hide can't retry the
+ * Sheet by landing where Skip was. Unless [controlsTakeFocus], its controls can't take the keyboard
+ * focus.
  */
 @Composable
 private fun BoxScope.SheetError(
@@ -487,15 +496,17 @@ private fun BoxScope.SheetError(
     onSkip: (() -> Unit)?,
     showDebug: Boolean,
     controlsTakeFocus: Boolean = true,
+    retryOnPageTap: Boolean = true,
 ) {
     val focus = Modifier.focusProperties { canFocus = controlsTakeFocus }
+    val pageTap = if (retryOnPageTap) Modifier.clickable(onClick = decoder.retry) else Modifier
     EmptyListIndicator(
         model = ErrorStateListModel(
             failedOperationName = OPERATION_OPEN_SHEET,
             errorString = VglsStringId.ERROR_VIEWER_SHEET_NOT_LOADED.text(),
             error = decoder.cause,
         ),
-        modifier = Modifier.fillMaxSize().then(focus).clickable(onClick = decoder.retry),
+        modifier = Modifier.fillMaxSize().then(focus).then(pageTap),
         showDebug = showDebug,
         onBlack = true,
     )
