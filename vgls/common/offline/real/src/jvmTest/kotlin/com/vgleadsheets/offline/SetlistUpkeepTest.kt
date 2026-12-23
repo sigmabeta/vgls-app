@@ -38,6 +38,9 @@ import okio.Path
 import okio.Path.Companion.toPath
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -230,6 +233,57 @@ class SetlistUpkeepTest {
         assertEquals(2, store.requests.count { it == held }, "the outdated Sheet was not fetched again")
         assertEquals(sheets.size + 1, store.requests.size, "only the outdated Sheet was fetched again")
         assertEquals(sheets.toSet(), store.present.toSet())
+    }
+
+    @Test
+    fun aScanThatFindsASheetGoneDoesNotKeepItWhenAFetchAddsItMeanwhile() = runBlocking<Unit> {
+        val song = song(1)
+        val sheets = song.offlineSheetFiles()
+        val first = sheets.first()
+        val scanReading = CompletableDeferred<Unit>()
+        val releaseScan = CountDownLatch(1)
+        val resumeFetch = CompletableDeferred<Unit>()
+        val staged = AtomicBoolean(false)
+        val heldFetch = AtomicBoolean(false)
+        val scanHeld = AtomicBoolean(false)
+        records.onBeforeRecord = { sheet ->
+            if (sheet.songId == song.id && staged.compareAndSet(false, true)) {
+                store.present.clear()
+                store.hold()
+                store.onReadable = { file ->
+                    if (file == first && scanHeld.compareAndSet(false, true)) {
+                        scanReading.complete(Unit)
+                        check(releaseScan.await(WAIT.inWholeMilliseconds, TimeUnit.MILLISECONDS)) {
+                            "The scan was never released."
+                        }
+                    }
+                }
+            }
+        }
+        records.onRecord = {
+            if (heldFetch.compareAndSet(false, true)) resumeFetch.await()
+        }
+        keep(1, song)
+        val scanUpkeep = newUpkeep(
+            dispatchers = Dispatchers.IO.let { SageDispatchers(it, it, it, it) },
+        )
+        scanUpkeep.start()
+        try {
+            withTimeout(WAIT) { scanReading.await() }
+            resumeFetch.complete(Unit)
+            withTimeout(WAIT) {
+                scanUpkeep.status(1).first { it is SetlistOfflineStatus.Kept && it.downloaded == 1 }
+            }
+        } finally {
+            resumeFetch.complete(Unit)
+            releaseScan.countDown()
+            store.releaseAll()
+        }
+
+        withTimeout(WAIT) {
+            scanUpkeep.status(1).first { it is SetlistOfflineStatus.Kept && it.phase == Phase.DOWNLOADED }
+        }
+        assertEquals(sheets.toSet(), store.present.toSet(), "a Sheet the scan found gone stayed missing")
     }
 
     @Test
@@ -655,6 +709,9 @@ class SetlistUpkeepTest {
         /** How many times the store has been asked whether a Sheet is readable. */
         val reads = AtomicInteger()
 
+        /** Called at the start of [isReadable], so a spec can hold a check. */
+        @Volatile var onReadable: ((SheetFile) -> Unit)? = null
+
         @Volatile var failNextRead = false
 
         @Volatile var cancelNextRead = false
@@ -684,6 +741,7 @@ class SetlistUpkeepTest {
 
         override fun isReadable(file: SheetFile): Boolean {
             reads.incrementAndGet()
+            onReadable?.invoke(file)
             check(!failNextRead.also { failNextRead = false }) { "The file went away while it was read." }
             if (cancelNextRead) {
                 cancelNextRead = false
@@ -778,6 +836,10 @@ private class InMemoryRecords : RetainedSheetDataSource {
     @Volatile
     var onRecord: (suspend (RetainedSheet) -> Unit)? = null
 
+    /** Called before a record is stored, so a spec can stage the store before the record's scan runs. */
+    @Volatile
+    var onBeforeRecord: (suspend (RetainedSheet) -> Unit)? = null
+
     /** How many times every record has been asked for. */
     val allReads = AtomicInteger()
 
@@ -792,6 +854,7 @@ private class InMemoryRecords : RetainedSheetDataSource {
         .mapTo(HashSet()) { it.songId }
 
     override suspend fun record(sheet: RetainedSheet) {
+        onBeforeRecord?.invoke(sheet)
         rows.update { all ->
             all.filterNot {
                 it.songId == sheet.songId && it.partApiId == sheet.partApiId && it.isAlternate == sheet.isAlternate

@@ -148,10 +148,12 @@ class SetlistUpkeep(
     }
 
     /**
-     * Checks which of the plans' Sheets the store has current and which only as a retained copy,
-     * keeping those the worker makes current meanwhile: all of them, or [only] those whose Song,
-     * part and alternate are in it, keeping what the last check found of the others. Only a check
-     * that [counts], or that finds a Sheet no longer current, starts the worker over.
+     * Checks which of the plans' Sheets the store has current and which only as a retained copy:
+     * all of them, or [only] those whose Song, part and alternate are in it, keeping what the last
+     * check found of the others. A Sheet the worker made current while its check was under way is
+     * left for the next pass, which calls keepCurrent and downloads nothing when the copy is
+     * current. Only a check that [counts], or that finds a Sheet no longer current, starts the
+     * worker over.
      */
     private fun scan(
         plans: Map<Long, Plan>,
@@ -160,7 +162,6 @@ class SetlistUpkeep(
         counts: Boolean,
         only: Set<SheetKey>?,
     ) {
-        val before = state.value?.present.orEmpty()
         val required = plans.values.fold(LinkedHashMap<SheetFile, Long>()) { all, plan ->
             all.apply { putAll(plan.files) }
         }
@@ -168,10 +169,8 @@ class SetlistUpkeep(
         val copies = checked.mapValues { (file, songId) -> retention.copyOf(file, records[file.key(songId)]) }
         val found = copies.filterValues { it == SheetCopy.CURRENT }.keys
         state.update { current ->
-            val addedMeanwhile = current?.present.orEmpty() - before
             val unchecked = required.keys - checked.keys
-            val present = found + addedMeanwhile.intersect(required.keys) +
-                current?.present.orEmpty().intersect(unchecked)
+            val present = found + current?.present.orEmpty().intersect(unchecked)
             // A Sheet that stopped being current (its record turned outdated) is work for the worker.
             val lost = current?.present.orEmpty().intersect(required.keys) - present
             val retained = copies.filterValues { it == SheetCopy.RETAINED }.keys +
