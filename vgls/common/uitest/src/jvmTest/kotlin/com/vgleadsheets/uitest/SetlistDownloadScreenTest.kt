@@ -157,6 +157,7 @@ class SetlistDownloadScreenTest {
 
         clickCta(STOP)
 
+        waitForContent(DOWNLOAD)
         assertCtaDisplayed(DOWNLOAD)
         openSetlist(overlapping)
         assertExistsWhenShown(READY)
