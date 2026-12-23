@@ -566,12 +566,16 @@ class VglsUiTest internal constructor(
 
     /**
      * Drags from the middle of one of the viewer's Turn buttons towards the screen's centre, slowly,
-     * by [DRAG_PX]: across the previous button that scrolls back, across the next one forward.
+     * across [DRAG_WIDTH_FRACTION] of the strip's width: across the previous button that scrolls back,
+     * across the next one forward. A share of the strip, not a fixed distance, so it passes half a
+     * Page at any window width.
      */
     fun dragAcrossViewerButton(button: ViewerButton) {
-        val towardsCentre = if (button == ViewerButton.PREVIOUS) DRAG_PX else -DRAG_PX
+        val stripWidthPx = strip().fetchSemanticsNode().size.width.toFloat()
+        val towardsCentre = if (button == ViewerButton.PREVIOUS) 1f else -1f
         compose.onNodeWithTag(button.tag).performTouchInput {
-            swipe(start = center, end = center + Offset(towardsCentre, 0f), durationMillis = DRAG_MS)
+            val dragPx = towardsCentre * stripWidthPx * DRAG_WIDTH_FRACTION
+            swipe(start = center, end = center + Offset(dragPx, 0f), durationMillis = DRAG_MS)
         }
         compose.waitForIdle()
         pauseForObservation()
@@ -856,7 +860,8 @@ class VglsUiTest internal constructor(
         const val SEEKING_SWIPE_MS = 1_000L
         const val MAX_SEEKING_SWIPES = 60
 
-        const val DRAG_PX = 500f
+        /** More than half the page width, and short enough to stay inside the strip from a button. */
+        const val DRAG_WIDTH_FRACTION = 0.6f
         const val DRAG_MS = 1_000L
 
         const val PINCH_START_PX = 20f
