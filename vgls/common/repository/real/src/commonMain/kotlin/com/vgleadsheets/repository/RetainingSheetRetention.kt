@@ -212,8 +212,9 @@ class RetainingSheetRetention(
      * Downloads the update once [beforeDownload] allows it. Not being able to download (no network)
      * is no failure: the next open tries again. So [owner] gives its claim up in the same step that
      * refuses it; between the two, an open whose download is allowed by then would find the Sheet
-     * still claimed and its update would never run. A failed download is logged and backs off for
-     * [UPDATE_BACKOFF_MS].
+     * still claimed and its update would never run. A failed download is logged, gives up its claim
+     * and backs off for [UPDATE_BACKOFF_MS]; giving it up with the failure recorded keeps a cut-off
+     * that lands meanwhile from retrying it on return, past that backoff.
      */
     @Suppress("TooGenericExceptionCaught") // a failed update leaves the older copy, read meanwhile
     private suspend fun update(
@@ -236,7 +237,10 @@ class RetainingSheetRetention(
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             val now = now()
-            bookkeeping { claims.failed(key, now) }
+            bookkeeping {
+                claims.failed(key, now)
+                claims.finish(key, owner)
+            }
             hatchet.w("Couldn't update $file, so its older copy stays: ${e.message}")
         }
     }

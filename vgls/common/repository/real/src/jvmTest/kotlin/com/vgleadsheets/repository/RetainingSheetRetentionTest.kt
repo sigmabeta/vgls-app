@@ -31,6 +31,7 @@ import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
@@ -359,6 +360,27 @@ class RetainingSheetRetentionTest {
 
         assertEquals(1, rig.fetches.get(), "only the update that holds the claim fetches, then it backs off")
         assertEquals(1, asks.get(), "a refused update is over; the next open asks again")
+    }
+
+    @Test
+    fun aFailedUpdateThatTheAppLeavesMeanwhileStillBacksOff() = runBlocking {
+        val rig = UpdateRig()
+        rig.failing = true
+        val tripped = AtomicBoolean(false)
+        rig.onBookkeeping = {
+            if (rig.fetches.get() > 0 && tripped.compareAndSet(false, true)) {
+                rig.shown.value = false
+                check(rig.left.await(PROMPT_MS, TimeUnit.MILLISECONDS)) { "The update never saw the app leave." }
+                rig.shown.value = true
+            }
+        }
+        rig.retention.open(KEPT_SONGS, rig.new) { }
+        withTimeout(PROMPT_MS) { rig.awaitUpdates() }
+
+        assertEquals(1, rig.fetches.get(), "a failed update the app left retried without its backoff")
+        rig.retention.open(KEPT_SONGS, rig.new) { }
+        withTimeout(PROMPT_MS) { rig.awaitUpdates() }
+        assertEquals(1, rig.fetches.get(), "an open during the backoff fetched the failed update again")
     }
 
     /**
