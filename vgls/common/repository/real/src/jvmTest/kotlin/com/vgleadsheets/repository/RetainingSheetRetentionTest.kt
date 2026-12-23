@@ -323,7 +323,7 @@ class RetainingSheetRetentionTest {
         val refusing = CountDownLatch(1)
         rig.retention.open(KEPT_SONGS, rig.new) {
             // Offline when asked, and the network returns before this update has given its claim up.
-            rig.onBookkeeping = refusing::countDown
+            rig.onDispatch = refusing::countDown
             rig.asked.complete(Unit)
             check(refusing.await(PROMPT_MS, TimeUnit.MILLISECONDS)) { "No other update asked for the claim." }
             throw IOException("No network.")
@@ -401,8 +401,13 @@ class RetainingSheetRetentionTest {
         @Volatile
         var failing = false
 
+        /** Called on the confined dispatcher just before each bookkeeping block runs. */
         @Volatile
         var onBookkeeping: () -> Unit = {}
+
+        /** Called when a bookkeeping block is scheduled, before the confined dispatcher runs it. */
+        @Volatile
+        var onDispatch: (() -> Unit)? = null
 
         private val updates = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private val old = new.copy(fileName = "Game - Old")
@@ -410,9 +415,13 @@ class RetainingSheetRetentionTest {
             private val inner = Dispatchers.Default.limitedParallelism(1)
 
             override fun dispatch(context: CoroutineContext, block: Runnable) {
-                val then = onBookkeeping
-                inner.dispatch(context, block)
-                then()
+                val before = onBookkeeping
+                val dispatched = onDispatch
+                inner.dispatch(context) {
+                    before()
+                    block.run()
+                }
+                dispatched?.invoke()
             }
         }
 
