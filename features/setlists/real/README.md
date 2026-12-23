@@ -41,7 +41,7 @@ Both are Metro-contributed assisted ViewModels with a `Factory`; the shell maps 
 `setlists/<id>` and `setlists/pick/<songId>` to them in `VglsScreens.kt`. Rows use each **entry's**
 own id as `dataId`, so a repeated Song stays two distinct rows.
 
-Both inject `VglsAnalytics` and log their Setlist actions as custom events alongside the base screen
+Both record the same actions in Telemetry, without any name or id, and a second tap on one button only once. Both inject `VglsAnalytics` and log their Setlist actions as custom events alongside the base screen
 and action logging: `setlist_create` (with a `with_song` param), `setlist_add_song`,
 `setlist_reorder`, `setlist_remove_entry`, `setlist_read`, `setlist_download`,
 `setlist_download_cancel`, `setlist_download_resume` and `setlist_stop_keeping`. Their params carry

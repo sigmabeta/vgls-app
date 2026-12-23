@@ -15,6 +15,9 @@ name: Build the distributions
 # inherit it. `SAGE_RELEASE` is on only when it is exactly `true`, and a blank `SAGE_NIGHTLY_DATE`
 # is "unset", so each mode leaves the other switch empty.
 #
+# The Telemetry endpoint is set only on the four Gradle steps that build what people install, so no
+# other step or action sees the token.
+#
 # VGLS has no native code, so unlike an app that bundles emulator cores, each OS packages natively on
 # its own runner — there is no cross-compile job and no prebuilt-natives property.
 
@@ -33,7 +36,14 @@ on:
         description: The commit or ref to build. Empty builds the caller's own.
         type: string
         default: ''
+      telemetry-url:
+        description: The collector these builds send Telemetry to. Empty, with an empty token, builds apps that send none.
+        type: string
+        default: ''
     secrets:
+      telemetry-token:
+        description: The collector's write token. A build fails when only one of the token and telemetry-url is set.
+        required: false
       upload-key:
         description: The upload keystore's key alias. Without it a build here fails (the APK is signed).
         required: false
@@ -105,6 +115,8 @@ jobs:
           VGLS_BUILD_BRANCH: ${{ github.ref_name }}
           UPLOAD_KEY: ${{ secrets.upload-key }}
           UPLOAD_KEYPASS: ${{ secrets.upload-keypass }}
+          SAGE_TELEMETRY_BUILD_URL: ${{ inputs.telemetry-url }}
+          SAGE_TELEMETRY_BUILD_TOKEN: ${{ secrets.telemetry-token }}
         run: ./gradlew :apps:android:collectReleaseApks --build-cache --no-daemon --max-workers=4
       - uses: actions/upload-artifact@v4
         with:
@@ -137,6 +149,8 @@ jobs:
         env:
           # The branch the app shows. Without it a detached HEAD (a tag, a commit) shows the short commit.
           VGLS_BUILD_BRANCH: ${{ github.ref_name }}
+          SAGE_TELEMETRY_BUILD_URL: ${{ inputs.telemetry-url }}
+          SAGE_TELEMETRY_BUILD_TOKEN: ${{ secrets.telemetry-token }}
         run: ./gradlew :apps:jvm:packageDeb :apps:jvm:packageRpm --build-cache --no-daemon --max-workers=4
       # jpackage writes its real error to a log file, not stdout — surface it so a failure is diagnosable.
       - name: Show jpackage logs on failure
@@ -210,6 +224,8 @@ jobs:
         env:
           # The branch the app shows. Without it a detached HEAD (a tag, a commit) shows the short commit.
           VGLS_BUILD_BRANCH: ${{ github.ref_name }}
+          SAGE_TELEMETRY_BUILD_URL: ${{ inputs.telemetry-url }}
+          SAGE_TELEMETRY_BUILD_TOKEN: ${{ secrets.telemetry-token }}
         run: ./gradlew :apps:jvm:packageMsi --build-cache --no-daemon --max-workers=4
       - name: Show jpackage logs on failure
         if: failure()
@@ -246,6 +262,8 @@ jobs:
         env:
           # The branch the app shows. Without it a detached HEAD (a tag, a commit) shows the short commit.
           VGLS_BUILD_BRANCH: ${{ github.ref_name }}
+          SAGE_TELEMETRY_BUILD_URL: ${{ inputs.telemetry-url }}
+          SAGE_TELEMETRY_BUILD_TOKEN: ${{ secrets.telemetry-token }}
         run: ./gradlew :apps:jvm:packageDmg --build-cache --no-daemon --max-workers=4
       - name: Show jpackage logs on failure
         if: failure()

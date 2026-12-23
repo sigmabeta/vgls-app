@@ -10,6 +10,7 @@ import com.vgleadsheets.repository.SetlistRepository
 import com.vgleadsheets.repository.SongRepository
 import com.vgleadsheets.repository.history.SongHistoryRepository
 import com.vgleadsheets.settings.display.SheetScrollManager
+import com.vgleadsheets.telemetry.VglsTelemetryAction
 import com.vgleadsheets.timers.TimerScale
 import com.vgleadsheets.urlinfo.UrlInfoProvider
 import com.vgleadsheets.viewmodel.VglsViewModel
@@ -53,6 +54,7 @@ import net.sigmabeta.sage.di.AppScope
 import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.settings.GeneralSettingsManager
+import net.sigmabeta.sage.telemetry.Telemetry
 import com.vgleadsheets.wakelocks.WakeLockManager
 
 @AssistedInject
@@ -72,6 +74,7 @@ class ViewerViewModel(
     override val delayManager: DelayManager,
     override val eventDispatcher: EventDispatcher,
     override val showDebugProvider: ShowDebugProvider,
+    private val telemetry: Telemetry,
     @Assisted val args: ViewerArgs,
 ) : VglsViewModel<ViewerState>(),
     ActionSink,
@@ -377,6 +380,7 @@ class ViewerViewModel(
         readableSongIds.value = skipped.readable.mapTo(mutableSetOf()) { it.songId }
         pendingUpdates = pendingUpdates - entryId
         analytics.logSetlistSkip()
+        telemetry.recordAction(VglsTelemetryAction.SETLIST_SHEET_SKIPPED)
         updateState { it.copy(setlist = skipped) }
     }
 

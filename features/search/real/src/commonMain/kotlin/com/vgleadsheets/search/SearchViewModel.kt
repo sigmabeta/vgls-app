@@ -45,6 +45,7 @@ import net.sigmabeta.sage.search.SearchPipeline
 import net.sigmabeta.sage.search.SearchTimings
 import net.sigmabeta.sage.search.allSettled
 import net.sigmabeta.sage.search.anyHasContent
+import net.sigmabeta.sage.telemetry.Telemetry
 import net.sigmabeta.sage.ui.StringProvider
 
 @AssistedInject
@@ -58,6 +59,7 @@ class SearchViewModel(
     private val searchRepository: SearchRepository,
     private val timerScale: TimerScale,
     override val showDebugProvider: ShowDebugProvider,
+    telemetry: Telemetry,
     @Assisted private val textUpdater: (String) -> Unit,
 ) : VglsViewModel<SearchState>(),
     ActionSink,
@@ -77,6 +79,9 @@ class SearchViewModel(
             historyRecordDelayMillis = timerScale.scale(DURATION_HISTORY_RECORD),
         ),
     )
+
+    /** Counts each settled search in Telemetry, without its query. */
+    private val searchTelemetry = SearchTelemetryReporter(telemetry)
 
     /** The trimmed query last typed, to tell a new query from an edit that only changes whitespace. */
     private var lastTrimmedQuery = ""
@@ -203,6 +208,7 @@ class SearchViewModel(
                 } else {
                     showResults(submission.results)
                 }
+                searchTelemetry.onSubmission(submission)
             }
             .launchIn(viewModelScope)
     }
@@ -285,7 +291,7 @@ class SearchViewModel(
     }
 
     /** What one search found, section by section; each section answers on its own. */
-    private class SearchResults(
+    internal class SearchResults(
         val songs: LCE<List<Song>>,
         val games: LCE<List<Game>>,
         val composers: LCE<List<Composer>>,

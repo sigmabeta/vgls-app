@@ -8,6 +8,8 @@ import com.vgleadsheets.nav.Destination
 import com.vgleadsheets.offline.SetlistOfflineKeeper
 import com.vgleadsheets.repository.SetlistRepository
 import com.vgleadsheets.strings.VglsStringId
+import com.vgleadsheets.telemetry.SetlistDetail
+import com.vgleadsheets.telemetry.VglsTelemetryAction
 import com.vgleadsheets.viewmodel.list.VglsListViewModel
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -34,6 +36,8 @@ import net.sigmabeta.sage.debug.ShowDebugProvider
 import net.sigmabeta.sage.di.AppScope
 import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.logging.Hatchet
+import net.sigmabeta.sage.telemetry.Telemetry
+import net.sigmabeta.sage.telemetry.TelemetryDetail
 import net.sigmabeta.sage.ui.StringProvider
 
 /**
@@ -52,6 +56,7 @@ class SetlistsViewModel(
     override val showDebugProvider: ShowDebugProvider,
     private val setlistRepository: SetlistRepository,
     private val setlistOfflineKeeper: SetlistOfflineKeeper,
+    private val telemetry: Telemetry,
 ) : VglsListViewModel<SetlistsState>() {
     override val screenIdentifier = VglsAnalyticsScreen.LIST_SETLIST
 
@@ -114,15 +119,23 @@ class SetlistsViewModel(
             if (songId == null) {
                 val id = setlistRepository.createSetlist(::defaultName)
                 analytics.logSetlistCreate(withSong = false)
+                recordCreated(withSong = false)
                 openSetlist(id)
             } else {
                 val setlist = setlistRepository.createSetlistWithSong(songId, ::defaultName)
                 analytics.logSetlistCreate(withSong = true)
                 analytics.logSetlistAddSong()
+                recordCreated(withSong = true)
+                telemetry.recordAction(VglsTelemetryAction.SETLIST_SONG_ADDED)
                 confirmAddedTo(setlist.name)
             }
         }
     }
+
+    private fun recordCreated(withSong: Boolean) = telemetry.recordAction(
+        VglsTelemetryAction.SETLIST_CREATED,
+        TelemetryDetail.of(SetlistDetail.WITH_SONG, withSong),
+    )
 
     private fun onSetlistClicked(id: Long) {
         val songId = pendingSongId ?: return openSetlist(id)
@@ -130,6 +143,7 @@ class SetlistsViewModel(
         viewModelScope.launch(dispatchers.disk) {
             setlistRepository.addEntry(id, songId)
             analytics.logSetlistAddSong()
+            telemetry.recordAction(VglsTelemetryAction.SETLIST_SONG_ADDED)
             confirmAddedTo(name)
         }
     }

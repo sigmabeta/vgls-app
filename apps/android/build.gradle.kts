@@ -28,6 +28,10 @@ val buildMode: VersioningMode = versioningMode()
 // detached HEAD the branch would be the short commit, so the CI workflows name it with VGLS_BUILD_BRANCH.
 sageAndroidApp {
     buildInfoAsset = true
+    // Packages telemetry.properties: where a published release sends Telemetry. Blank, and the app
+    // silent, in every other build type (benchmark included) and unless the build was given
+    // SAGE_TELEMETRY_BUILD_URL and SAGE_TELEMETRY_BUILD_TOKEN.
+    telemetryEndpoint = true
     overrideEnvironmentPrefix = "VGLS_BUILD"
     overridePropertyPrefix = "vgls.build"
 }
@@ -266,6 +270,8 @@ android {
 
     testOptions {
         animationsDisabled = true
+        // The graph's host tests run the real logger and device facts over Android's stubs.
+        unitTests.isReturnDefaultValues = true
     }
 
     buildFeatures {
@@ -337,7 +343,6 @@ dependencies {
     implementation(projects.vgls.common.database.di)
     implementation(projects.vgls.common.images.real)
     implementation(libs.sage.common.images.coil)
-    implementation(libs.sage.android.logging)
     implementation(projects.vgls.android.offline.real)
     implementation(projects.vgls.common.pdf.real)
     implementation(projects.vgls.common.repository.di)
@@ -368,6 +373,9 @@ dependencies {
     implementation(projects.vgls.common.urlinfo.real)
     implementation(projects.vgls.common.versions.real)
     // End DI dependencies
+
+    // Telemetry and crash reporting, minus Android's own parts (AndroidTelemetryBindings).
+    implementation(projects.vgls.common.telemetry.di)
 
     implementation(projects.vgls.android.icons.real)
     implementation(projects.features.all.di)
@@ -437,6 +445,8 @@ dependencies {
 
     // Junit libs
     testImplementation(libs.junit4)
+    testImplementation(projects.vgls.common.telemetry.fake)
+    testImplementation(projects.vgls.common.offline.api)
 
     // UI tests: the specs run on the desktop and on a device from :vgls:common:uitest, over a Metro test graph.
 }

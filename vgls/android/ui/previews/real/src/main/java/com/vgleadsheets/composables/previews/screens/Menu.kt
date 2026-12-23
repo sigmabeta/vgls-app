@@ -8,6 +8,7 @@ import com.vgleadsheets.composables.previews.ScreenPreview
 import com.vgleadsheets.composables.previews.rememberVglsStringProvider
 import com.vgleadsheets.remaster.menu.State
 import com.vgleadsheets.remaster.menu.menuContributionOf
+import com.vgleadsheets.strings.VglsStringId
 import net.sigmabeta.sage.appcomm.ActionSink
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.appinfo.AppInfo
@@ -76,6 +77,8 @@ private fun menuScreenState() = SageSettingsState(
     ),
     contributionOf = menuContributionOf,
     themeMode = ThemeMode.SYSTEM,
+    telemetryCaptionId = VglsStringId.SETTINGS_CAPTION_TELEMETRY,
+    telemetryEnabled = true,
     listItemOverlay = false,
     developerVisible = true,
     appInfo = appInfo(),
@@ -94,6 +97,8 @@ private fun menuScreenLoadingState() = SageSettingsState(
     ),
     contributionOf = menuContributionOf,
     themeMode = ThemeMode.SYSTEM,
+    telemetryCaptionId = VglsStringId.SETTINGS_CAPTION_TELEMETRY,
+    telemetryEnabled = null,
     listItemOverlay = false,
     developerVisible = true,
 )

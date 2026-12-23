@@ -38,7 +38,8 @@ in both places.
   they open as the app opens them, from the store's readable copy (or a download, which fails
   offline), with the Pages of the file opened. It can fail the next opens, or the next opens of one
   Song's Sheet, and counts the Sheets open at once, so a spec can check that the Setlist reader keeps
-  only a few open. One graph per test. `runVglsUiTest` starts the Setlist upkeep, as
+  only a few open. Telemetry runs over an in-memory queue and sends nothing, unless a spec gives `createTestAppGraph` an endpoint
+  and starts the reporter. One graph per test. `runVglsUiTest` starts the Setlist upkeep, as
   each app does once its UI is up, and the test app always counts as in the foreground so both the
   upkeep and background Sheet updates may download. Its `setUp`
   runs on the graph before the shell opens, for what must be in place first (holding Home's section).
@@ -57,7 +58,8 @@ in both places.
   `HomeOpeningTopTest` (Home's state, as its sections report, drawn by SAGE's list), then one per screen
   reached from Home (`SmokeTest`, `BrowseScreenTest`, `SearchScreenTest`,
   `MenuScreenTest`, the list and detail screens, Favorites, the Setlist screens and reader, the
-  offline screens, `SetlistReadinessScreenTest` for readiness on the Setlist screen and index, and
+  offline screens, `TelemetryTest` for what real use sends to a (mock) Telemetry collector and that none of the
+  user's own text is in it, `SetlistReadinessScreenTest` for readiness on the Setlist screen and index, and
   `SetlistSheetUpdateScreenTest` for a kept Sheet's update reaching the reader only off screen).
 
 ## Running it

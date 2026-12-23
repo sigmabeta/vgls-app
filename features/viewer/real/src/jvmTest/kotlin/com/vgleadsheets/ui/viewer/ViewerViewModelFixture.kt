@@ -42,7 +42,9 @@ import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.settings.DebugSettingsManager
 import net.sigmabeta.sage.settings.GeneralSettingsManager
 import net.sigmabeta.sage.settings.environment.EnvironmentManager
+import net.sigmabeta.sage.telemetry.Telemetry
 import net.sigmabeta.sage.testing.FakeStorage
+import net.sigmabeta.sage.testing.FakeTelemetry
 import net.sigmabeta.sage.testing.RecordingHatchet
 
 /**
@@ -55,6 +57,7 @@ internal fun TestScope.viewerViewModel(
     args: ViewerArgs,
     timerScale: TimerScale = TimerScale.Identity,
     analytics: VglsAnalytics = NoopVglsAnalytics(),
+    telemetry: Telemetry = FakeTelemetry(),
     songs: List<Song> = emptyList(),
     setlistEntries: List<SetlistEntry> = emptyList(),
     events: MutableList<SageEvent> = mutableListOf(),
@@ -107,6 +110,7 @@ internal fun TestScope.viewerViewModel(
         timerScale = timerScale,
         hatchet = RecordingHatchet(),
         analytics = analytics,
+        telemetry = telemetry,
         dispatchers = dispatchers,
         delayManager = NoDelayManager,
         eventDispatcher = RecordingEventDispatcher(events),

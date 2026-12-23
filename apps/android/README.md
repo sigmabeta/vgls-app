@@ -21,6 +21,9 @@
   `ActivityGraph`, the WorkManager `WorkerFactory`, reports startup app version, starts
   `SetlistUpkeep` on the first foregrounded Activity, schedules periodic offline downloads and
   enables perf output only in debug.
+- **Telemetry and crash reporting**: `VglsApplication.onCreate` makes the graph and calls `startTelemetry()` before
+  anything else. `AndroidTelemetryBindings` supplies Android's part: the endpoint, OkHttp, and the queue and crash files
+  in `noBackupFilesDir`. Firebase runs beside it; see `:vgls:common:telemetry:di`.
 - **Wiring**: `AppModule` provides `AppInfo` (from SAGE's `readAppInfo`), the notification manager, action
   deserializer and app-scoped helpers; Firebase performance/crashlytics/analytics are conditionally included by source set when
   `google-services.json` exists (the benchmark variant uses fake analytics). Deep links, splash,
@@ -42,6 +45,7 @@ The benchmark variant exists for Macrobenchmark baseline profiles; the main vari
   PDF, image, strings, navigation and feature modules; SAGE's Android resources/strings/logging/
   connectivity/coroutines/perf and UI modules; AndroidX Compose/WorkManager/WindowManager/activity;
   Ktor + OkHttp + kotlinx-serialization; conditionally Firebase; desugaring library.
-- **Tests:** `RemasteredActivityManifestTest` pins the Activity's known configuration changes; the UI
+- **Tests:** `AndroidTelemetryLaunchTest` runs the real graph's launch against a loopback collector;
+  `RemasteredActivityManifestTest` pins the Activity's known configuration changes; the UI
   and flow behaviour is covered by the specs in `:vgls:common:uitest` and the screenshots in
   `:vgls:android:ui:previews:real`.

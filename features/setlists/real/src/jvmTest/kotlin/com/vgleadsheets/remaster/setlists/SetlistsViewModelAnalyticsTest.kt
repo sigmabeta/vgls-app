@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import net.sigmabeta.sage.appcomm.SageEvent
 import net.sigmabeta.sage.testing.FakeStringProvider
+import net.sigmabeta.sage.testing.FakeTelemetry
 import net.sigmabeta.sage.testing.RecordingHatchet
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -26,6 +27,7 @@ import kotlin.test.assertTrue
 class SetlistsViewModelAnalyticsTest {
     private val dispatcher = StandardTestDispatcher()
     private val analytics = RecordingVglsAnalytics()
+    private val telemetry = FakeTelemetry()
     private val eventDispatcher = RecordingEventDispatcher()
 
     @BeforeTest
@@ -54,6 +56,7 @@ class SetlistsViewModelAnalyticsTest {
             showDebugProvider = showDebugProvider(dispatchers),
             setlistRepository = repository,
             setlistOfflineKeeper = FakeSetlistOfflineKeeper(),
+            telemetry = telemetry,
         )
     }
 
@@ -67,6 +70,7 @@ class SetlistsViewModelAnalyticsTest {
         advanceUntilIdle()
 
         assertEquals(listOf<CustomEvent>(CustomEvent.SetlistCreate(withSong = false)), analytics.customEvents.toList())
+        assertEquals(listOf("setlist_created with_song=off"), telemetry.actions())
         val createdId = repository.createdIds.single()
         val navigation = eventDispatcher.events.filterIsInstance<SageEvent.NavigateTo>().single()
         assertEquals(Destination.SETLIST_DETAIL.forId(createdId), navigation.destination)
@@ -89,6 +93,7 @@ class SetlistsViewModelAnalyticsTest {
                 ),
                 analytics.customEvents.toList(),
             )
+            assertEquals(listOf("setlist_created with_song=on", "setlist_song_added"), telemetry.actions())
             assertEquals(SONG_ID, repository.createdWithSong.single().second)
             assertIs<SageEvent.NavigateBack>(eventDispatcher.events.last())
         }
@@ -103,6 +108,7 @@ class SetlistsViewModelAnalyticsTest {
         advanceUntilIdle()
 
         assertEquals(listOf<CustomEvent>(CustomEvent.SetlistAddSong), analytics.customEvents.toList())
+        assertEquals(listOf("setlist_song_added"), telemetry.actions())
         assertEquals(listOf(SETLIST_ID to SONG_ID), repository.addedEntries)
     }
 
@@ -116,6 +122,7 @@ class SetlistsViewModelAnalyticsTest {
         advanceUntilIdle()
 
         assertTrue(analytics.customEvents.isEmpty())
+        assertTrue(telemetry.calls.isEmpty())
         assertTrue(eventDispatcher.events.single() is SageEvent.NavigateTo)
     }
 

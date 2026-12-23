@@ -9,7 +9,7 @@
   for assisted arguments): runs both the single-Sheet and Setlist reader modes. It follows Setlist
   entries and alternate-Sheet settings, updates off-screen Sheets ahead of time, records play history
   with a timer, starts/hides the chrome after a `TimerScale`-scaled timeout, holds the wake lock while
-  reading and logs Setlist read/skip analytics. `ViewerArgs` carries the input.
+  reading and logs Setlist read/skip analytics, and a skip to Telemetry. `ViewerArgs` carries the input.
 - Viewer state/types: `ViewerState`, `ViewerSheet`, `SetlistCursor`, `SheetsOnScreen`,
   `PreviewStrip`, `PaperDecoder` (maps the chosen Sheet colour mode to ink/paper colours),
   `TurnButton`, `ViewerTags`. `Action`s cover page turns, retry/skip on error, chrome toggles and

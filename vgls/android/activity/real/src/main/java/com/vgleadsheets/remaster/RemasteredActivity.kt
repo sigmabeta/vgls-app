@@ -95,6 +95,7 @@ class RemasteredActivity : ComponentActivity() {
                 ProvideVglsRenderers(stringProvider, showListItemDebugOverlay) {
                 CompositionLocalProvider(LocalLogger provides hatchet) {
                     RemasterAppUi(
+                        screenViews = activityGraph.screenViewRecorder,
                         modifier = Modifier
                     )
                     // PdfTestScreen(modifier = Modifier)

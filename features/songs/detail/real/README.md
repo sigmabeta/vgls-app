@@ -16,6 +16,9 @@
 
 `:vgls:common:scaffold:real` maps `songs/{id}` to this ViewModel.
 
+Opening a song is recorded once in Telemetry as `song_view`, with its public id and name, through `CatalogTelemetry`;
+favorite and offline marks say only that it was a song.
+
 ## Module facts
 
 - **Plugins:** `sage.kmp` + `metro`; **Targets:** Android + JVM; **Source sets:** `commonMain` and
