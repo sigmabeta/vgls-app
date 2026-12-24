@@ -34,11 +34,12 @@ sageDesktopApp {
 
 // --- Packaging: compose.desktop.application (jpackage) --------------------------------------------
 // The desktop release installers (.deb/.rpm/.msi/.dmg), built by .github/workflows/release.yml on a
-// tag and by .github/workflows/nightly.yml from `main` every night. jpackage can only build the format
-// for the OS it runs on, and VGLS has no native code, so every OS packages natively on its own runner —
-// no cross-compile step, no prebuilt natives.
-// `createDistributable` (the JRE-bundled app image) also runs in CI, so the image assembles on every
-// change, not just at release time.
+// tag and by .github/workflows/nightly.yml from `main` every night with the shrunk release tasks
+// (packageReleaseDeb/Rpm/Msi/Dmg); the plain tasks package the app unshrunk. jpackage can only build
+// the format for the OS it runs on, and VGLS has no native code, so every OS packages natively on its
+// own runner — no cross-compile step, no prebuilt natives.
+// `createReleaseDistributable` (the shrunk JRE-bundled app image) also runs in CI, so the image that
+// ships assembles and shrinks on every change, not just at release time.
 compose.desktop {
     application {
         mainClass = "com.vgleadsheets.jvm.MainKt"

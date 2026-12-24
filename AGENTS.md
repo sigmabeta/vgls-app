@@ -117,7 +117,9 @@ scripts/ci/verify.sh                    # the full CI-mirroring suite (see below
   the Play **beta** track and stops; **Promote to production** (`promote.yml`) moves that same
   bundle to production. **Nightly** (`nightly.yml`) builds `main` every night as the rolling
   `nightly` prerelease, with a `.nightly` application id and the `vgleadsheets-nightly` desktop
-  package. Local `createDistributable` / `packageDmg` with
+  package. The published desktop packages come from Compose's shrunk release tasks
+  (`packageReleaseDeb`/`packageReleaseRpm`/`packageReleaseMsi`/`packageReleaseDmg`); the plain
+  `createDistributable` / `packageDmg` are local and unshrunk. Local packaging with
   `-Pvgls.jvm.jpackageJdk=<JDK with jpackage>` if the Gradle JDK lacks it; a release or nightly
   build without `UPLOAD_KEY`/`UPLOAD_KEYPASS` fails its signing check.
 - Both **detekt and ktlint** gate commit/push — run both (verify.sh does).

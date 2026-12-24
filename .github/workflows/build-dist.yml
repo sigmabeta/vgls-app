@@ -131,7 +131,7 @@ jobs:
           VGLS_BUILD_BRANCH: ${{ github.ref_name }}
           SAGE_TELEMETRY_BUILD_URL: ${{ inputs.telemetry-url }}
           SAGE_TELEMETRY_BUILD_TOKEN: ${{ secrets.telemetry-token }}
-        run: ./gradlew :apps:jvm:packageDeb :apps:jvm:packageRpm --build-cache --no-daemon --max-workers=4
+        run: ./gradlew :apps:jvm:packageReleaseDeb :apps:jvm:packageReleaseRpm --build-cache --no-daemon --max-workers=4
       # jpackage writes its real error to a log file, not stdout — surface it so a failure is diagnosable.
       - name: Show jpackage logs on failure
         if: failure()
@@ -143,7 +143,7 @@ jobs:
       # non-numeric version), so the full name only lives in the filename.
       - name: Label the installers with the build's name
         run: |
-          d=apps/jvm/build/compose/binaries/main
+          d=apps/jvm/build/compose/binaries/main-release
           mv "$d"/deb/*.deb "$d/deb/${DIST_NAME}-amd64.deb"
           mv "$d"/rpm/*.rpm "$d/rpm/${DIST_NAME}-x86_64.rpm"
       - uses: actions/upload-artifact@v4
@@ -153,8 +153,8 @@ jobs:
           # unavoidable, but there's no gain). The published release assets are the raw files.
           compression-level: 0
           path: |
-            apps/jvm/build/compose/binaries/main/deb/*.deb
-            apps/jvm/build/compose/binaries/main/rpm/*.rpm
+            apps/jvm/build/compose/binaries/main-release/deb/*.deb
+            apps/jvm/build/compose/binaries/main-release/rpm/*.rpm
 
   windows:
     runs-on: windows-latest
@@ -206,7 +206,7 @@ jobs:
           VGLS_BUILD_BRANCH: ${{ github.ref_name }}
           SAGE_TELEMETRY_BUILD_URL: ${{ inputs.telemetry-url }}
           SAGE_TELEMETRY_BUILD_TOKEN: ${{ secrets.telemetry-token }}
-        run: ./gradlew :apps:jvm:packageMsi --build-cache --no-daemon --max-workers=4
+        run: ./gradlew :apps:jvm:packageReleaseMsi --build-cache --no-daemon --max-workers=4
       - name: Show jpackage logs on failure
         if: failure()
         shell: bash
@@ -216,13 +216,13 @@ jobs:
       - name: Label the installer with the build's name
         shell: bash
         run: |
-          d=apps/jvm/build/compose/binaries/main/msi
+          d=apps/jvm/build/compose/binaries/main-release/msi
           mv "$d"/*.msi "$d/${DIST_NAME}-x64.msi"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.mode }}-windows
           compression-level: 0 # .msi is already compressed
-          path: apps/jvm/build/compose/binaries/main/msi/*.msi
+          path: apps/jvm/build/compose/binaries/main-release/msi/*.msi
 
   macos:
     runs-on: macos-latest
@@ -244,7 +244,7 @@ jobs:
           VGLS_BUILD_BRANCH: ${{ github.ref_name }}
           SAGE_TELEMETRY_BUILD_URL: ${{ inputs.telemetry-url }}
           SAGE_TELEMETRY_BUILD_TOKEN: ${{ secrets.telemetry-token }}
-        run: ./gradlew :apps:jvm:packageDmg --build-cache --no-daemon --max-workers=4
+        run: ./gradlew :apps:jvm:packageReleaseDmg --build-cache --no-daemon --max-workers=4
       - name: Show jpackage logs on failure
         if: failure()
         run: |
@@ -252,10 +252,10 @@ jobs:
             || echo "no jpackage logs found"
       - name: Label the installer with the build's name
         run: |
-          d=apps/jvm/build/compose/binaries/main/dmg
+          d=apps/jvm/build/compose/binaries/main-release/dmg
           mv "$d"/*.dmg "$d/${DIST_NAME}-arm64.dmg"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.mode }}-macos
           compression-level: 0 # .dmg is already compressed
-          path: apps/jvm/build/compose/binaries/main/dmg/*.dmg
+          path: apps/jvm/build/compose/binaries/main-release/dmg/*.dmg
