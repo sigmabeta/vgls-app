@@ -26,6 +26,11 @@ class WakeLockManagerImpl(
     ActionSink {
     private var screenOnTimerJob: Job? = null
 
+    /** The token of the screen holding the lock, kept for the snackbar action until it releases. */
+    private var activeOwner: Any? = null
+    private var timerGeneration = 0
+    private var isLocked = false
+
     /**
      * The current foreground Activity, set by `RemasteredActivity` via `ActivityGraph.bindActivity`.
      * Was a constructor-injected `Activity` under Hilt's activity scope; now nullable + app-scoped
@@ -37,61 +42,80 @@ class WakeLockManagerImpl(
         boundActivity = activity
     }
 
-    override fun keepScreenOn() {
-        startTimer()
+    override fun keepScreenOn(owner: Any) {
+        coroutineScope.launch(dispatchers.main) {
+            startTimer(owner)
+        }
     }
 
-    // The EventDispatcher and its sinks are main-thread only, and callers (the viewer) may be on a background
-    // thread, so every event is sent from main. Main runs posted blocks in order, so this still precedes endTimer's.
-    override fun allowScreenOff() {
+    override fun allowScreenOff(owner: Any) {
         coroutineScope.launch(dispatchers.main) {
-            eventDispatcher.sendEvent(
-                SageEvent.ScreenOnTimerEnded(
-                    reason = "Disabled"
-                )
-            )
+            release(owner)
         }
-        endTimer()
     }
 
     override fun sendAction(action: SageAction) {
         if (action == SageAction.KeepScreenOnSnackCtaClicked) {
-            startTimer()
+            coroutineScope.launch(dispatchers.main) {
+                activeOwner?.let(::startTimer)
+            }
         }
     }
 
-    private fun startTimer() {
-        screenOnTimerJob?.cancel()
-        // The timer counts on computation; each step that touches the window or sends an event hops to main.
+    /**
+     * On main: [owner] becomes the screen's keeper and the timer starts again. The owner check and
+     * every change happen together on main, in the order the calls arrived, so keep and release from
+     * different threads cannot cross.
+     */
+    private fun startTimer(owner: Any) {
+        activeOwner = owner
+        cancelTimer()
+        isLocked = true
+        val generation = timerGeneration
+        eventDispatcher.sendEvent(SageEvent.ScreenOnTimerStarted)
+        boundActivity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // The timer counts on computation; expiry hops back to main to check the generation and change
+        // the lock together.
         screenOnTimerJob = coroutineScope.launch(dispatchers.computation) {
-            timerImpl()
+            delay(DURATION_SCREEN_ON)
+            withContext(dispatchers.main) {
+                if (isLocked && generation == timerGeneration) {
+                    expire()
+                }
+            }
         }
     }
 
-    private fun endTimer() {
-        coroutineScope.launch(dispatchers.main) {
-            boundActivity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            screenOnTimerJob?.cancel()
-        }
-    }
-
-    private suspend fun timerImpl() {
-        withContext(dispatchers.main) {
-            eventDispatcher.sendEvent(SageEvent.ScreenOnTimerStarted)
-            boundActivity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
-        delay(DURATION_SCREEN_ON)
-
-        withContext(dispatchers.main) {
-            eventDispatcher.sendEvent(
-                SageEvent.ScreenOnTimerEnded(
-                    reason = "Expired"
-                )
+    private fun release(owner: Any) {
+        if (activeOwner !== owner) return
+        activeOwner = null
+        if (!isLocked) return
+        isLocked = false
+        cancelTimer()
+        boundActivity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        eventDispatcher.sendEvent(
+            SageEvent.ScreenOnTimerEnded(
+                reason = "Disabled"
             )
+        )
+    }
 
-            showScreenOffSnackbar()
-        }
-        endTimer()
+    private fun expire() {
+        isLocked = false
+        screenOnTimerJob = null
+        boundActivity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        eventDispatcher.sendEvent(
+            SageEvent.ScreenOnTimerEnded(
+                reason = "Expired"
+            )
+        )
+        showScreenOffSnackbar()
+    }
+
+    private fun cancelTimer() {
+        timerGeneration++
+        screenOnTimerJob?.cancel()
+        screenOnTimerJob = null
     }
 
     private fun showScreenOffSnackbar() {

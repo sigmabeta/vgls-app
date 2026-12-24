@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import net.sigmabeta.sage.appcomm.EventDispatcher
 import net.sigmabeta.sage.appcomm.EventSink
+import net.sigmabeta.sage.appcomm.SageAction
 import net.sigmabeta.sage.appcomm.SageEvent
 import net.sigmabeta.sage.coroutines.SageDispatchers
 import net.sigmabeta.sage.testing.FakeStringProvider
@@ -25,6 +26,8 @@ class WakeLockManagerImplTest {
     private val background = StandardTestDispatcher()
     private val main = FlaggingDispatcher(background)
     private val sink = MainRecordingEventDispatcher(main)
+    private val ownerA = Any()
+    private val ownerB = Any()
 
     private fun TestScope.manager() = WakeLockManagerImpl(
         eventDispatcher = sink,
@@ -37,7 +40,7 @@ class WakeLockManagerImplTest {
     fun `the timer's events reach the sink on main, ten minutes apart`() = runTest(background) {
         val manager = manager()
 
-        launch(background) { manager.keepScreenOn() }
+        launch(background) { manager.keepScreenOn(ownerA) }
         runCurrent()
         assertEquals(listOf<SageEvent>(SageEvent.ScreenOnTimerStarted), sink.sent)
 
@@ -54,14 +57,90 @@ class WakeLockManagerImplTest {
     }
 
     @Test
-    fun `allowing the screen off from a background thread reaches the sink on main`() = runTest(background) {
+    fun `A releasing after B kept neither ends nor cancels B's timer`() = runTest(background) {
         val manager = manager()
 
-        launch(background) { manager.allowScreenOff() }
+        launch(background) { manager.keepScreenOn(ownerA) }
+        runCurrent()
+        launch(background) { manager.keepScreenOn(ownerB) }
+        runCurrent()
+        launch(background) { manager.allowScreenOff(ownerA) }
         runCurrent()
 
-        assertEquals(listOf<SageEvent>(SageEvent.ScreenOnTimerEnded(reason = "Disabled")), sink.sent)
-        assertEquals(listOf(true), sink.onMain)
+        assertEquals(
+            listOf<SageEvent>(SageEvent.ScreenOnTimerStarted, SageEvent.ScreenOnTimerStarted),
+            sink.sent,
+            "A's release ended B's lock: ${sink.sent}",
+        )
+        assertEquals(listOf(true, true), sink.onMain)
+
+        advanceTimeBy(WakeLockManagerImpl.DURATION_SCREEN_ON + 1.milliseconds)
+        runCurrent()
+        assertEquals(4, sink.sent.size, "B's timer was cancelled: ${sink.sent}")
+        assertEquals(SageEvent.ScreenOnTimerEnded(reason = "Expired"), sink.sent[2])
+        assertIs<SageEvent.ShowSnackbar>(sink.sent[3])
+    }
+
+    @Test
+    fun `releasing the current owner turns the screen off from a background thread, once`() = runTest(background) {
+        val manager = manager()
+
+        launch(background) { manager.keepScreenOn(ownerA) }
+        runCurrent()
+        launch(background) { manager.keepScreenOn(ownerB) }
+        runCurrent()
+        launch(background) { manager.allowScreenOff(ownerB) }
+        runCurrent()
+
+        assertEquals(
+            listOf<SageEvent>(
+                SageEvent.ScreenOnTimerStarted,
+                SageEvent.ScreenOnTimerStarted,
+                SageEvent.ScreenOnTimerEnded(reason = "Disabled"),
+            ),
+            sink.sent,
+        )
+        assertEquals(listOf(true, true, true), sink.onMain)
+
+        launch(background) { manager.allowScreenOff(ownerB) }
+        runCurrent()
+        assertEquals(3, sink.sent.size, "a second release sent another end: ${sink.sent}")
+
+        // B's release dropped B as owner, so A's late release does nothing either.
+        launch(background) { manager.allowScreenOff(ownerA) }
+        runCurrent()
+        assertEquals(3, sink.sent.size, "a stale owner released the lock: ${sink.sent}")
+    }
+
+    @Test
+    fun `the snackbar action restarts the expired timer for the owner still shown`() = runTest(background) {
+        val manager = manager()
+
+        launch(background) { manager.keepScreenOn(ownerA) }
+        runCurrent()
+        advanceTimeBy(WakeLockManagerImpl.DURATION_SCREEN_ON + 1.milliseconds)
+        runCurrent()
+        assertEquals(3, sink.sent.size, "sent: ${sink.sent}")
+
+        launch(background) { manager.sendAction(SageAction.KeepScreenOnSnackCtaClicked) }
+        runCurrent()
+        assertEquals(4, sink.sent.size, "the snackbar action did not restart: ${sink.sent}")
+        assertEquals(SageEvent.ScreenOnTimerStarted, sink.sent[3])
+
+        advanceTimeBy(WakeLockManagerImpl.DURATION_SCREEN_ON + 1.milliseconds)
+        runCurrent()
+        assertEquals(SageEvent.ScreenOnTimerEnded(reason = "Expired"), sink.sent[4])
+
+        // Releasing after the timer expired drops the owner without reporting another end.
+        launch(background) { manager.allowScreenOff(ownerA) }
+        runCurrent()
+        assertEquals(6, sink.sent.size, "release after expiry sent another event: ${sink.sent}")
+
+        // With the owner dropped, the snackbar action no longer restarts the timer.
+        launch(background) { manager.sendAction(SageAction.KeepScreenOnSnackCtaClicked) }
+        runCurrent()
+        assertEquals(6, sink.sent.size, "the snackbar action restarted after release: ${sink.sent}")
+        assertEquals(List(sink.sent.size) { true }, sink.onMain)
     }
 }
 
