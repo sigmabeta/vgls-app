@@ -4,6 +4,9 @@ import androidx.lifecycle.viewModelScope
 import com.vgleadsheets.appcomm.VglsAction
 import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.model.setlist.SetlistEntry
+import com.vgleadsheets.nav.Destination
+import com.vgleadsheets.nav.VglsRoute
+import com.vgleadsheets.nav.VglsRouteCodec
 import com.vgleadsheets.repository.SetlistRepository
 import com.vgleadsheets.repository.SongRepository
 import com.vgleadsheets.repository.history.SongHistoryRepository
@@ -84,6 +87,9 @@ class ViewerViewModel(
     /** Between Resume and Pause: the play history is only recorded then. */
     private var isResumed = false
 
+    /** Whether the viewer's route is the one the shell shows; cleared as soon as it closes. */
+    private var isTop = false
+
     /** In a Setlist, where the reader is; read and written on the main thread. */
     private var cursor: SetlistCursor? = null
 
@@ -128,8 +134,6 @@ class ViewerViewModel(
         when (action) {
             is SageAction.Resume -> resume()
             is SageAction.Pause -> pause()
-            is SageAction.AppBack -> onBackPressed()
-            is SageAction.DeviceBack -> onBackPressed()
             is SageAction.InitWithPageNumber -> startLoading(action.id, action.pageNumber)
             is SageAction.InitWithString -> (args as? ViewerArgs.InSetlist)?.let(::startReading)
             is VglsAction.PageClicked -> maybeShowUi()
@@ -148,9 +152,11 @@ class ViewerViewModel(
     override fun handleEvent(event: SageEvent) {
         hatchet.d("${this.javaClass.simpleName} - Handling event: $event")
         when (event) {
-            is SageEvent.SystemBarsBecameHidden -> startHideButtonsTimer()
+            is SageEvent.NavigateSuccessTo -> onRouteShown(event.destination)
 
-            is SageEvent.SystemBarsBecameShown -> {
+            is SageEvent.SystemBarsBecameHidden -> if (isShown) startHideButtonsTimer()
+
+            is SageEvent.SystemBarsBecameShown -> if (isShown) {
                 startHideChromeTimer()
                 showButtons()
             }
@@ -158,7 +164,10 @@ class ViewerViewModel(
     }
 
     override fun onCleared() {
-        stopHistoryTimer()
+        isResumed = false
+        isTop = false
+        stopTimers()
+        super.onCleared()
     }
 
     private fun startLoading(id: Long, pageNumber: Long) {
@@ -174,6 +183,7 @@ class ViewerViewModel(
 
     private fun resume() {
         isResumed = true
+        isTop = true
         eventDispatcher.addEventSink(this)
         startTimers()
     }
@@ -184,9 +194,40 @@ class ViewerViewModel(
         eventDispatcher.removeEventSink(this)
     }
 
-    private fun onBackPressed() {
-        stopTimers()
+    /**
+     * The shell now shows [route]: the viewer stays current only while that is its own route, so
+     * every way of closing it (Back, Escape, a tab, a link) stops its timers and bars it from hiding
+     * the chrome of the screen now on top.
+     */
+    private fun onRouteShown(route: String) {
+        val top = isOwnRoute(route)
+        if (top == isTop) return
+        isTop = top
+        if (top) {
+            if (isResumed) startTimers()
+        } else {
+            stopTimers()
+        }
     }
+
+    private fun isOwnRoute(route: String): Boolean {
+        val decoded = VglsRouteCodec.decode(route) as? VglsRoute.WithTwoArgs ?: return false
+        return when (val opened = args) {
+            is ViewerArgs.Sheet ->
+                decoded.destination == Destination.SONG_VIEWER &&
+                    decoded.firstArg == opened.songId &&
+                    decoded.secondArg == opened.page
+
+            is ViewerArgs.InSetlist ->
+                decoded.destination == Destination.SETLIST_READER &&
+                    decoded.firstArg == opened.setlistId &&
+                    decoded.secondArg == opened.entryId
+        }
+    }
+
+    /** Whether the viewer is the resumed screen on top; only then may it send UI events. */
+    private val isShown: Boolean
+        get() = isResumed && isTop
 
     private fun fetchSong(id: Long) {
         val operationName = OPERATION_FETCH_SONG
@@ -523,7 +564,7 @@ class ViewerViewModel(
                 return@launch
             }
 
-            emitEvent(SageEvent.HideUiChrome)
+            emitEventWhenShown(SageEvent.HideUiChrome)
             chromeVisibilityTimer = null
         }
     }
@@ -574,6 +615,14 @@ class ViewerViewModel(
             }
             .flowOn(dispatchers.disk)
             .launchIn(viewModelScope)
+    }
+
+    /** Emits [event] on main only if the viewer is still the resumed screen on top. */
+    private fun emitEventWhenShown(event: SageEvent) {
+        viewModelScope.launch(dispatchers.main) {
+            if (!isShown) return@launch
+            emitEvent(event)
+        }
     }
 
     private fun stopTimers() {

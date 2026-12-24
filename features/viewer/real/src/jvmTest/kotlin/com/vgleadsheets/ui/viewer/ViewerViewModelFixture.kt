@@ -58,6 +58,7 @@ internal fun TestScope.viewerViewModel(
     songs: List<Song> = emptyList(),
     setlistEntries: List<SetlistEntry> = emptyList(),
     events: MutableList<SageEvent> = mutableListOf(),
+    sinks: MutableList<EventSink> = mutableListOf(),
 ): ViewerViewModel {
     val dispatchers = SageDispatchers(dispatcher, dispatcher, dispatcher, dispatcher)
     val storage = FakeStorage()
@@ -109,7 +110,7 @@ internal fun TestScope.viewerViewModel(
         telemetry = telemetry,
         dispatchers = dispatchers,
         delayManager = NoDelayManager,
-        eventDispatcher = RecordingEventDispatcher(events),
+        eventDispatcher = RecordingEventDispatcher(events, sinks),
         showDebugProvider = ShowDebugProvider(debugSettingsManager, backgroundScope, dispatchers),
         args = args,
     )
@@ -163,10 +164,18 @@ private class FakeSetlistRepository(private val entries: List<SetlistEntry>) : S
     override suspend fun delete(id: Long) = Unit
 }
 
-private class RecordingEventDispatcher(private val events: MutableList<SageEvent>) : EventDispatcher {
+private class RecordingEventDispatcher(
+    private val events: MutableList<SageEvent>,
+    private val sinks: MutableList<EventSink>,
+) : EventDispatcher {
     override val sendEvent: (SageEvent) -> Unit = { events += it }
-    override fun addEventSink(sink: EventSink) = Unit
-    override fun removeEventSink(sink: EventSink) = Unit
+    override fun addEventSink(sink: EventSink) {
+        if (sink !in sinks) sinks += sink
+    }
+
+    override fun removeEventSink(sink: EventSink) {
+        sinks -= sink
+    }
 }
 
 private val NoWakeLockManager = object : WakeLockManager {

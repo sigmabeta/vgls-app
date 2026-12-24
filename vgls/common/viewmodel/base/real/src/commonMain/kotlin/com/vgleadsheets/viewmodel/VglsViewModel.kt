@@ -88,6 +88,7 @@ abstract class VglsViewModel<StateType : SageState> :
 
     override fun onCleared() {
         eventDispatcher.removeEventSink(this)
+        super.onCleared()
     }
 
     protected fun emitEvent(event: SageEvent) {
