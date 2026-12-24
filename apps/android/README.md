@@ -7,8 +7,9 @@
 
 - **Build and variants** (`build.gradle.kts`): applies `sage.android.app`, `sage.compose.android.app`,
   `sage.di`, `sage.app.versioning` and Gradle Play Publisher. Application id `com.vgleadsheets` with
-  `.debug` / `.benchmark` suffixes; release builds are minified and resource-shrunk, signed with the
-  upload key or development keystore, and checked for signing. The benchmark variant builds from
+  `.debug` / `.benchmark` suffixes; SAGE's `sage.android.app` minifies and resource-shrinks release builds by
+  default (the benchmark variant inherits both). Release builds are signed with the upload key or development
+  keystore, and checked for signing. The benchmark variant builds from
   release with debug signing and a `profileable` manifest. `buildConfig` is off; a custom
   `GenerateBuildConfig` task emits `DEBUG`, `BENCHMARK` and `VGM_METADATA_URL` into a generated class,
   and SAGE's `sageAndroidApp { buildInfoAsset = true }` packages the git branch and commit time as a
