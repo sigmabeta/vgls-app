@@ -2,8 +2,6 @@ plugins {
     alias(libs.plugins.sage.kmp)
     alias(libs.plugins.sage.compose.kmp)
     alias(libs.plugins.metro)
-    // Only for `compose.desktop.currentOs`: the JVM tests draw bitmaps, which need Skia's native library.
-    alias(libs.plugins.compose.multiplatform)
 }
 
 kotlin {
@@ -57,7 +55,6 @@ kotlin {
                 implementation(projects.vgls.common.database.api)
                 implementation(projects.vgls.common.environment.api)
                 implementation(projects.vgls.common.settings.part.real)
-                implementation(compose.desktop.currentOs)
                 // The Setlist strip's save-and-restore spec.
                 implementation(libs.jetbrains.compose.ui.test)
             }
