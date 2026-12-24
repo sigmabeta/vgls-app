@@ -23,8 +23,8 @@ only consumer that may depend on SAGE's screenshot harness.
 
 ## Module facts
 
-- **Plugins:** `sage.kmp` + `sage.compose.kmp` + Kotlin serialization + `sage.compose.resources` +
-  Compose Multiplatform; **Targets:** Android + JVM; **Source sets:** `commonMain` (ids, loader,
+- **Plugins:** `sage.kmp` + `sage.compose.kmp` + Kotlin serialization + `sage.compose.resources`;
+  **Targets:** Android + JVM; **Source sets:** `commonMain` (ids, loader,
   error mapping) and `jvmTest` (string-table coverage); **Resources:**
   `commonMain/composeResources/values/strings.xml`.
 - **Dependencies:** SAGE's UI strings and connectivity modules (`api`), SAGE's string-resources

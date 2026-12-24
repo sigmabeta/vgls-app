@@ -4,7 +4,7 @@ plugins {
     alias(libs.plugins.sage.jvm)
     alias(libs.plugins.metro)
     // Kotlin Compose compiler (shared with the Android UI) + JetBrains Compose desktop plugin
-    // (provides compose.desktop.currentOs → the per-OS Skia native).
+    // (provides compose.desktop.application).
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.compose.multiplatform)
     // Generates DesktopBuildInfo: the tag-derived version every SAGE app shares (desktop platform digit),
@@ -240,7 +240,6 @@ dependencies {
     implementation(libs.jetbrains.compose.foundation)
     implementation(libs.jetbrains.compose.material3)
     implementation(libs.jetbrains.compose.ui)
-    implementation(compose.desktop.currentOs)
 
     // Desktop data directory: per-OS location, and the rename seam the one-time move uses.
     implementation(libs.sage.common.app.dirs)

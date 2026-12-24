@@ -12,7 +12,7 @@ The mobile + desktop companion to www.vgleadsheets.com: browse and view sheet
 music (PDF lead sheets) for video-game music, tailored for jam sessions. It fetches
 the catalog from the live VGLS API, persists it to a Room database, and renders
 sheet PDFs on device. Kotlin Multiplatform with Compose Multiplatform UI, targeting
-Android (minSdk 26 / compileSdk 37) and desktop JVM (`:apps:jvm`).
+Android (minSdk 26 / compileSdk 37.1) and desktop JVM (`:apps:jvm`).
 
 ## Architecture at a glance (verified 2026-07-03)
 

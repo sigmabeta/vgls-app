@@ -12,13 +12,18 @@ import com.vgleadsheets.model.SheetColorMode
 import com.vgleadsheets.ui.theme.paperColor
 import kotlinx.coroutines.test.runTest
 import net.sigmabeta.sage.pdf.DocumentRegionDecoder
+import net.sigmabeta.sage.testing.setUpSkiko
 import kotlin.math.abs
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** Each tile comes back on the sheet's paper, with its ink in the sheet's colours. */
 class PaperDecoderTest {
+    @BeforeTest
+    fun setUp() = setUpSkiko()
+
     /** A transparent tile with black ink in its left half. */
     private class InkDecoder : DocumentRegionDecoder {
         var closed = false
