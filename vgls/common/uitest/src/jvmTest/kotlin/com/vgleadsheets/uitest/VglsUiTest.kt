@@ -844,7 +844,7 @@ class VglsUiTest internal constructor(
         }
     }
 
-    private fun pageDescription(song: Song, page: Int) =
+    internal fun pageDescription(song: Song, page: Int) =
         "${song.name} from ${song.gameName}$PAGE_DESCRIPTION_MARK${page + 1}"
 
     private companion object {

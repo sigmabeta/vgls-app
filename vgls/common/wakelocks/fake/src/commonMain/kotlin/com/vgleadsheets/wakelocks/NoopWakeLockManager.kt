@@ -5,7 +5,7 @@ package com.vgleadsheets.wakelocks
  * impl toggles FLAG_KEEP_SCREEN_ON on the Activity window; here keep-screen-on requests are ignored.
  */
 class NoopWakeLockManager : WakeLockManager {
-    override fun keepScreenOn() = Unit
+    override fun keepScreenOn(owner: Any) = Unit
 
-    override fun allowScreenOff() = Unit
+    override fun allowScreenOff(owner: Any) = Unit
 }

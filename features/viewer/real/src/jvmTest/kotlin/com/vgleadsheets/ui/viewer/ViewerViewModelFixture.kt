@@ -26,6 +26,7 @@ import com.vgleadsheets.timers.TimerScale
 import com.vgleadsheets.urlinfo.UrlInfoProvider
 import com.vgleadsheets.wakelocks.WakeLockManager
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
@@ -40,6 +41,7 @@ import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.settings.DebugSettingsManager
 import net.sigmabeta.sage.settings.GeneralSettingsManager
 import net.sigmabeta.sage.settings.environment.EnvironmentManager
+import net.sigmabeta.sage.storage.common.Storage
 import net.sigmabeta.sage.telemetry.Telemetry
 import net.sigmabeta.sage.testing.FakeStorage
 import net.sigmabeta.sage.testing.FakeTelemetry
@@ -59,9 +61,10 @@ internal fun TestScope.viewerViewModel(
     setlistEntries: List<SetlistEntry> = emptyList(),
     events: MutableList<SageEvent> = mutableListOf(),
     sinks: MutableList<EventSink> = mutableListOf(),
+    wakeLockManager: WakeLockManager = NoWakeLockManager,
+    storage: Storage = FakeStorage(),
 ): ViewerViewModel {
     val dispatchers = SageDispatchers(dispatcher, dispatcher, dispatcher, dispatcher)
-    val storage = FakeStorage()
     val debugSettingsManager = DebugSettingsManager(storage)
     return ViewerViewModel(
         songRepository = RealSongRepository(
@@ -104,7 +107,7 @@ internal fun TestScope.viewerViewModel(
         ),
         generalSettingsManager = GeneralSettingsManager(storage),
         sheetScrollManager = SheetScrollManager(storage),
-        wakeLockManager = NoWakeLockManager,
+        wakeLockManager = wakeLockManager,
         timerScale = timerScale,
         hatchet = RecordingHatchet(),
         telemetry = telemetry,
@@ -179,9 +182,53 @@ private class RecordingEventDispatcher(
 }
 
 private val NoWakeLockManager = object : WakeLockManager {
-    override fun keepScreenOn() = Unit
+    override fun keepScreenOn(owner: Any) = Unit
 
-    override fun allowScreenOff() = Unit
+    override fun allowScreenOff(owner: Any) = Unit
+}
+
+/** A [WakeLockManager] with the same single-owner rule as the real one, recording its calls. */
+internal class RecordingWakeLockManager : WakeLockManager {
+    private var owner: Any? = null
+    val keepOwners = mutableListOf<Any>()
+
+    val isOn: Boolean get() = owner != null
+    val currentOwner: Any? get() = owner
+    val keeps: Int get() = keepOwners.size
+    val releases: Int get() = releasedOwners.size
+    private val releasedOwners = mutableListOf<Any>()
+
+    override fun keepScreenOn(owner: Any) {
+        keepOwners += owner
+        this.owner = owner
+    }
+
+    override fun allowScreenOff(owner: Any) {
+        releasedOwners += owner
+        if (this.owner === owner) this.owner = null
+    }
+}
+
+/** A [Storage] whose keep-screen-on setting may be loaded at a chosen moment, as a slow disk would. */
+internal class DelayedKeepScreenOnStorage(
+    private val delegate: Storage = FakeStorage(),
+) : Storage by delegate {
+    private val keepScreenOn = MutableSharedFlow<String?>(replay = 1)
+
+    fun load(value: Boolean) {
+        keepScreenOn.tryEmit(value.toString())
+    }
+
+    override fun savedStringFlow(key: String): Flow<String?> =
+        if (key == KEEP_SCREEN_ON_KEY) keepScreenOn else delegate.savedStringFlow(key)
+
+    override fun saveString(key: String, value: String) {
+        if (key == KEEP_SCREEN_ON_KEY) keepScreenOn.tryEmit(value) else delegate.saveString(key, value)
+    }
+
+    private companion object {
+        const val KEEP_SCREEN_ON_KEY = "setting.general.screen"
+    }
 }
 
 private val NoDelayManager = object : DelayManager {

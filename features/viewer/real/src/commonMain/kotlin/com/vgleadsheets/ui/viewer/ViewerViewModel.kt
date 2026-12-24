@@ -90,6 +90,9 @@ class ViewerViewModel(
     /** Whether the viewer's route is the one the shell shows; cleared as soon as it closes. */
     private var isTop = false
 
+    /** Identifies this viewer as the screen-on lock's owner without retaining the ViewModel. */
+    private val wakeLockOwner = Any()
+
     /** In a Setlist, where the reader is; read and written on the main thread. */
     private var cursor: SetlistCursor? = null
 
@@ -186,6 +189,7 @@ class ViewerViewModel(
         isTop = true
         eventDispatcher.addEventSink(this)
         startTimers()
+        updateWakeLockManager(internalUiState.value.keepScreenOn)
     }
 
     private fun pause() {
@@ -204,7 +208,10 @@ class ViewerViewModel(
         if (top == isTop) return
         isTop = top
         if (top) {
-            if (isResumed) startTimers()
+            if (isResumed) {
+                startTimers()
+                updateWakeLockManager(internalUiState.value.keepScreenOn)
+            }
         } else {
             stopTimers()
         }
@@ -503,12 +510,12 @@ class ViewerViewModel(
     }
 
     private fun updateWakeLockManager(keepScreenOn: Boolean?) {
-        keepScreenOn ?: return
+        if (!isShown) return
 
-        if (keepScreenOn) {
-            wakeLockManager.keepScreenOn()
-        } else {
-            wakeLockManager.allowScreenOff()
+        when (keepScreenOn) {
+            true -> wakeLockManager.keepScreenOn(wakeLockOwner)
+            false -> wakeLockManager.allowScreenOff(wakeLockOwner)
+            null -> Unit
         }
     }
 
@@ -547,8 +554,8 @@ class ViewerViewModel(
     }
 
     private fun maybeRestartScreenOnTimer() {
-        if (internalUiState.value.keepScreenOn == true) {
-            wakeLockManager.keepScreenOn()
+        if (isShown && internalUiState.value.keepScreenOn == true) {
+            wakeLockManager.keepScreenOn(wakeLockOwner)
         }
     }
 
@@ -629,7 +636,7 @@ class ViewerViewModel(
         stopHideChromeTimer()
         stopHideButtonsTimer()
         stopHistoryTimer()
-        wakeLockManager.allowScreenOff()
+        wakeLockManager.allowScreenOff(wakeLockOwner)
     }
 
     private fun stopHideChromeTimer() {

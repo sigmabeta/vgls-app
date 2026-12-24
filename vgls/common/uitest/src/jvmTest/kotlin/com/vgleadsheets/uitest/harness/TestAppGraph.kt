@@ -42,6 +42,7 @@ import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.repository.ComposerRepository
 import com.vgleadsheets.repository.SetlistRepository
 import com.vgleadsheets.repository.SongRepository
+import com.vgleadsheets.repository.history.SongHistoryRepository
 import com.vgleadsheets.repository.UpdateManager
 import com.vgleadsheets.repository.DbUpdater
 import com.vgleadsheets.settings.display.SheetColorManager
@@ -146,7 +147,9 @@ interface TestAppGraph : ViewModelGraph {
     val songRepository: SongRepository
     val composerRepository: ComposerRepository
     val setlistRepository: SetlistRepository
+    val songHistoryRepository: SongHistoryRepository
     val songDataSource: SongDataSource
+    val vglsApi: VglsApi
     val selectedPartManager: SelectedPartManager
     val urlInfoProvider: UrlInfoProvider
     val eventDispatcher: EventDispatcher
@@ -453,10 +456,6 @@ interface TestAppGraph : ViewModelGraph {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideTimerScale(): TimerScale = harnessTimerScale()
-
-    @Provides
-    @SingleIn(AppScope::class)
     fun provideChromeHoldingEventDispatcher(analytics: Analytics): ChromeHoldingEventDispatcher =
         ChromeHoldingEventDispatcher(EventDispatcherReal(analytics = analytics))
 
@@ -480,7 +479,10 @@ interface TestAppGraph : ViewModelGraph {
 
     @DependencyGraph.Factory
     fun interface Factory {
-        fun create(@Provides telemetryPlatform: VglsTelemetryPlatform): TestAppGraph
+        fun create(
+            @Provides telemetryPlatform: VglsTelemetryPlatform,
+            @Provides timerScale: TimerScale,
+        ): TestAppGraph
     }
 
     companion object {
@@ -496,6 +498,7 @@ interface TestAppGraph : ViewModelGraph {
 fun createTestAppGraph(
     endpoint: TelemetryEndpoint = TelemetryEndpoint(url = "", token = ""),
     httpClient: () -> HttpClient = { error("A silent graph makes no client") },
+    timerScale: TimerScale = harnessTimerScale(),
 ): TestAppGraph = createGraphFactory<TestAppGraph.Factory>().create(
     VglsTelemetryPlatform(
         endpoint = endpoint,
@@ -504,6 +507,7 @@ fun createTestAppGraph(
         fileSystem = FakeFileSystem(),
         queuePath = "/telemetry/queue.jsonl".toPath(),
     ),
+    timerScale,
 )
 
 private object NoDelayManager : DelayManager {

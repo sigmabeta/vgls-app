@@ -14,6 +14,8 @@ in both places.
   navigation ViewModel before the shell opens, as a cold start does. The catalogue arrives off the
   Compose clock, so the verbs that act on or assert loaded content wait for it first (10 s at most).
   When the test ends, the ViewModels are cleared and the graph's app scope is cancelled.
+- `ViewerChromeVerbs.kt`: the viewer's shared verbs for waiting on the app bars and recorded play
+  (`awaitViewerPageShown`, `awaitChromeHidden`, `assertChromeShown`, `awaitSongPlayRecorded`).
 - `TestWindow.kt`: the window the shell is hosted in, and `setWindowSize(width, height)`, which resizes
   it so a spec can turn the app between portrait and landscape. It fills the scene until a spec sets a
   size; `openViewer`/`awaitViewer` measure "fills the window" against it.
@@ -62,7 +64,9 @@ in both places.
   `MenuScreenTest`, the list and detail screens, Favorites, the Setlist screens and reader, the
   offline screens, `TelemetryTest` for what real use sends to a (mock) Telemetry collector and that none of the
   user's own text is in it, `SetlistReadinessScreenTest` for readiness on the Setlist screen and index, and
-  `SetlistSheetUpdateScreenTest` for a kept Sheet's update reaching the reader only off screen).
+  `SetlistSheetUpdateScreenTest` for a kept Sheet's update reaching the reader only off screen,
+  `ViewerAutoHideTest` for the viewer's bars and recorded play through real routes, Back before the
+  timer fires and leaving by tab).
 
 ## Running it
 

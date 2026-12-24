@@ -4,7 +4,7 @@
 
 ## Contents
 
-- `NoopWakeLockManager`: both calls do nothing.
+- `NoopWakeLockManager`: `keepScreenOn(owner)` and `allowScreenOff(owner)` do nothing.
 - `WakeLockFakeModule`: a Metro binding container providing `NoopWakeLockManager` as
   `WakeLockManager`.
 
