@@ -138,31 +138,35 @@ scripts/ci/verify.sh                    # the full CI-mirroring suite (see below
 - Device performance benchmarks (`scripts/benchmark/device-ui.sh`, `device-startup.sh`) and the
   offline benchmark build are described in [`docs/benchmark-app.md`](docs/benchmark-app.md).
 - Don't boot an AVD to verify — stop after build + lint and hand device testing to the
-  user. Don't `git commit` / `git push` unless explicitly asked.
+  user.
 
-## Never push without (hard gate)
+## Landing work (hard gate)
 
-`git push` is forbidden unless **all three** hold — no exceptions, no "it's a tiny change":
+Agents may push a branch, open a PR against `main`, and merge it, without asking each time.
+`git push` is forbidden unless **both** of these hold — no exceptions, no "it's a tiny change":
 
 1. **`scripts/ci/verify.sh` passes** (`OVERALL: PASS`) — the full CI-mirroring suite (ktlint, detekt,
    Paparazzi, JVM unit tests, the local-only script tests and scaled-timer UI specs, JVM shared
    build, the device-test compiles, debug APK). It does not run Android lint; run
    `./gradlew :apps:android:lintRelease` too before pushing.
-2. **`scripts/dev/paparazzi-diff.sh` has been run and its summary presented to the user for approval** —
-   report the most-divergent snapshots (AE%) and whether each change is intended; **the human must
+2. **If any screenshot changed, `scripts/dev/paparazzi-diff.sh` has been run and its summary presented
+   to the user for approval** — report the most-divergent snapshots (AE%) and whether each change is intended; **the human must
    approve the screenshot changes** (and, if goldens need updating, explicitly OK the re-record —
    never re-record goldens on your own).
-3. **The human has explicitly approved the push itself.**
 
-Present the verify.sh result and the paparazzi-diff.sh summary, then wait for the human's go-ahead.
-Committing is fine when asked; pushing is gated on the above.
+Merge only when every CI check has passed on the PR's head commit
+(`gh pr merge <n> --squash --match-head-commit <sha>`); never use `--admin` or `--auto`, and never
+push to `main` directly.
+
+Releases stay the human's call: don't push a version tag, touch the `release` branch or run
+**Cut a release** or **Promote to production** without being asked. Never force-push.
 
 **Push the `sage` submodule too.** The main repo pins `sage` by commit hash. If you push a
 main-repo commit whose gitlink points at a `sage` commit that isn't on the `sage` remote, CI's
 submodule-init step fails (`upload-pack: not our ref …`) and the whole pipeline goes red. So
 whenever the main repo is pushed, ensure the pinned `sage` commit is already pushed to
-`git@github.com:sigmabeta/sage.git` first — `cd sage && git push origin HEAD:main`, then verify with
-`git branch -r --contains <pinned-hash>`.
+`git@github.com:sigmabeta/sage.git` first. SAGE's `main` takes changes only by PR, so land the SAGE
+change there, then verify with `git -C sage branch -r --contains <pinned-hash>`.
 
 ## Agent skills
 
