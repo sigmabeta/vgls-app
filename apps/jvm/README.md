@@ -11,6 +11,9 @@
   `vgleadsheets` or `vgleadsheets-nightly`, with icons, Windows upgrade UUID and bundle id
   `com.vgleadsheets`; `sage.desktop.app` fills the runtime with every module the building JDK can link,
   and `-Pvgls.jvm.jpackageJdk` can supply a JDK.
+  Published packages come from Compose's shrunk release tasks (`packageReleaseDeb`, `packageReleaseRpm`,
+  `packageReleaseMsi`, `packageReleaseDmg`); the plain local tasks (`createDistributable`, `packageDmg`, …) are
+  unshrunk. See [SAGE's releasing doc](../../sage/docs/releasing.md#shrunk-desktop-packages).
   SAGE's desktop-app convention supplies build info under package `com.vgleadsheets.jvm`, with
   fallbacks (version name `desktop`, code 1, branch `desktop`) and `VGLS_BUILD_*` /
   `-Pvgls.build.*` overrides (the CI workflows set `VGLS_BUILD_BRANCH`), and passes

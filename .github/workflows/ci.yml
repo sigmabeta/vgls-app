@@ -17,7 +17,8 @@ name: CI
 #
 # Scope: no native code (so the setup installs no NDK/CMake), no js() target. The desktop app's
 # jpackage installers are built by release.yml and nightly.yml on a tag and on a schedule; the
-# shared-build job below assembles the app image (createDistributable) to prove it still packages.
+# shared-build job below assembles the shrunk app image (createReleaseDistributable) to prove the image that ships
+# still packages.
 
 on:
   pull_request:
@@ -72,15 +73,15 @@ jobs:
           cache-password: ${{ secrets.GRADLE_CACHE_PASSWORD }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
           lfs: 'false'
-      # Builds the desktop/JVM target, and the jpackage app image with it. assembleDebug does NOT build
-      # the JVM target, so an android-only leak in commonMain would otherwise slip through; assembling
-      # the distributable also keeps the packaging config (compose.desktop nativeDistributions) honest on
-      # every change rather than only at release time.
+      # Builds the desktop/JVM target, and the shrunk jpackage app image with it. assembleDebug does NOT
+      # build the JVM target, so an android-only leak in commonMain would otherwise slip through;
+      # assembling the release distributable also proves the image that ships on every change, including
+      # its ProGuard shrinking, rather than only at release time.
       - name: Compile shared JVM code and assemble the desktop app image
         env:
           # What the app shows as its branch, as in build-dist.yml.
           VGLS_BUILD_BRANCH: ${{ github.ref_name }}
-        run: ./gradlew :apps:jvm:createDistributable --build-cache --no-daemon --max-workers=4
+        run: ./gradlew :apps:jvm:createReleaseDistributable --build-cache --no-daemon --max-workers=4
 
   host-test:
     needs: static-analysis

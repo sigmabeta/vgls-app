@@ -21,7 +21,7 @@ Running 16 verification task(s); logs -> build/verification/logs
     PASS in Ns
 ──▶ ui-scaled        ./gradlew :vgls:common:uitest:jvmTest -Pvgls.uitest.timerScale=0.04
     PASS in Ns
-──▶ shared-build     ./gradlew :apps:jvm:createDistributable
+──▶ shared-build     ./gradlew :apps:jvm:createReleaseDistributable
     PASS in Ns
 ──▶ benchmark-compile ./gradlew :apps:android:compileBenchmarkKotlin
     PASS in Ns

@@ -17,9 +17,9 @@
 #   - The Google Play publish path is not mirrored here (needs the Play + upload-signing secrets); it's
 #     a separate CI workflow (.github/workflows/release.yml), as are the desktop installers and the
 #     GitHub Release (.github/workflows/build-dist.yml, called by release.yml and nightly.yml).
-#     `shared-build` (:apps:jvm:createDistributable) compiles the desktop/JVM target and assembles its
-#     jpackage app image — cheap insurance against android-only leaks in commonMain, and against a
-#     broken nativeDistributions config.
+#     `shared-build` (:apps:jvm:createReleaseDistributable) compiles the desktop/JVM target and
+#     assembles its shrunk jpackage app image — cheap insurance against android-only leaks in
+#     commonMain, and against a broken nativeDistributions config or ProGuard shrink.
 #
 # The on-device `device-ui` and `device-startup` tasks (scripts/benchmark/device-{ui,startup}.sh) are NOT part
 # of CI and are opt-in via --device-ui / --device-startup: each builds the minified benchmark APK, runs it on
@@ -74,7 +74,7 @@ VERIFY_TASKS=(
   # The UI specs again with the app's real-time UI timers scaled to 4% (the viewer's 1.5 s bars-hide
   # becomes 60 ms), so a timing race a slow CI runner would hit fails locally too.
   "ui-scaled|gradle|:vgls:common:uitest:jvmTest -Pvgls.uitest.timerScale=0.04"
-  "shared-build|gradle|:apps:jvm:createDistributable"
+  "shared-build|gradle|:apps:jvm:createReleaseDistributable"
   # The benchmark variant's own sources (Fixture bindings, restore receiver); the minified APK is not built.
   "benchmark-compile|gradle|:apps:android:compileBenchmarkKotlin"
   # The :benchmark test module (Scenarios and the device driver glue). Its ktlint and detekt run in the two

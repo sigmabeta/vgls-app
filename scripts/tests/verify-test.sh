@@ -167,7 +167,7 @@ assert_rc "--skip-apps exits 0" 0 "$RC"
 assert_contains "--skip-apps keeps the benchmark compiles" "$CALLS" ":benchmark:compileBenchmarkKotlin"
 assert_no_file "--skip-apps builds no APK" "$APP/build/verification/apk"
 assert_no_file "--skip-apps builds no release APK" "$APP/build/verification/apk-release"
-assert_contains "--skip-apps keeps the light tasks" "$CALLS" ":apps:jvm:createDistributable"
+assert_contains "--skip-apps keeps the light tasks" "$CALLS" ":apps:jvm:createReleaseDistributable"
 
 new_case rerun
 app_test_run -- --rerun detekt
