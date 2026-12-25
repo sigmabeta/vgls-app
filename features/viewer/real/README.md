@@ -24,7 +24,7 @@ this module; the Android and desktop entry points supply the PDF decoder and wak
 
 ## Module facts
 
-- **Plugins:** `sage.kmp` + `sage.compose.kmp` + `metro` + Compose Multiplatform; **Targets:**
+- **Plugins:** `sage.kmp` + `sage.compose.kmp` + `metro`; **Targets:**
   Android + JVM; **Source sets:** `commonMain` and `jvmTest`.
 - **Dependencies:** `api` on lifecycle-runtime-compose, wakelocks API and nav;
   implementation on PDF API, downloader API, UI components API, SAGE

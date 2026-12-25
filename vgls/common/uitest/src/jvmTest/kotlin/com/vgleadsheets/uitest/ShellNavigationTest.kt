@@ -70,6 +70,73 @@ class ShellNavigationTest {
     }
 
     @Test
+    fun theBrowseLinksOpenTheirScreens() = runVglsUiTest {
+        assertExistsWhenShown("VGLeadSheets")
+        clickWhenShown("Browse")
+        awaitRoute("browse")
+
+        listOf(
+            "All Sheets" to "songs",
+            "Favorites" to "favorites",
+            "Setlists" to "setlists",
+            "Offline-available" to "offline",
+            "By Game" to "games",
+            "By Composer" to "composers",
+        ).forEach { (link, route) ->
+            clickBrowseLink(link)
+            awaitRoute(route)
+            goBack()
+            awaitRoute("browse")
+        }
+    }
+
+    @Test
+    fun theMenuButtonAndItsOfflineHistoryRowOpenTheirScreens() = runVglsUiTest {
+        assertExistsWhenShown("VGLeadSheets")
+
+        clickContentDescription("Open Settings Menu")
+        awaitRoute("menu")
+
+        waitForContent("Offline Update History")
+        clickWhenShown("Offline Update History")
+        awaitRoute("offline/updates")
+    }
+
+    @Test
+    fun aRowInEachListOpensItsDetailScreen() = runVglsUiTest {
+        assertExistsWhenShown("VGLeadSheets")
+        clickWhenShown("Browse")
+        awaitRoute("browse")
+        val digest = graph.fakeDigest()
+
+        val composer = digest.composers.first { it.composer_name == "Alona Franco" }
+        clickBrowseLink("By Composer")
+        awaitRoute("composers")
+        clickWhenShown("Alona Franco")
+        awaitRoute("composers/${composer.composer_id}")
+        goBack()
+        awaitRoute("composers")
+        goBack()
+        awaitRoute("browse")
+
+        val game = digest.games.first { it.game_name == "A Curabitur Hendrerit" }
+        clickBrowseLink("By Game")
+        awaitRoute("games")
+        clickWhenShown("A Curabitur Hendrerit")
+        awaitRoute("games/${game.game_id}")
+        goBack()
+        awaitRoute("games")
+        goBack()
+        awaitRoute("browse")
+
+        val song = digest.games.flatMap { it.songs }.first { it.name == "Amet" }
+        clickBrowseLink("All Sheets")
+        awaitRoute("songs")
+        clickWhenShown("Amet")
+        awaitRoute("songs/${song.id}")
+    }
+
+    @Test
     fun aTabRootLinkSelectsItsTab() = runVglsUiTest {
         setWindowSize(width = WIDE_WIDTH, height = WINDOW_HEIGHT, reportToApp = true)
         assertExistsWhenShown("VGLeadSheets")

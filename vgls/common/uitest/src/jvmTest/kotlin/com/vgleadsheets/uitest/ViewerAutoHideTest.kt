@@ -3,7 +3,6 @@ package com.vgleadsheets.uitest
 import com.vgleadsheets.model.Part
 import com.vgleadsheets.model.Song
 import com.vgleadsheets.timers.TimerScale
-import com.vgleadsheets.uitest.harness.createTestAppGraph
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -52,33 +51,17 @@ class ViewerAutoHideTest {
     }
 
     @Test
-    fun aColdDeepLinkAutoHidesTheBarsAndRecordsThePlay() {
-        val graph = createTestAppGraph()
-        val (game, seed) = runBlocking { graph.vglsApi.getDigest() }
-            .games
-            .flatMap { game -> game.songs.map { game to it } }
-            .first { (_, song) -> song.pageCount >= 2 }
-
-        runVglsUiTest(
-            graph = graph,
-            launchLink = "vgleadsheets://songs/viewer/${seed.id}/0",
-        ) {
-            awaitRoute("songs/viewer/${seed.id}/0")
-            val song = songWith { it.id == seed.id }
-
-            awaitViewer(song, page = 0)
-
-            awaitChromeHidden()
-            awaitSongPlayRecorded(song)
-        }
+    fun aColdDeepLinkAutoHidesTheBarsAndRecordsThePlay() = runLaunchedViewerTest(page = 0) { song ->
+        awaitChromeHidden()
+        awaitSongPlayRecorded(song)
     }
 
     @Test
     fun aSetlistEntryAutoHidesTheBarsAndRecordsItsPlayAcrossEntries() = runVglsUiTest {
         val (first, second) = distinctSongs(2).map { withPages(it, count = 2) }
-        val setlist = saveSetlist(first, second)
+        val (setlistId, _) = saveSetlistWithEntries(first, second)
 
-        openSetlist(setlist, first)
+        openSetlist(setlistId)
         readEntry(first)
         awaitChromeHidden()
         awaitSongPlayRecorded(first)
@@ -96,12 +79,11 @@ class ViewerAutoHideTest {
     }
 
     @Test
-    fun backBeforeTheBarsTimerFiresLeavesTheBarsShown() = runVglsUiTest(
-        graph = createTestAppGraph(timerScale = TimerScale.of(SLOW_TIMER_FACTOR)),
-    ) {
-        val song = twoPageSong()
-        navigateToViewer(song, page = 0)
-        awaitRoute("songs/viewer/${song.id}/0")
+    fun backBeforeTheBarsTimerFiresLeavesTheBarsShown() = runLaunchedViewerTest(
+        page = 0,
+        timerScale = TimerScale.of(SLOW_TIMER_FACTOR),
+        awaitSheet = false,
+    ) { song ->
         awaitViewerPageShown(song, page = 0)
 
         goBack()
@@ -112,12 +94,11 @@ class ViewerAutoHideTest {
     }
 
     @Test
-    fun leavingByTabStopsTheTimerAndTheNextViewerAutoHidesAgain() = runVglsUiTest(
-        graph = createTestAppGraph(timerScale = TimerScale.of(SLOW_TIMER_FACTOR)),
-    ) {
-        val song = twoPageSong()
-        navigateToViewer(song, page = 0)
-        awaitRoute("songs/viewer/${song.id}/0")
+    fun leavingByTabStopsTheTimerAndTheNextViewerAutoHidesAgain() = runLaunchedViewerTest(
+        page = 0,
+        timerScale = TimerScale.of(SLOW_TIMER_FACTOR),
+        awaitSheet = false,
+    ) { song ->
         awaitViewerPageShown(song, page = 0)
 
         clickWhenShown("Browse")
@@ -127,7 +108,9 @@ class ViewerAutoHideTest {
 
         clickWhenShown("Home")
         awaitRoute("home")
-        openViewer(song, page = 0)
+        assertTrue(openLink("vgleadsheets://songs/viewer/${song.id}/0"))
+        awaitRoute("songs/viewer/${song.id}/0")
+        awaitViewer(song, page = 0)
 
         awaitChromeHidden()
     }

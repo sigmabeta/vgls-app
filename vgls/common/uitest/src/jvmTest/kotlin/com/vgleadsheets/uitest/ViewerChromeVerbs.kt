@@ -7,9 +7,44 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
 import com.vgleadsheets.model.Song
 import com.vgleadsheets.nav.SystemUiVisibility
+import com.vgleadsheets.network.model.ApiSong
+import com.vgleadsheets.timers.TimerScale
+import com.vgleadsheets.uitest.harness.TestAppGraph
+import com.vgleadsheets.uitest.harness.createTestAppGraph
+import com.vgleadsheets.uitest.harness.harnessTimerScale
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.assertEquals
+
+/**
+ * Runs [block] on the viewer opened straight from an app link to the fake catalogue's first two-Page
+ * Song on 0-based [page]. It waits for the route, resolves the Song, and unless [awaitSheet] is false
+ * waits for the Sheet to show [landsOn], which is [page] unless the link points past it. A spec that
+ * checks a failed Sheet, or waits only for the Page, sets [awaitSheet] to false. [setUp] runs on the
+ * graph before the shell opens and gets the linked fake Song; [timerScale] sizes the graph's timers.
+ */
+fun runLaunchedViewerTest(
+    page: Int,
+    landsOn: Int = page,
+    timerScale: TimerScale = harnessTimerScale(),
+    setUp: TestAppGraph.(seed: ApiSong) -> Unit = {},
+    awaitSheet: Boolean = true,
+    block: VglsUiTest.(song: Song) -> Unit,
+) {
+    val graph = createTestAppGraph(timerScale = timerScale)
+    val seed = graph.fakeSongs().first { it.pageCount == 2 }
+    val route = "songs/viewer/${seed.id}/$page"
+    runVglsUiTest(
+        graph = graph,
+        setUp = { setUp(seed) },
+        launchLink = "vgleadsheets://$route",
+    ) {
+        awaitRoute(route)
+        val song = songWith { it.id == seed.id }
+        if (awaitSheet) awaitViewer(song, landsOn)
+        block(song)
+    }
+}
 
 /** Waits until [song]'s 0-based [page] shows, without waiting for the app bars to hide. */
 fun VglsUiTest.awaitViewerPageShown(song: Song, page: Int) {

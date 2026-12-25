@@ -4,7 +4,6 @@ import com.vgleadsheets.model.Song
 import com.vgleadsheets.model.setlist.SetlistEntry
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import net.sigmabeta.sage.components.IconNameCaptionListModel
 import net.sigmabeta.sage.components.ImageNameCaptionListModel
 
 /**
@@ -28,12 +27,6 @@ fun VglsUiTest.saveSetlistWithEntries(vararg songs: Song): Pair<Long, List<Setli
     val id = graph.setlistRepository.createSetlist { "Setlist $it" }
     songs.forEach { graph.setlistRepository.addEntry(id, it.id) }
     id to graph.setlistRepository.getEntries(id).first()
-}
-
-/** Saves a new Setlist holding [songs] in that order, as the musician would build it, and returns its name. */
-fun VglsUiTest.saveSetlist(vararg songs: Song): String = runBlocking {
-    val id = saveSetlistWithEntries(*songs).first
-    checkNotNull(graph.setlistRepository.getSetlist(id).first()).name
 }
 
 /**
@@ -60,26 +53,6 @@ fun VglsUiTest.withPageCounts(
 /** Selects the alternate Sheet for [song], as its detail screen's alternate action does. */
 fun VglsUiTest.selectAlternate(song: Song) = runBlocking {
     if (!graph.songRepository.isAlternateSelected(song.id).first()) graph.songRepository.toggleAlternate(song.id)
-}
-
-/**
- * Opens the Setlists index through Browse's link, which every window width has: the navigation
- * rail's Setlists tab exists only on a wide window.
- *
- * Goes through the UI as a user does; [openSetlists] goes straight to the route.
- */
-fun VglsUiTest.openSetlistsFromBrowse() {
-    clickWhenShown("Browse")
-    clickBrowseLink("Setlists")
-    waitForContent("New Setlist")
-}
-
-/** Opens the Setlists index, then the Setlist called [name], and waits for its entries. */
-fun VglsUiTest.openSetlist(name: String, firstEntry: Song) {
-    openSetlists()
-    waitForContent(name)
-    clickItem<IconNameCaptionListModel>(name)
-    waitForContent(firstEntry.name)
 }
 
 /** On the Setlist screen: taps [song]'s entry and waits for the reader to show its Page 1. */

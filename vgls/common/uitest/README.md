@@ -9,21 +9,24 @@ in both places.
 
 ## Contents
 
-- `VglsUiTest.kt`: `runVglsUiTest { … }` and the VGLS verbs (`clickWhenShown`, `clickBrowseLink`,
-  `clickContentDescription`, `assertExistsWhenShown`). Its `launchLink` hands a deep link to the
-  navigation ViewModel before the shell opens, as a cold start does. The catalogue arrives off the
-  Compose clock, so the verbs that act on or assert loaded content wait for it first (10 s at most).
-  When the test ends, the ViewModels are cleared and the graph's app scope is cancelled.
-- `ViewerChromeVerbs.kt`: the viewer's shared verbs for waiting on the app bars and recorded play
-  (`awaitViewerPageShown`, `awaitChromeHidden`, `assertChromeShown`, `awaitSongPlayRecorded`).
+- `VglsUiTest.kt`: `runVglsUiTest(launchLink = …) { … }` and the VGLS verbs (`clickWhenShown`,
+  `clickBrowseLink`, `clickContentDescription`, `assertExistsWhenShown`, `awaitRoute`, `openLink`,
+  `openSongDetail`, `openViewer`). Its `launchLink` hands a `vgleadsheets://…` link to the navigation
+  ViewModel before the shell opens, as a cold start does; `fakeDigest()` and `fakeSongs()` read the
+  fake API's seeded catalogue for a link that names an id. The catalogue arrives off the Compose
+  clock, so the verbs that act on or assert loaded content wait for it first (10 s at most). When the
+  test ends, the ViewModels are cleared and the graph's app scope is cancelled.
+- `ViewerChromeVerbs.kt`: `runLaunchedViewerTest` for the viewer specs' shared launch link and wait,
+  and the viewer's shared verbs for waiting on the app bars and recorded play (`awaitViewerPageShown`,
+  `awaitChromeHidden`, `assertChromeShown`, `awaitSongPlayRecorded`).
 - `TestWindow.kt`: the window the shell is hosted in, and `setWindowSize(width, height)`, which resizes
   it so a spec can turn the app between portrait and landscape. It fills the scene until a spec sets a
   size; `openViewer`/`awaitViewer` measure "fills the window" against it.
-- `SetlistVerbs.kt`: building a Setlist straight through the repository, reaching the Setlists index
-  through Browse, opening a Setlist by name, and reading an entry. The viewer's verbs (Turns and
-  other keys, swipes, zoom, where a Page is, the strip's accessibility actions) are in
-  `VglsUiTest.kt`; a repeated Song's Pages share their descriptions, so they ask whether any Page so
-  described is in view.
+- `SetlistVerbs.kt`: selecting distinct Songs, building a Setlist straight through the repository,
+  rewriting a Song's Page counts or alternate, and tapping an entry to open the reader. The viewer's
+  verbs (Turns and other keys, swipes, zoom, where a Page is, the strip's accessibility actions) are
+  in `VglsUiTest.kt`; a repeated Song's Pages share their descriptions, so they ask whether any Page
+  so described is in view.
 - `harness/TestAppGraph.kt`: the Metro graph. It holds what the apps' graphs hold, with fakes where
   those would leave the test: `FakeVglsApi` over the seeded `FakeModelGenerator` (the apps' seed, so
   the catalogue has the names the specs use), an event bus that can hold off hiding the app bars
@@ -51,22 +54,30 @@ in both places.
   `VglsUiTest` records as it is created), and checking that a section header is on screen whole.
 - `SetlistDownloadVerbs.kt`: the Download Setlist specs' verbs (seeding and editing Setlists, the
   network switch, catalog refreshes, holding and counting downloads, waiting for a Song's kept Sheets
-  to be current, putting Sheets on the device
-  without keeping a Setlist, removing one entry, opening the index). A spec that checks nothing more
-  downloads waits for the upkeep's next settled pass (`awaitUpkeepSettled`), never for a fixed time.
+  to be current, putting Sheets on the device without keeping a Setlist, removing one entry, opening
+  a Setlist or the Setlists index by app link). A spec that checks nothing more downloads waits for
+  the upkeep's next settled pass (`awaitUpkeepSettled`), never for a fixed time.
 - `src/jvmTest/desktop` (desktop only, not mirrored): in-memory databases on the bundled SQLite driver,
   and Coil's desktop platform context.
 - `src/androidDeviceTest` (device only): the instrumentation's target `Context`, and in-memory
   databases in place of `AndroidDatabaseModule`'s on-disk ones.
 - The specs: `HomeScreenTest` (a section that reports late still shows at Home's top) and
-  `HomeOpeningTopTest` (Home's state, as its sections report, drawn by SAGE's list), then one per screen
-  reached from Home (`SmokeTest`, `BrowseScreenTest`, `SearchScreenTest`,
-  `MenuScreenTest`, the list and detail screens, Favorites, the Setlist screens and reader, the
-  offline screens, `TelemetryTest` for what real use sends to a (mock) Telemetry collector and that none of the
-  user's own text is in it, `SetlistReadinessScreenTest` for readiness on the Setlist screen and index, and
-  `SetlistSheetUpdateScreenTest` for a kept Sheet's update reaching the reader only off screen,
-  `ViewerAutoHideTest` for the viewer's bars and recorded play through real routes, Back before the
-  timer fires and leaving by tab).
+  `HomeOpeningTopTest` (Home's state, as its sections report, drawn by SAGE's list). Screen specs
+  launch straight to the screen under test from a `vgleadsheets://…` link (`BrowseScreenTest`,
+  `SearchScreenTest`, `MenuScreenTest`, the list and detail screens, Favorites, the offline
+  screens, and `ViewerScreenTest`), waiting for the target's route first.
+  `SetlistsScreenTest` keeps the Browse and rail click paths and opens the index by link for its
+  creating cases. `SetlistEntriesScreenTest` and `SetlistEditScreenTest` open the Setlists index
+  by link (or Song detail for creating one from the picker), then create or open their Setlist and
+  tap into edit mode; edit mode has no link of its own. `ShellNavigationTest` keeps the click
+  paths: tabs, Browse's links, the menu, list rows and the back stack. Specs that seed catalogue or
+  Setlist data first open their target screen by link once the data exists: the Setlist download,
+  readiness, retention and sheet update specs, and
+  `SetlistReaderScreenTest`/`SetlistStripScreenTest`, which then tap a Setlist entry to open the
+  reader because the reader is not linkable. `TelemetryTest` covers what real use sends to a
+  (mock) Telemetry collector and that none of the user's own text is in it; `ViewerAutoHideTest`
+  covers the viewer's bars and recorded play through links, the viewer opened inside the running
+  app, a Setlist entry, Back before the timer fires and leaving by tab.
 
 ## Running it
 
