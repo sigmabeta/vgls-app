@@ -16,8 +16,9 @@ in both places.
   fake API's seeded catalogue for a link that names an id. The catalogue arrives off the Compose
   clock, so the verbs that act on or assert loaded content wait for it first (10 s at most). When the
   test ends, the ViewModels are cleared and the graph's app scope is cancelled.
-- `ViewerChromeVerbs.kt`: the viewer's shared verbs for waiting on the app bars and recorded play
-  (`awaitViewerPageShown`, `awaitChromeHidden`, `assertChromeShown`, `awaitSongPlayRecorded`).
+- `ViewerChromeVerbs.kt`: `runLaunchedViewerTest` for the viewer specs' shared launch link and wait,
+  and the viewer's shared verbs for waiting on the app bars and recorded play (`awaitViewerPageShown`,
+  `awaitChromeHidden`, `assertChromeShown`, `awaitSongPlayRecorded`).
 - `TestWindow.kt`: the window the shell is hosted in, and `setWindowSize(width, height)`, which resizes
   it so a spec can turn the app between portrait and landscape. It fills the scene until a spec sets a
   size; `openViewer`/`awaitViewer` measure "fills the window" against it.
@@ -63,16 +64,20 @@ in both places.
 - The specs: `HomeScreenTest` (a section that reports late still shows at Home's top) and
   `HomeOpeningTopTest` (Home's state, as its sections report, drawn by SAGE's list). Screen specs
   launch straight to the screen under test from a `vgleadsheets://…` link (`BrowseScreenTest`,
-  `SearchScreenTest`, `MenuScreenTest`, the list and detail screens, Favorites, the Setlists index,
-  the Setlist entries and edit screens, the offline screens, and `ViewerScreenTest`), waiting for
-  the target's route first. `ShellNavigationTest` keeps the click paths: tabs, Browse's links, the
-  menu, list rows and the back stack. Specs that seed catalogue or Setlist data first open their
-  target screen by link once the data exists: the Setlist download, readiness, retention and sheet
-  update specs, and `SetlistReaderScreenTest`/`SetlistStripScreenTest`, which then tap a Setlist
-  entry to open the reader because the reader is not linkable. `TelemetryTest` covers what real use
-  sends to a (mock) Telemetry collector and that none of the user's own text is in it;
-  `ViewerAutoHideTest` covers the viewer's bars and recorded play through links and real routes,
-  Back before the timer fires and leaving by tab.
+  `SearchScreenTest`, `MenuScreenTest`, the list and detail screens, Favorites, the offline
+  screens, and `ViewerScreenTest`), waiting for the target's route first.
+  `SetlistsScreenTest` keeps the Browse and rail click paths and opens the index by link for its
+  creating cases. `SetlistEntriesScreenTest` and `SetlistEditScreenTest` open the Setlists index
+  by link (or Song detail for creating one from the picker), then create or open their Setlist and
+  tap into edit mode; edit mode has no link of its own. `ShellNavigationTest` keeps the click
+  paths: tabs, Browse's links, the menu, list rows and the back stack. Specs that seed catalogue or
+  Setlist data first open their target screen by link once the data exists: the Setlist download,
+  readiness, retention and sheet update specs, and
+  `SetlistReaderScreenTest`/`SetlistStripScreenTest`, which then tap a Setlist entry to open the
+  reader because the reader is not linkable. `TelemetryTest` covers what real use sends to a
+  (mock) Telemetry collector and that none of the user's own text is in it; `ViewerAutoHideTest`
+  covers the viewer's bars and recorded play through links, the viewer opened inside the running
+  app, a Setlist entry, Back before the timer fires and leaving by tab.
 
 ## Running it
 

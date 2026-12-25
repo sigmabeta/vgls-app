@@ -2,7 +2,6 @@ package com.vgleadsheets.uitest
 
 import com.vgleadsheets.model.Part
 import com.vgleadsheets.model.Song
-import com.vgleadsheets.uitest.harness.createTestAppGraph
 import kotlin.test.Test
 
 /**
@@ -13,70 +12,37 @@ import kotlin.test.Test
 class ViewerScreenTest {
     private fun VglsUiTest.twoPageSong(): Song = songWith { it.pageCount(Part.C.apiId, false) == 2 }
 
-    /** Waits for the viewer a launch link opened, and returns its Song. */
-    private fun VglsUiTest.awaitLaunchedViewer(
-        songId: Long,
-        page: Int,
-        landsOn: Int = page,
-    ): Song {
-        awaitRoute("songs/viewer/$songId/$page")
-        val song = songWith { it.id == songId }
-        awaitViewer(song, landsOn)
-        return song
+    @Test
+    fun opensOnTheRequestedPage() = runLaunchedViewerTest(page = 1) { song ->
+        assertPageFullyVisible(song, page = 1)
+        assertPageNotFullyVisible(song, page = 0)
     }
 
     @Test
-    fun opensOnTheRequestedPage() {
-        val graph = createTestAppGraph()
-        val seed = graph.fakeSongs().first { it.pageCount == 2 }
-        runVglsUiTest(graph = graph, launchLink = "vgleadsheets://songs/viewer/${seed.id}/1") {
-            val song = awaitLaunchedViewer(seed.id, page = 1)
-
-            assertPageFullyVisible(song, page = 1)
-            assertPageNotFullyVisible(song, page = 0)
-        }
+    fun aLinkPastTheLastPageOpensAndRecordsTheLastPage() = runLaunchedViewerTest(
+        page = 5,
+        landsOn = 1,
+    ) { song ->
+        assertPageFullyVisible(song, page = 1)
+        assertViewerFocusedPage(1)
     }
 
     @Test
-    fun aLinkPastTheLastPageOpensAndRecordsTheLastPage() {
-        val graph = createTestAppGraph()
-        val seed = graph.fakeSongs().first { it.pageCount == 2 }
-        runVglsUiTest(graph = graph, launchLink = "vgleadsheets://songs/viewer/${seed.id}/5") {
-            val song = awaitLaunchedViewer(seed.id, page = 5, landsOn = 1)
+    fun arrowKeysTurnThePage() = runLaunchedViewerTest(page = 0) { song ->
+        pressViewerKey(ViewerKey.RIGHT)
+        assertPageFullyVisible(song, page = 1)
 
-            assertPageFullyVisible(song, page = 1)
-            assertViewerFocusedPage(1)
-        }
+        pressViewerKey(ViewerKey.LEFT)
+        assertPageFullyVisible(song, page = 0)
     }
 
     @Test
-    fun arrowKeysTurnThePage() {
-        val graph = createTestAppGraph()
-        val seed = graph.fakeSongs().first { it.pageCount == 2 }
-        runVglsUiTest(graph = graph, launchLink = "vgleadsheets://songs/viewer/${seed.id}/0") {
-            val song = awaitLaunchedViewer(seed.id, page = 0)
+    fun theButtonsTurnThePage() = runLaunchedViewerTest(page = 0) { song ->
+        clickViewerButton(ViewerButton.NEXT)
+        assertPageFullyVisible(song, page = 1)
 
-            pressViewerKey(ViewerKey.RIGHT)
-            assertPageFullyVisible(song, page = 1)
-
-            pressViewerKey(ViewerKey.LEFT)
-            assertPageFullyVisible(song, page = 0)
-        }
-    }
-
-    @Test
-    fun theButtonsTurnThePage() {
-        val graph = createTestAppGraph()
-        val seed = graph.fakeSongs().first { it.pageCount == 2 }
-        runVglsUiTest(graph = graph, launchLink = "vgleadsheets://songs/viewer/${seed.id}/0") {
-            val song = awaitLaunchedViewer(seed.id, page = 0)
-
-            clickViewerButton(ViewerButton.NEXT)
-            assertPageFullyVisible(song, page = 1)
-
-            clickViewerButton(ViewerButton.PREVIOUS)
-            assertPageFullyVisible(song, page = 0)
-        }
+        clickViewerButton(ViewerButton.PREVIOUS)
+        assertPageFullyVisible(song, page = 0)
     }
 
     @Test
@@ -92,118 +58,80 @@ class ViewerScreenTest {
     }
 
     @Test
-    fun theButtonsAreDisabledAtTheEnds() {
-        val graph = createTestAppGraph()
-        val seed = graph.fakeSongs().first { it.pageCount == 2 }
-        runVglsUiTest(graph = graph, launchLink = "vgleadsheets://songs/viewer/${seed.id}/0") {
-            val song = awaitLaunchedViewer(seed.id, page = 0)
+    fun theButtonsAreDisabledAtTheEnds() = runLaunchedViewerTest(page = 0) { song ->
+        assertViewerButtonEnabled(ViewerButton.PREVIOUS, enabled = false)
+        assertViewerButtonEnabled(ViewerButton.NEXT, enabled = true)
 
-            assertViewerButtonEnabled(ViewerButton.PREVIOUS, enabled = false)
-            assertViewerButtonEnabled(ViewerButton.NEXT, enabled = true)
-
-            pressViewerKey(ViewerKey.RIGHT)
-            assertPageFullyVisible(song, page = 1)
-            assertViewerButtonEnabled(ViewerButton.PREVIOUS, enabled = true)
-            assertViewerButtonEnabled(ViewerButton.NEXT, enabled = false)
-        }
+        pressViewerKey(ViewerKey.RIGHT)
+        assertPageFullyVisible(song, page = 1)
+        assertViewerButtonEnabled(ViewerButton.PREVIOUS, enabled = true)
+        assertViewerButtonEnabled(ViewerButton.NEXT, enabled = false)
     }
 
     @Test
-    fun draggingAcrossAButtonScrollsTheStrip() {
-        val graph = createTestAppGraph()
-        val seed = graph.fakeSongs().first { it.pageCount == 2 }
-        runVglsUiTest(graph = graph, launchLink = "vgleadsheets://songs/viewer/${seed.id}/1") {
-            awaitLaunchedViewer(seed.id, page = 1)
+    fun draggingAcrossAButtonScrollsTheStrip() = runLaunchedViewerTest(page = 1) {
+        dragAcrossViewerButton(ViewerButton.PREVIOUS)
 
-            dragAcrossViewerButton(ViewerButton.PREVIOUS)
-
-            assertViewerFocusedPage(0)
-        }
+        assertViewerFocusedPage(0)
     }
 
     @Test
-    fun aKeyWhileZoomedOnlyResetsTheZoom() {
-        val graph = createTestAppGraph()
-        val seed = graph.fakeSongs().first { it.pageCount == 2 }
-        runVglsUiTest(graph = graph, launchLink = "vgleadsheets://songs/viewer/${seed.id}/0") {
-            val song = awaitLaunchedViewer(seed.id, page = 0)
+    fun aKeyWhileZoomedOnlyResetsTheZoom() = runLaunchedViewerTest(page = 0) { song ->
+        zoomViewerIn()
+        assertViewerButtonsShown(shown = false)
 
-            zoomViewerIn()
-            assertViewerButtonsShown(shown = false)
+        pressViewerKey(ViewerKey.RIGHT)
 
-            pressViewerKey(ViewerKey.RIGHT)
-
-            assertViewerButtonsShown(shown = true)
-            assertViewerFocusedPage(0)
-            assertPageFullyVisible(song, page = 0)
-        }
+        assertViewerButtonsShown(shown = true)
+        assertViewerFocusedPage(0)
+        assertPageFullyVisible(song, page = 0)
     }
 
     @Test
-    fun aSheetWithNoLyricsShowsTheBanner() {
-        val graph = createTestAppGraph()
-        val seed = graph.fakeSongs().first { it.pageCount == 2 }
-        runVglsUiTest(graph = graph, launchLink = "vgleadsheets://songs/viewer/${seed.id}/0") {
-            awaitRoute("songs/viewer/${seed.id}/0")
-            val song = withoutLyrics(songWith { it.id == seed.id })
-            selectPart(Part.VOCAL)
+    fun aSheetWithNoLyricsShowsTheBanner() = runLaunchedViewerTest(
+        page = 0,
+        awaitSheet = false,
+    ) { seed ->
+        val song = withoutLyrics(seed)
+        selectPart(Part.VOCAL)
 
-            awaitViewer(song, page = 0)
-            assertExistsWhenShown(NO_LYRICS)
-        }
+        awaitViewer(song, page = 0)
+        assertExistsWhenShown(NO_LYRICS)
     }
 
     @Test
-    fun theFocusedPageIsRecordedInTheViewerState() {
-        val graph = createTestAppGraph()
-        val seed = graph.fakeSongs().first { it.pageCount == 2 }
-        runVglsUiTest(graph = graph, launchLink = "vgleadsheets://songs/viewer/${seed.id}/1") {
-            val song = awaitLaunchedViewer(seed.id, page = 1)
-            assertViewerFocusedPage(1)
+    fun theFocusedPageIsRecordedInTheViewerState() = runLaunchedViewerTest(page = 1) { song ->
+        assertViewerFocusedPage(1)
 
-            clickViewerButton(ViewerButton.PREVIOUS)
+        clickViewerButton(ViewerButton.PREVIOUS)
 
-            assertPageFullyVisible(song, page = 0)
-            assertViewerFocusedPage(0)
-        }
+        assertPageFullyVisible(song, page = 0)
+        assertViewerFocusedPage(0)
     }
 
     @Test
-    fun aSheetThatFailsToOpenCanBeTappedToTryAgain() {
-        val graph = createTestAppGraph()
-        val seed = graph.fakeSongs().first { it.pageCount == 2 }
-        runVglsUiTest(
-            graph = graph,
-            setUp = { sheetDecoderSource.failNextOpens(count = 1) },
-            launchLink = "vgleadsheets://songs/viewer/${seed.id}/0",
-        ) {
-            awaitRoute("songs/viewer/${seed.id}/0")
-            val song = songWith { it.id == seed.id }
+    fun aSheetThatFailsToOpenCanBeTappedToTryAgain() = runLaunchedViewerTest(
+        page = 0,
+        setUp = { sheetDecoderSource.failNextOpens(count = 1) },
+        awaitSheet = false,
+    ) { song ->
+        assertExistsWhenShown(SHEET_NOT_LOADED)
+        clickWhenShown(SHEET_NOT_LOADED)
 
-            assertExistsWhenShown(SHEET_NOT_LOADED)
-            clickWhenShown(SHEET_NOT_LOADED)
-
-            assertPageFullyVisible(song, page = 0)
-        }
+        assertPageFullyVisible(song, page = 0)
     }
 
     @Test
-    fun aSheetWhoseDocumentHasNoPagesShowsTheOpenErrorWithRetry() {
-        val graph = createTestAppGraph()
-        val seed = graph.fakeSongs().first { it.pageCount == 2 }
-        runVglsUiTest(
-            graph = graph,
-            setUp = {
-                sheetDecoderSource.readFromStore()
-                sheetServer.pages[seed.filename] = 0
-            },
-            launchLink = "vgleadsheets://songs/viewer/${seed.id}/0",
-        ) {
-            awaitRoute("songs/viewer/${seed.id}/0")
-
-            assertExistsWhenShown(SHEET_NOT_LOADED)
-            assertExistsWhenShown(RETRY)
-        }
+    fun aSheetWhoseDocumentHasNoPagesShowsTheOpenErrorWithRetry() = runLaunchedViewerTest(
+        page = 0,
+        setUp = { seed ->
+            sheetDecoderSource.readFromStore()
+            sheetServer.pages[seed.filename] = 0
+        },
+        awaitSheet = false,
+    ) {
+        assertExistsWhenShown(SHEET_NOT_LOADED)
+        assertExistsWhenShown(RETRY)
     }
 
     private companion object {

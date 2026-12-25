@@ -6,7 +6,7 @@ import kotlinx.coroutines.runBlocking
 import net.sigmabeta.sage.components.IconNameCaptionListModel
 import kotlin.test.Test
 
-/** The Setlists index, reached from Browse and the wide navigation rail, and creating Setlists. */
+/** The Setlists index, reached from Browse, the wide navigation rail or an app link, and creating Setlists. */
 class SetlistsScreenTest {
     @Test
     fun browseLinkOpensTheEmptySetlists() = runVglsUiTest {
