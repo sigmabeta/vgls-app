@@ -2,12 +2,11 @@ package com.vgleadsheets.uitest
 
 import kotlin.test.Test
 
-/** The Browse tab opens the Browse screen and its links. */
+/** The Browse screen, opened straight from an app link, shows its links. */
 class BrowseScreenTest {
     @Test
-    fun browseScreen_doesntCrash() = runVglsUiTest {
-        assertExistsWhenShown("VGLeadSheets")
-        clickWhenShown("Browse")
+    fun browseScreen_doesntCrash() = runVglsUiTest(launchLink = "vgleadsheets://browse") {
+        awaitRoute("browse")
         assertExistsWhenShown("All Sheets")
     }
 }

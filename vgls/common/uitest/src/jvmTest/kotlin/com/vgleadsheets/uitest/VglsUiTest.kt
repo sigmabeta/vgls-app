@@ -47,6 +47,8 @@ import com.vgleadsheets.model.Part
 import com.vgleadsheets.model.Song
 import com.vgleadsheets.nav.Destination
 import com.vgleadsheets.nav.NavViewModel
+import com.vgleadsheets.network.model.ApiDigest
+import com.vgleadsheets.network.model.ApiSong
 import com.vgleadsheets.pdf.LocalSheetDecoderSource
 import com.vgleadsheets.remaster.home.HomeViewModel
 import com.vgleadsheets.ui.viewer.ViewerTags
@@ -105,6 +107,12 @@ fun runVglsUiTest(
         graph.coroutineScope.cancel()
     }
 }
+
+/** The fake API's seeded catalogue, for a spec whose launch link names a catalogue id. */
+fun TestAppGraph.fakeDigest(): ApiDigest = runBlocking { vglsApi.getDigest() }
+
+/** Every Song in the fake API's seeded catalogue, in the order the fake API serves it. */
+fun TestAppGraph.fakeSongs(): List<ApiSong> = fakeDigest().games.flatMap { it.songs }
 
 /**
  * The VGLS verbs over SAGE's [SageUiTest]. The catalogue arrives off the Compose clock (the fake API
