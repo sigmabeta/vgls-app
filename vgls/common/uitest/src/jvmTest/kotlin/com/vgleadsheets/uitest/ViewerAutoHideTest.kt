@@ -19,23 +19,33 @@ class ViewerAutoHideTest {
     private fun VglsUiTest.twoPageSong(): Song = songWith { it.pageCount(Part.C.apiId, false) == 2 }
 
     @Test
-    fun aLoneSheetAutoHidesTheBarsAndRecordsThePlay() = runVglsUiTest {
-        val song = twoPageSong()
+    fun aLoneSheetAutoHidesTheBarsAndRecordsThePlay() {
+        val graph = createTestAppGraph()
+        val seed = graph.fakeSongs().first { it.pageCount == 2 }
+        runVglsUiTest(graph = graph, launchLink = "vgleadsheets://songs/viewer/${seed.id}/0") {
+            awaitRoute("songs/viewer/${seed.id}/0")
+            val song = songWith { it.id == seed.id }
 
-        openViewer(song, page = 0)
+            awaitViewer(song, page = 0)
 
-        awaitChromeHidden()
-        awaitSongPlayRecorded(song)
+            awaitChromeHidden()
+            awaitSongPlayRecorded(song)
+        }
     }
 
     @Test
-    fun aLoneSheetOpenedOnAnotherPageAutoHidesTheBarsAndRecordsThePlay() = runVglsUiTest {
-        val song = twoPageSong()
+    fun aLoneSheetOpenedOnAnotherPageAutoHidesTheBarsAndRecordsThePlay() {
+        val graph = createTestAppGraph()
+        val seed = graph.fakeSongs().first { it.pageCount == 2 }
+        runVglsUiTest(graph = graph, launchLink = "vgleadsheets://songs/viewer/${seed.id}/1") {
+            awaitRoute("songs/viewer/${seed.id}/1")
+            val song = songWith { it.id == seed.id }
 
-        openViewer(song, page = 1)
+            awaitViewer(song, page = 1)
 
-        awaitChromeHidden()
-        awaitSongPlayRecorded(song)
+            awaitChromeHidden()
+            awaitSongPlayRecorded(song)
+        }
     }
 
     @Test
@@ -76,9 +86,9 @@ class ViewerAutoHideTest {
     @Test
     fun aSetlistEntryAutoHidesTheBarsAndRecordsItsPlayAcrossEntries() = runVglsUiTest {
         val (first, second) = distinctSongs(2).map { withPages(it, count = 2) }
-        val setlist = saveSetlist(first, second)
+        val (setlistId, _) = saveSetlistWithEntries(first, second)
 
-        openSetlist(setlist, first)
+        openSetlist(setlistId)
         readEntry(first)
         awaitChromeHidden()
         awaitSongPlayRecorded(first)
@@ -96,40 +106,44 @@ class ViewerAutoHideTest {
     }
 
     @Test
-    fun backBeforeTheBarsTimerFiresLeavesTheBarsShown() = runVglsUiTest(
-        graph = createTestAppGraph(timerScale = TimerScale.of(SLOW_TIMER_FACTOR)),
-    ) {
-        val song = twoPageSong()
-        navigateToViewer(song, page = 0)
-        awaitRoute("songs/viewer/${song.id}/0")
-        awaitViewerPageShown(song, page = 0)
+    fun backBeforeTheBarsTimerFiresLeavesTheBarsShown() {
+        val graph = createTestAppGraph(timerScale = TimerScale.of(SLOW_TIMER_FACTOR))
+        val seed = graph.fakeSongs().first { it.pageCount == 2 }
+        runVglsUiTest(graph = graph, launchLink = "vgleadsheets://songs/viewer/${seed.id}/0") {
+            awaitRoute("songs/viewer/${seed.id}/0")
+            val song = songWith { it.id == seed.id }
+            awaitViewerPageShown(song, page = 0)
 
-        goBack()
-        awaitRoute("home")
+            goBack()
+            awaitRoute("home")
 
-        runBlocking { delay(PAST_SLOW_TIMER) }
-        assertChromeShown()
+            runBlocking { delay(PAST_SLOW_TIMER) }
+            assertChromeShown()
+        }
     }
 
     @Test
-    fun leavingByTabStopsTheTimerAndTheNextViewerAutoHidesAgain() = runVglsUiTest(
-        graph = createTestAppGraph(timerScale = TimerScale.of(SLOW_TIMER_FACTOR)),
-    ) {
-        val song = twoPageSong()
-        navigateToViewer(song, page = 0)
-        awaitRoute("songs/viewer/${song.id}/0")
-        awaitViewerPageShown(song, page = 0)
+    fun leavingByTabStopsTheTimerAndTheNextViewerAutoHidesAgain() {
+        val graph = createTestAppGraph(timerScale = TimerScale.of(SLOW_TIMER_FACTOR))
+        val seed = graph.fakeSongs().first { it.pageCount == 2 }
+        runVglsUiTest(graph = graph, launchLink = "vgleadsheets://songs/viewer/${seed.id}/0") {
+            awaitRoute("songs/viewer/${seed.id}/0")
+            val song = songWith { it.id == seed.id }
+            awaitViewerPageShown(song, page = 0)
 
-        clickWhenShown("Browse")
-        awaitRoute("browse")
-        runBlocking { delay(PAST_SLOW_TIMER) }
-        assertChromeShown()
+            clickWhenShown("Browse")
+            awaitRoute("browse")
+            runBlocking { delay(PAST_SLOW_TIMER) }
+            assertChromeShown()
 
-        clickWhenShown("Home")
-        awaitRoute("home")
-        openViewer(song, page = 0)
+            clickWhenShown("Home")
+            awaitRoute("home")
+            assertTrue(openLink("vgleadsheets://songs/viewer/${seed.id}/0"))
+            awaitRoute("songs/viewer/${seed.id}/0")
+            awaitViewer(song, page = 0)
 
-        awaitChromeHidden()
+            awaitChromeHidden()
+        }
     }
 
     private companion object {

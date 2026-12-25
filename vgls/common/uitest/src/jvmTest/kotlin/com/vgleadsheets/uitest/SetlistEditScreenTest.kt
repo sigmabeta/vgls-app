@@ -7,7 +7,8 @@ import kotlin.test.Test
 /** Edit mode on a Setlist: renaming, and deleting the whole list, in place. */
 class SetlistEditScreenTest {
     @Test
-    fun editModeOffersDoneRenameAndDeleteAndDoneReturnsToViewing() = runVglsUiTest {
+    fun editModeOffersDoneRenameAndDeleteAndDoneReturnsToViewing() = runVglsUiTest(launchLink = "vgleadsheets://setlists") {
+        awaitRoute("setlists")
         openEmptySetlist()
 
         clickCta(EDIT)
@@ -20,7 +21,8 @@ class SetlistEditScreenTest {
     }
 
     @Test
-    fun renameStartsBlankForAnUntouchedDefaultAndSavesTheTypedName() = runVglsUiTest {
+    fun renameStartsBlankForAnUntouchedDefaultAndSavesTheTypedName() = runVglsUiTest(launchLink = "vgleadsheets://setlists") {
+        awaitRoute("setlists")
         openEmptySetlist()
 
         clickCta(EDIT)
@@ -39,7 +41,8 @@ class SetlistEditScreenTest {
     }
 
     @Test
-    fun renameStartsWithTheCurrentNameOnceTheSetlistHasOne() = runVglsUiTest {
+    fun renameStartsWithTheCurrentNameOnceTheSetlistHasOne() = runVglsUiTest(launchLink = "vgleadsheets://setlists") {
+        awaitRoute("setlists")
         openEmptySetlist()
         renameTo(RENAMED)
 
@@ -50,7 +53,8 @@ class SetlistEditScreenTest {
     }
 
     @Test
-    fun cancellingARenameKeepsTheOldName() = runVglsUiTest {
+    fun cancellingARenameKeepsTheOldName() = runVglsUiTest(launchLink = "vgleadsheets://setlists") {
+        awaitRoute("setlists")
         openEmptySetlist()
 
         clickCta(EDIT)
@@ -64,7 +68,8 @@ class SetlistEditScreenTest {
     }
 
     @Test
-    fun openingTheDeleteConfirmationClosesTheRenameFieldAndViceVersa() = runVglsUiTest {
+    fun openingTheDeleteConfirmationClosesTheRenameFieldAndViceVersa() = runVglsUiTest(launchLink = "vgleadsheets://setlists") {
+        awaitRoute("setlists")
         openEmptySetlist()
 
         clickCta(EDIT)
@@ -81,7 +86,8 @@ class SetlistEditScreenTest {
     }
 
     @Test
-    fun cancellingTheDeleteKeepsTheSetlist() = runVglsUiTest {
+    fun cancellingTheDeleteKeepsTheSetlist() = runVglsUiTest(launchLink = "vgleadsheets://setlists") {
+        awaitRoute("setlists")
         openEmptySetlist()
 
         clickCta(EDIT)
@@ -99,7 +105,8 @@ class SetlistEditScreenTest {
     }
 
     @Test
-    fun confirmingTheDeleteReturnsToTheIndexWithoutTheSetlistButLeavesSiblings() = runVglsUiTest {
+    fun confirmingTheDeleteReturnsToTheIndexWithoutTheSetlistButLeavesSiblings() = runVglsUiTest(launchLink = "vgleadsheets://setlists") {
+        awaitRoute("setlists")
         openEmptySetlist()
         clickContentDescription(GO_BACK)
         waitForContent(NEW_SETLIST)
@@ -122,7 +129,10 @@ class SetlistEditScreenTest {
     }
 
     @Test
-    fun draggingAnEntryDownReordersTheRunningOrderAndItSticks() = runVglsUiTest {
+    fun draggingAnEntryDownReordersTheRunningOrderAndItSticks() = runVglsUiTest(
+        launchLink = "vgleadsheets://setlists",
+    ) {
+        awaitRoute("setlists")
         val songs = threeDistinctSongs()
         openSetlistWith(*songs.toTypedArray())
 
@@ -141,7 +151,10 @@ class SetlistEditScreenTest {
     }
 
     @Test
-    fun swipingOneOccurrenceRemovesOnlyThatEntryAndItSticks() = runVglsUiTest {
+    fun swipingOneOccurrenceRemovesOnlyThatEntryAndItSticks() = runVglsUiTest(
+        launchLink = "vgleadsheets://setlists",
+    ) {
+        awaitRoute("setlists")
         val song = songWith { it.id > 0 }
         val other = songWith { it.id > 0 && it.name != song.name }
         openSetlistWith(song, other, song)
@@ -163,7 +176,10 @@ class SetlistEditScreenTest {
     }
 
     @Test
-    fun draggingAnUnknownEntryReordersItAndItSticks() = runVglsUiTest {
+    fun draggingAnUnknownEntryReordersItAndItSticks() = runVglsUiTest(
+        launchLink = "vgleadsheets://setlists",
+    ) {
+        awaitRoute("setlists")
         val songs = threeDistinctSongs()
         openSetlistWith(*songs.toTypedArray())
         songs.forEach { waitForContent(it.name) }
@@ -185,7 +201,10 @@ class SetlistEditScreenTest {
     }
 
     @Test
-    fun swipingAnUnknownEntryRemovesOnlyItAndItSticks() = runVglsUiTest {
+    fun swipingAnUnknownEntryRemovesOnlyItAndItSticks() = runVglsUiTest(
+        launchLink = "vgleadsheets://setlists",
+    ) {
+        awaitRoute("setlists")
         val songs = threeDistinctSongs()
         openSetlistWith(*songs.toTypedArray())
         songs.forEach { waitForContent(it.name) }
@@ -219,8 +238,7 @@ class SetlistEditScreenTest {
 
     /** From the Setlists index: creates a Setlist holding [songs] in order, and opens it. */
     private fun VglsUiTest.openSetlistWith(vararg songs: Song) {
-        waitForContent(APP_NAME)
-        openSetlistsFromBrowse()
+        waitForContent(NEW_SETLIST)
         clickCta(NEW_SETLIST)
         waitForContent(DEFAULT_NAME)
         clickContentDescription(GO_BACK)
@@ -229,7 +247,7 @@ class SetlistEditScreenTest {
             openSongDetail(song)
             addToSetlist(DEFAULT_NAME)
         }
-        openSetlistsFromBrowse()
+        openSetlists()
         waitForContent(DEFAULT_NAME)
         clickItem<IconNameCaptionListModel>(DEFAULT_NAME)
         waitForContent(EDIT)
@@ -246,8 +264,7 @@ class SetlistEditScreenTest {
 
     /** From the Setlists index: creates an empty Setlist called [name] and opens it. */
     private fun VglsUiTest.openEmptySetlist(name: String = DEFAULT_NAME) {
-        waitForContent(APP_NAME)
-        openSetlistsFromBrowse()
+        waitForContent(NEW_SETLIST)
         clickCta(NEW_SETLIST)
         waitForContent(name)
         clickContentDescription(GO_BACK)
@@ -268,7 +285,6 @@ class SetlistEditScreenTest {
     }
 
     private companion object {
-        const val APP_NAME = "VGLeadSheets"
         const val NEW_SETLIST = "New Setlist"
         const val DEFAULT_NAME = "Setlist 1"
         const val SIBLING_NAME = "Setlist 2"

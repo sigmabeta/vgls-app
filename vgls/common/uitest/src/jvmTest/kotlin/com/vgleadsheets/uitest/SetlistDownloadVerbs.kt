@@ -7,7 +7,6 @@ import com.vgleadsheets.model.Song
 import com.vgleadsheets.nav.Destination
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import net.sigmabeta.sage.appcomm.SageEvent
 
 /*
  * The verbs of the Download Setlist specs: seeding Setlists, the network switch, and the fake PDF
@@ -88,15 +87,13 @@ internal fun VglsUiTest.refreshCatalog() = runBlocking {
     check(graph.dbUpdater.refresh().first()) { "The catalog refresh did not complete." }
 }
 
-/** Opens the Setlist's screen by its route and waits for its offline section. */
+/** Opens the Setlist's screen by its app link and waits for its offline section. */
 @OptIn(ExperimentalTestApi::class)
 internal fun VglsUiTest.openSetlist(setlistId: Long) {
     waitForContent("Home")
-    ui.runOnUiThread {
-        graph.eventDispatcher.sendEvent(
-            SageEvent.NavigateTo(Destination.SETLIST_DETAIL.forId(setlistId), source = "uitest"),
-        )
-    }
+    val route = Destination.SETLIST_DETAIL.forId(setlistId)
+    check(openLink("vgleadsheets://$route")) { "The link was not known: $route" }
+    awaitRoute(route)
     ui.waitUntil(timeoutMillis = WAIT_MS) {
         listOf(SetlistDownloadText.DOWNLOAD, SetlistDownloadText.STOP).any { label ->
             ui.onAllNodes(hasText(label), useUnmergedTree = true)
@@ -105,17 +102,13 @@ internal fun VglsUiTest.openSetlist(setlistId: Long) {
     }
 }
 
-/**
- * Opens the Setlists index by its route and waits for it.
- *
- * Goes straight to the route; [openSetlistsFromBrowse] goes through the UI as a user does.
- */
+/** Opens the Setlists index by its app link and waits for it. */
 @OptIn(ExperimentalTestApi::class)
 internal fun VglsUiTest.openSetlists() {
     waitForContent("Home")
-    ui.runOnUiThread {
-        graph.eventDispatcher.sendEvent(SageEvent.NavigateTo(Destination.SETLISTS.noArgs(), source = "uitest"))
-    }
+    val route = Destination.SETLISTS.noArgs()
+    check(openLink("vgleadsheets://$route")) { "The link was not known: $route" }
+    awaitRoute(route)
     waitForContent("New Setlist")
 }
 
