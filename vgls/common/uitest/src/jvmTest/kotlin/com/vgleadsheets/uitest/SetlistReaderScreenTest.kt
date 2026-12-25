@@ -27,7 +27,11 @@ class SetlistReaderScreenTest {
         return Triple(withPages(first, count = 2), withPages(middle, count = 3), withPages(last, count = 2))
     }
 
-    private fun VglsUiTest.openSetlistOf(vararg songs: Song) = openSetlist(saveSetlist(*songs), songs.first())
+    private fun VglsUiTest.openSetlistOf(vararg songs: Song) {
+        val (setlistId, _) = saveSetlistWithEntries(*songs)
+        openSetlist(setlistId)
+        waitForContent(songs.first().name)
+    }
 
     /**
      * Waits until the only node showing [text] is shown and records where it is, then starts hiding

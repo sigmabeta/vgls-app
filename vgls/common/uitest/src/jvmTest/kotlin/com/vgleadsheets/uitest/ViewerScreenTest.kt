@@ -13,30 +13,22 @@ class ViewerScreenTest {
     private fun VglsUiTest.twoPageSong(): Song = songWith { it.pageCount(Part.C.apiId, false) == 2 }
 
     @Test
-    fun opensOnTheRequestedPage() = runVglsUiTest {
-        val song = twoPageSong()
-
-        openViewer(song, page = 1)
-
+    fun opensOnTheRequestedPage() = runLaunchedViewerTest(page = 1) { song ->
         assertPageFullyVisible(song, page = 1)
         assertPageNotFullyVisible(song, page = 0)
     }
 
     @Test
-    fun aLinkPastTheLastPageOpensAndRecordsTheLastPage() = runVglsUiTest {
-        val song = twoPageSong()
-
-        openViewer(song, page = 5, landsOn = 1)
-
+    fun aLinkPastTheLastPageOpensAndRecordsTheLastPage() = runLaunchedViewerTest(
+        page = 5,
+        landsOn = 1,
+    ) { song ->
         assertPageFullyVisible(song, page = 1)
         assertViewerFocusedPage(1)
     }
 
     @Test
-    fun arrowKeysTurnThePage() = runVglsUiTest {
-        val song = twoPageSong()
-        openViewer(song, page = 0)
-
+    fun arrowKeysTurnThePage() = runLaunchedViewerTest(page = 0) { song ->
         pressViewerKey(ViewerKey.RIGHT)
         assertPageFullyVisible(song, page = 1)
 
@@ -45,10 +37,7 @@ class ViewerScreenTest {
     }
 
     @Test
-    fun theButtonsTurnThePage() = runVglsUiTest {
-        val song = twoPageSong()
-        openViewer(song, page = 0)
-
+    fun theButtonsTurnThePage() = runLaunchedViewerTest(page = 0) { song ->
         clickViewerButton(ViewerButton.NEXT)
         assertPageFullyVisible(song, page = 1)
 
@@ -69,10 +58,7 @@ class ViewerScreenTest {
     }
 
     @Test
-    fun theButtonsAreDisabledAtTheEnds() = runVglsUiTest {
-        val song = twoPageSong()
-
-        openViewer(song, page = 0)
+    fun theButtonsAreDisabledAtTheEnds() = runLaunchedViewerTest(page = 0) { song ->
         assertViewerButtonEnabled(ViewerButton.PREVIOUS, enabled = false)
         assertViewerButtonEnabled(ViewerButton.NEXT, enabled = true)
 
@@ -83,20 +69,14 @@ class ViewerScreenTest {
     }
 
     @Test
-    fun draggingAcrossAButtonScrollsTheStrip() = runVglsUiTest {
-        val song = twoPageSong()
-        openViewer(song, page = 1)
-
+    fun draggingAcrossAButtonScrollsTheStrip() = runLaunchedViewerTest(page = 1) {
         dragAcrossViewerButton(ViewerButton.PREVIOUS)
 
         assertViewerFocusedPage(0)
     }
 
     @Test
-    fun aKeyWhileZoomedOnlyResetsTheZoom() = runVglsUiTest {
-        val song = twoPageSong()
-        openViewer(song, page = 0)
-
+    fun aKeyWhileZoomedOnlyResetsTheZoom() = runLaunchedViewerTest(page = 0) { song ->
         zoomViewerIn()
         assertViewerButtonsShown(shown = false)
 
@@ -108,19 +88,19 @@ class ViewerScreenTest {
     }
 
     @Test
-    fun aSheetWithNoLyricsShowsTheBanner() = runVglsUiTest {
-        val song = withoutLyrics(twoPageSong())
+    fun aSheetWithNoLyricsShowsTheBanner() = runLaunchedViewerTest(
+        page = 0,
+        awaitSheet = false,
+    ) { seed ->
+        val song = withoutLyrics(seed)
         selectPart(Part.VOCAL)
 
-        openViewer(song, page = 0)
-
+        awaitViewer(song, page = 0)
         assertExistsWhenShown(NO_LYRICS)
     }
 
     @Test
-    fun theFocusedPageIsRecordedInTheViewerState() = runVglsUiTest {
-        val song = twoPageSong()
-        openViewer(song, page = 1)
+    fun theFocusedPageIsRecordedInTheViewerState() = runLaunchedViewerTest(page = 1) { song ->
         assertViewerFocusedPage(1)
 
         clickViewerButton(ViewerButton.PREVIOUS)
@@ -130,11 +110,11 @@ class ViewerScreenTest {
     }
 
     @Test
-    fun aSheetThatFailsToOpenCanBeTappedToTryAgain() = runVglsUiTest {
-        val song = twoPageSong()
-        failNextSheetOpens()
-
-        navigateToViewer(song, page = 0)
+    fun aSheetThatFailsToOpenCanBeTappedToTryAgain() = runLaunchedViewerTest(
+        page = 0,
+        setUp = { sheetDecoderSource.failNextOpens(count = 1) },
+        awaitSheet = false,
+    ) { song ->
         assertExistsWhenShown(SHEET_NOT_LOADED)
         clickWhenShown(SHEET_NOT_LOADED)
 
@@ -142,13 +122,14 @@ class ViewerScreenTest {
     }
 
     @Test
-    fun aSheetWhoseDocumentHasNoPagesShowsTheOpenErrorWithRetry() = runVglsUiTest {
-        graph.sheetDecoderSource.readFromStore()
-        val song = twoPageSong()
-        graph.sheetServer.pages[song.filename] = 0
-
-        navigateToViewer(song, page = 0)
-
+    fun aSheetWhoseDocumentHasNoPagesShowsTheOpenErrorWithRetry() = runLaunchedViewerTest(
+        page = 0,
+        setUp = { seed ->
+            sheetDecoderSource.readFromStore()
+            sheetServer.pages[seed.filename] = 0
+        },
+        awaitSheet = false,
+    ) {
         assertExistsWhenShown(SHEET_NOT_LOADED)
         assertExistsWhenShown(RETRY)
     }

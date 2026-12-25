@@ -1,5 +1,6 @@
 package com.vgleadsheets.uitest
 
+import com.vgleadsheets.nav.Destination
 import com.vgleadsheets.uitest.SetlistDownloadText.DOWNLOAD
 import com.vgleadsheets.uitest.SetlistDownloadText.READY
 import kotlin.test.Test
@@ -50,7 +51,9 @@ class SetlistRetentionScreenTest {
         setOnline(false)
 
         // A link to the catalog's last Page lands on the copy's.
-        routeToViewer(song, page = 1)
+        val route = Destination.SONG_VIEWER.forTwoArgs(song.id, 1L)
+        check(openLink("vgleadsheets://$route")) { "The link was not known: $route" }
+        awaitRoute(route)
         assertPageFullyVisible(song, page = 0)
         assertViewerFocusedPage(0)
     }

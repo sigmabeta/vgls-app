@@ -1,5 +1,6 @@
 package com.vgleadsheets.uitest
 
+import com.vgleadsheets.uitest.harness.createTestAppGraph
 import net.sigmabeta.sage.components.IconNameCaptionListModel
 import net.sigmabeta.sage.components.ImageNameCaptionListModel
 import kotlin.test.Test
@@ -10,58 +11,69 @@ import kotlin.test.Test
  */
 class SetlistEntriesScreenTest {
     @Test
-    fun addToSetlistAppendsToAnExistingSetlistAndReturnsToTheSong() = runVglsUiTest {
+    fun addToSetlistAppendsToAnExistingSetlistAndReturnsToTheSong() = runVglsUiTest(
+        launchLink = "vgleadsheets://setlists",
+    ) {
+        awaitRoute("setlists")
         val song = songWith { it.id > 0 }
-        openSetlistsFromBrowse()
         newSetlist("Setlist 1")
         openSongDetail(song)
 
         addToExistingSetlist("Setlist 1")
 
-        openSetlistsFromBrowse()
+        openSetlists()
         waitForContent("Setlist 1")
         clickItem<IconNameCaptionListModel>("Setlist 1")
         assertImageNameCaptionItemDisplayed(song.name, song.gameName)
     }
 
     @Test
-    fun addToSetlistCanCreateASetlistWhoseFirstEntryIsTheSong() = runVglsUiTest {
-        val song = songWith { it.id > 0 }
-        openSongDetail(song)
+    fun addToSetlistCanCreateASetlistWhoseFirstEntryIsTheSong() {
+        val graph = createTestAppGraph()
+        val seed = graph.fakeSongs().first { it.id > 0 }
+        runVglsUiTest(graph = graph, launchLink = "vgleadsheets://songs/${seed.id}") {
+            awaitRoute("songs/${seed.id}")
+            val song = songWith { it.id == seed.id }
+            waitForContent(ADD_TO_SETLIST)
 
-        clickCta(ADD_TO_SETLIST)
-        clickCta("New Setlist")
-        waitForContentGone("New Setlist")
-        waitForContent(ADD_TO_SETLIST)
-        assertCtaDisplayed(ADD_TO_SETLIST)
+            clickCta(ADD_TO_SETLIST)
+            clickCta("New Setlist")
+            waitForContentGone("New Setlist")
+            waitForContent(ADD_TO_SETLIST)
+            assertCtaDisplayed(ADD_TO_SETLIST)
 
-        openSetlistsFromBrowse()
-        waitForContent("Setlist 1")
-        assertIconNameCaptionItemDisplayed("Setlist 1")
-        clickItem<IconNameCaptionListModel>("Setlist 1")
-        assertImageNameCaptionItemDisplayed(song.name, song.gameName)
+            openSetlists()
+            waitForContent("Setlist 1")
+            assertIconNameCaptionItemDisplayed("Setlist 1")
+            clickItem<IconNameCaptionListModel>("Setlist 1")
+            assertImageNameCaptionItemDisplayed(song.name, song.gameName)
+        }
     }
 
     @Test
-    fun theSameSongCanBeAddedTwiceWithIndependentEntries() = runVglsUiTest {
+    fun theSameSongCanBeAddedTwiceWithIndependentEntries() = runVglsUiTest(
+        launchLink = "vgleadsheets://setlists",
+    ) {
+        awaitRoute("setlists")
         val song = songWith { it.id > 0 }
-        openSetlistsFromBrowse()
         newSetlist("Setlist 1")
         openSongDetail(song)
 
         addToExistingSetlist("Setlist 1")
         addToExistingSetlist("Setlist 1")
 
-        openSetlistsFromBrowse()
+        openSetlists()
         waitForContent("Setlist 1")
         clickItem<IconNameCaptionListModel>("Setlist 1")
         assertDisplayedTimes(song.name, 2)
     }
 
     @Test
-    fun thePickerListsTheMostRecentlyUpdatedSetlistFirst() = runVglsUiTest {
+    fun thePickerListsTheMostRecentlyUpdatedSetlistFirst() = runVglsUiTest(
+        launchLink = "vgleadsheets://setlists",
+    ) {
+        awaitRoute("setlists")
         val song = songWith { it.id > 0 }
-        openSetlistsFromBrowse()
         newSetlist("Setlist 1")
         newSetlist("Setlist 2")
         openSongDetail(song)
@@ -78,14 +90,14 @@ class SetlistEntriesScreenTest {
     }
 
     @Test
-    fun tappingAnEntryOpensTheReader() = runVglsUiTest {
+    fun tappingAnEntryOpensTheReader() = runVglsUiTest(launchLink = "vgleadsheets://setlists") {
+        awaitRoute("setlists")
         val song = songWith { it.id > 0 }
-        openSetlistsFromBrowse()
         newSetlist("Setlist 1")
         openSongDetail(song)
         addToExistingSetlist("Setlist 1")
 
-        openSetlistsFromBrowse()
+        openSetlists()
         waitForContent("Setlist 1")
         clickItem<IconNameCaptionListModel>("Setlist 1")
         clickItem<ImageNameCaptionListModel>(song.name)
@@ -94,24 +106,31 @@ class SetlistEntriesScreenTest {
     }
 
     @Test
-    fun anEntryWhoseSongLeftTheCatalogueReadsAsUnknownSong() = runVglsUiTest {
+    fun anEntryWhoseSongLeftTheCatalogueReadsAsUnknownSong() = runVglsUiTest(
+        launchLink = "vgleadsheets://setlists",
+    ) {
+        awaitRoute("setlists")
         val song = songWith { it.id > 0 }
-        openSetlistsFromBrowse()
         newSetlist("Setlist 1")
         openSongDetail(song)
         addToExistingSetlist("Setlist 1")
         forgetSong(song)
 
-        openSetlistsFromBrowse()
+        openSetlists()
         waitForContent("Setlist 1")
         clickItem<IconNameCaptionListModel>("Setlist 1")
         assertImageNameCaptionItemDisplayed(UNKNOWN_SONG)
     }
 
     @Test
-    fun anUnknownEntryStaysInItsPlaceBetweenTheEntriesAroundIt() = runVglsUiTest {
+    fun anUnknownEntryStaysInItsPlaceBetweenTheEntriesAroundIt() = runVglsUiTest(
+        launchLink = "vgleadsheets://setlists",
+    ) {
+        awaitRoute("setlists")
         val (first, dropped, last) = distinctSongs(3)
-        openSetlist(saveSetlist(first, dropped, last), first)
+        val (setlistId, _) = saveSetlistWithEntries(first, dropped, last)
+        openSetlist(setlistId)
+        waitForContent(first.name)
 
         forgetSong(dropped)
 
@@ -119,10 +138,15 @@ class SetlistEntriesScreenTest {
     }
 
     @Test
-    fun aRefreshThatDropsASongTurnsItsEntryUnknownWhileTheSetlistIsOpen() = runVglsUiTest {
+    fun aRefreshThatDropsASongTurnsItsEntryUnknownWhileTheSetlistIsOpen() = runVglsUiTest(
+        launchLink = "vgleadsheets://setlists",
+    ) {
+        awaitRoute("setlists")
         val first = songWith { it.id > 0 }
         val second = songWith { it.id > 0 && it.name != first.name }
-        openSetlist(saveSetlist(first, second), first)
+        val (setlistId, _) = saveSetlistWithEntries(first, second)
+        openSetlist(setlistId)
+        waitForContent(first.name)
 
         forgetSong(first)
         waitForContent(UNKNOWN_SONG)
@@ -136,6 +160,7 @@ class SetlistEntriesScreenTest {
 
     /** On the Setlists index: creates the next Setlist (its expected [name]) and comes back. */
     private fun VglsUiTest.newSetlist(name: String) {
+        waitForContent("New Setlist")
         clickCta("New Setlist")
         waitForContent(name)
         clickContentDescription("Go back")

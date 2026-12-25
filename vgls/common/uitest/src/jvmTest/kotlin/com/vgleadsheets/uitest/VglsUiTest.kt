@@ -47,6 +47,8 @@ import com.vgleadsheets.model.Part
 import com.vgleadsheets.model.Song
 import com.vgleadsheets.nav.Destination
 import com.vgleadsheets.nav.NavViewModel
+import com.vgleadsheets.network.model.ApiDigest
+import com.vgleadsheets.network.model.ApiSong
 import com.vgleadsheets.pdf.LocalSheetDecoderSource
 import com.vgleadsheets.remaster.home.HomeViewModel
 import com.vgleadsheets.ui.viewer.ViewerTags
@@ -79,9 +81,8 @@ import net.sigmabeta.sage.testing.uitest.runSageUiTest
  * cancelled, so no catalogue sync or Home module work outlives its test.
  *
  * ```
- * runVglsUiTest {
- *     click("Browse")
- *     clickBrowseLink("By Composer")
+ * runVglsUiTest(launchLink = "vgleadsheets://composers") {
+ *     awaitRoute("composers")
  *     assertExistsWhenShown("Alona Franco")
  * }
  * ```
@@ -105,6 +106,12 @@ fun runVglsUiTest(
         graph.coroutineScope.cancel()
     }
 }
+
+/** The fake API's seeded catalogue, for a spec whose launch link names a catalogue id. */
+fun TestAppGraph.fakeDigest(): ApiDigest = runBlocking { vglsApi.getDigest() }
+
+/** Every Song in the fake API's seeded catalogue, in the order the fake API serves it. */
+fun TestAppGraph.fakeSongs(): List<ApiSong> = fakeDigest().games.flatMap { it.songs }
 
 /**
  * The VGLS verbs over SAGE's [SageUiTest]. The catalogue arrives off the Compose clock (the fake API
@@ -302,11 +309,15 @@ class VglsUiTest internal constructor(
     }
 
     /**
-     * Opens the viewer on [song]'s 0-based [page] by its route, as a Deep link does, and waits for the
-     * Sheet to show [landsOn], which is [page] unless the link points past the Sheet.
+     * Opens the viewer on [song]'s 0-based [page] by its app link, as a deep link does, and waits for
+     * the Sheet to show [landsOn], which is [page] unless the link points past the Sheet. For a spec
+     * that adjusted the catalogue after launch, so the viewer cannot be the launch link.
      */
     fun openViewer(song: Song, page: Int, landsOn: Int = page) {
-        navigateToViewer(song, page)
+        waitForContent(NAV_HOME_LABEL)
+        val route = Destination.SONG_VIEWER.forTwoArgs(song.id, page.toLong())
+        check(openLink("vgleadsheets://$route")) { "The link was not known: $route" }
+        awaitRoute(route)
         awaitViewer(song, landsOn)
     }
 
@@ -390,24 +401,9 @@ class VglsUiTest internal constructor(
     /** The most Sheets the viewer has had open at once since [resetOpenSheetCount]. */
     val mostSheetsOpenAtOnce: Int get() = graph.sheetDecoderSource.mostOpenAtOnce
 
-    /** Navigates to the viewer on [song]'s 0-based [page] by its route, without waiting for the Sheet. */
-    fun navigateToViewer(song: Song, page: Int) {
-        waitForContent(APP_NAME)
-        routeToViewer(song, page)
-    }
-
-    /** Follows the route to the viewer on [song]'s 0-based [page] from whatever screen is open. */
-    fun routeToViewer(song: Song, page: Int) {
-        compose.runOnUiThread {
-            graph.eventDispatcher.sendEvent(
-                SageEvent.NavigateTo(Destination.SONG_VIEWER.forTwoArgs(song.id, page.toLong()), source = "uitest"),
-            )
-        }
-    }
-
     /**
-     * Opens the reader on the Setlist [setlistId]'s entry [entryId] by its route, as a link does,
-     * without waiting for the Sheet.
+     * Opens the reader on the Setlist [setlistId]'s entry [entryId] by its route (the reader is not
+     * linkable), without waiting for the Sheet.
      */
     fun navigateToSetlistReader(setlistId: Long, entryId: Long) {
         waitForContent(APP_NAME)
@@ -422,18 +418,16 @@ class VglsUiTest internal constructor(
     }
 
     /**
-     * Opens [song]'s detail screen by its route, as a deep link does, and waits for it. The navigation
-     * lands off the Compose clock, and another Song's detail screen may be up until it does, so this
-     * waits for the navigator to reach [song]'s screen before waiting for its Add-to-Setlist action.
+     * Opens [song]'s detail screen by its app link, as a deep link does, and waits for it. The
+     * navigation lands off the Compose clock, and another Song's detail screen may be up until it
+     * does, so this waits for the navigator to reach [song]'s screen before waiting for its
+     * Add-to-Setlist action.
      */
     fun openSongDetail(song: Song) {
         waitForContent(NAV_HOME_LABEL)
         val route = Destination.SONG_DETAIL.forId(song.id)
-        compose.runOnUiThread {
-            graph.eventDispatcher.sendEvent(SageEvent.NavigateTo(route, source = "uitest"))
-        }
-        eventually("$route is open") { currentRoute == route }
-        compose.waitForIdle()
+        check(openLink("vgleadsheets://$route")) { "The link was not known: $route" }
+        awaitRoute(route)
         waitForContent(ADD_TO_SETLIST)
     }
 
