@@ -97,14 +97,14 @@ jobs:
       # Every module's JVM unit tests (root `hostTest` aggregates them); Paparazzi has its own job.
       - name: Run host tests
         run: ./gradlew hostTest --continue --build-cache --no-daemon --max-workers=4
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: host-test-reports
           path: '**/build/reports/tests/**'
       # A failed UI spec writes its screenshot and semantics dump here; without this a red run is
       # undiagnosable.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: host-test-failures
@@ -123,7 +123,7 @@ jobs:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
       - name: Verify Paparazzi snapshots
         run: ./gradlew :vgls:android:ui:previews:real:verifyPaparazziDebug --continue --build-cache --no-daemon --max-workers=2
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: paparazzi-diffs
@@ -144,7 +144,7 @@ jobs:
       # no secrets.
       - name: Android lint (release)
         run: ./gradlew :apps:android:lintRelease --build-cache --no-daemon --max-workers=4
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: android-lint-report
@@ -174,7 +174,7 @@ jobs:
           # What the app shows as its branch, as in build-dist.yml.
           VGLS_BUILD_BRANCH: ${{ github.ref_name }}
         run: ./gradlew :apps:android:assembleDebug :apps:android:compileBenchmarkKotlin :benchmark:compileBenchmarkKotlin deviceTestCompile --build-cache --no-daemon --max-workers=4
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: debug-apk
           path: apps/android/build/outputs/apk/debug/*.apk
