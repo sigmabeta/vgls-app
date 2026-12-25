@@ -81,9 +81,8 @@ import net.sigmabeta.sage.testing.uitest.runSageUiTest
  * cancelled, so no catalogue sync or Home module work outlives its test.
  *
  * ```
- * runVglsUiTest {
- *     click("Browse")
- *     clickBrowseLink("By Composer")
+ * runVglsUiTest(launchLink = "vgleadsheets://composers") {
+ *     awaitRoute("composers")
  *     assertExistsWhenShown("Alona Franco")
  * }
  * ```
@@ -403,8 +402,8 @@ class VglsUiTest internal constructor(
     val mostSheetsOpenAtOnce: Int get() = graph.sheetDecoderSource.mostOpenAtOnce
 
     /**
-     * Opens the reader on the Setlist [setlistId]'s entry [entryId] by its route, as a link does,
-     * without waiting for the Sheet.
+     * Opens the reader on the Setlist [setlistId]'s entry [entryId] by its route (the reader is not
+     * linkable), without waiting for the Sheet.
      */
     fun navigateToSetlistReader(setlistId: Long, entryId: Long) {
         waitForContent(APP_NAME)

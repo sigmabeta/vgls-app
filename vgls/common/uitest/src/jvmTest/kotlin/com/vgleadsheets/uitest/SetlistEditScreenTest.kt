@@ -7,7 +7,9 @@ import kotlin.test.Test
 /** Edit mode on a Setlist: renaming, and deleting the whole list, in place. */
 class SetlistEditScreenTest {
     @Test
-    fun editModeOffersDoneRenameAndDeleteAndDoneReturnsToViewing() = runVglsUiTest(launchLink = "vgleadsheets://setlists") {
+    fun editModeOffersDoneRenameAndDeleteAndDoneReturnsToViewing() = runVglsUiTest(
+        launchLink = "vgleadsheets://setlists",
+    ) {
         awaitRoute("setlists")
         openEmptySetlist()
 
@@ -21,7 +23,9 @@ class SetlistEditScreenTest {
     }
 
     @Test
-    fun renameStartsBlankForAnUntouchedDefaultAndSavesTheTypedName() = runVglsUiTest(launchLink = "vgleadsheets://setlists") {
+    fun renameStartsBlankForAnUntouchedDefaultAndSavesTheTypedName() = runVglsUiTest(
+        launchLink = "vgleadsheets://setlists",
+    ) {
         awaitRoute("setlists")
         openEmptySetlist()
 
@@ -68,7 +72,9 @@ class SetlistEditScreenTest {
     }
 
     @Test
-    fun openingTheDeleteConfirmationClosesTheRenameFieldAndViceVersa() = runVglsUiTest(launchLink = "vgleadsheets://setlists") {
+    fun openingTheDeleteConfirmationClosesTheRenameFieldAndViceVersa() = runVglsUiTest(
+        launchLink = "vgleadsheets://setlists",
+    ) {
         awaitRoute("setlists")
         openEmptySetlist()
 
@@ -105,7 +111,9 @@ class SetlistEditScreenTest {
     }
 
     @Test
-    fun confirmingTheDeleteReturnsToTheIndexWithoutTheSetlistButLeavesSiblings() = runVglsUiTest(launchLink = "vgleadsheets://setlists") {
+    fun confirmingTheDeleteReturnsToTheIndexWithoutTheSetlistButLeavesSiblings() = runVglsUiTest(
+        launchLink = "vgleadsheets://setlists",
+    ) {
         awaitRoute("setlists")
         openEmptySetlist()
         clickContentDescription(GO_BACK)
