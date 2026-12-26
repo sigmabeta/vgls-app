@@ -80,9 +80,8 @@ in both places.
   `SetlistStripTurningTest`, `SetlistStripLayoutTest`, `SetlistStripFailuresTest`), which then tap a
   Setlist entry to open the reader because the reader is not linkable. `TelemetryTest` covers what
   real use sends to a (mock) Telemetry collector and that none of the user's own text is in it;
-  `ViewerAutoHideTest`
-  covers the viewer's bars and recorded play through links, the viewer opened inside the running
-  app, a Setlist entry, Back before the timer fires and leaving by tab.
+  `ViewerAutoHideTest` covers the viewer's bars and recorded play through links, the viewer opened
+  inside the running app, a Setlist entry, Back before the timer fires and leaving by tab.
 
 ## Running it
 
@@ -90,14 +89,29 @@ in both places.
 ./gradlew :vgls:common:uitest:jvmTest                      # desktop; also part of hostTest
 ./gradlew :vgls:common:uitest:jvmTest -Pvgls.uitest.timerScale=0.04   # desktop with scaled timers
 ./gradlew :vgls:common:uitest:assembleAndroidDeviceTest    # builds the device test APK
-./gradlew :vgls:common:uitest:connectedAndroidDeviceTest   # on a device (scaled timers by default); -Psage.uitest.actionDelayMs=1500 to watch
+./gradlew :vgls:common:uitest:connectedAndroidDeviceTest   # on a device (scaled timers by default)
 ./gradlew deviceTestCompile                                # compiles every module's device-test classes
 ```
 
-To split a quick device check over two phones, pass the Android runner's sharding arguments:
-`-Pandroid.testInstrumentationRunnerArguments.numShards=2 -Pandroid.testInstrumentationRunnerArguments.shardIndex=0`
-on one phone and `.shardIndex=1` on the other. Each spec then runs on only one phone, so full runs
-per phone are still needed before landing.
+To watch a device run with real timers, so the bars stay up long enough to see, pass
+`-Pvgls.uitest.timerScale=1.0 -Psage.uitest.actionDelayMs=1500`.
+
+`connectedAndroidDeviceTest` runs on every attached phone, so to split a quick device check over two
+phones, name each phone with `ANDROID_SERIAL` and pass `--no-daemon`: a reused Gradle daemon can
+keep an earlier `ANDROID_SERIAL`. Pass the Android runner's sharding arguments,
+`-Pandroid.testInstrumentationRunnerArguments.numShards=2` with `.shardIndex=0` for one shard and
+`.shardIndex=1` for the other:
+
+```sh
+ANDROID_SERIAL=<serial> ./gradlew --no-daemon :vgls:common:uitest:connectedAndroidDeviceTest \
+  -Pandroid.testInstrumentationRunnerArguments.numShards=2 \
+  -Pandroid.testInstrumentationRunnerArguments.shardIndex=0
+ANDROID_SERIAL=<other-serial> ./gradlew --no-daemon :vgls:common:uitest:connectedAndroidDeviceTest \
+  -Pandroid.testInstrumentationRunnerArguments.numShards=2 \
+  -Pandroid.testInstrumentationRunnerArguments.shardIndex=1
+```
+
+Each spec then runs on only one phone, so full runs per phone are still needed before landing.
 
 `deviceTestCompile` (part of `scripts/ci/verify.sh` and CI) compiles the `androidDeviceTest` tree of
 every module applying `sage.compose.uitest`, without a device. Test dependencies of a mirrored spec
@@ -108,17 +122,16 @@ available per module as `<module>:compileAndroidDeviceTest` / `:assembleAndroidD
 ### Timer scale
 
 `-Pvgls.uitest.timerScale=<factor>` scales the app's real-time UI timers for the UI specs. On the
-desktop JVM, unset means 1.0; on a device, unset means 0.04, because device runs repeat the specs the
-desktop already runs with real timers. An explicit property wins in both places, so
-`-Pvgls.uitest.timerScale=1.0` gives a phone real timers. The value reaches the desktop JVM as the
-`vgls.uitest.timerScale` system property and a device run as the instrumentation argument of the same
-name. `TestAppGraph` binds the scaled
-`:vgls:common:timers:api` `TimerScale` for the ViewModels and provides it as `LocalTimerScale` for the
-composables, so the viewer's bars-hide/buttons/history delays, Search's debounce/history/debug delays,
-the Sheet resize debounce and the Setlist upkeep's retry delay all scale together. `scripts/ci/verify.sh`
-(`ui-scaled`) runs the specs a second time with the factor at `0.04`; CI does not run the scaled
-pass. The viewer's 1.5 s bars-hide becomes 60 ms, so timing races surface locally as they do on a
-slow runner.
+desktop JVM, unset means 1.0; on a device, unset means 0.04 through Gradle, because device runs
+repeat the specs the desktop already runs with real timers. An explicit property wins in both
+places, so `-Pvgls.uitest.timerScale=1.0` gives a phone real timers. The value reaches the desktop
+JVM as the `vgls.uitest.timerScale` system property and a device run as the instrumentation argument
+of the same name. `TestAppGraph` binds the scaled `:vgls:common:timers:api` `TimerScale` for the
+ViewModels and provides it as `LocalTimerScale` for the composables, so the viewer's
+bars-hide/buttons/history delays, Search's debounce/history/debug delays, the Sheet resize debounce
+and the Setlist upkeep's retry delay all scale together. `scripts/ci/verify.sh` (`ui-scaled`) runs
+the specs a second time with the factor at `0.04`; CI does not run the scaled pass. The viewer's
+1.5 s bars-hide becomes 60 ms, so timing races surface locally as they do on a slow runner.
 SAGE-owned timers (for example the search field's echo limit) are outside this seam.
 
 The timer scale is an input of `jvmTest`, so a scaled run is never served the unscaled run's result.

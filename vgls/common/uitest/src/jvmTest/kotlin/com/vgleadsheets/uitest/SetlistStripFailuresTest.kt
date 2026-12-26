@@ -173,6 +173,7 @@ class SetlistStripFailuresTest {
         forgetSong(unknown)
         failNextSheetOpensOf(only)
         clickItem<ImageNameCaptionListModel>(only.name)
+        awaitChromeHidden()
 
         clickWhenShown(SKIP)
 
