@@ -27,6 +27,9 @@ in both places.
   verbs (Turns and other keys, swipes, zoom, where a Page is, the strip's accessibility actions) are
   in `VglsUiTest.kt`; a repeated Song's Pages share their descriptions, so they ask whether any Page
   so described is in view.
+- `SetlistReaderVerbs.kt`: what the Setlist reader and strip specs share: three Songs with set Page
+  counts, opening a Setlist, reading an entry in portrait or landscape (also the taller landscape by
+  Page), and their window sizes and slow swipe duration.
 - `harness/TestAppGraph.kt`: the Metro graph. It holds what the apps' graphs hold, with fakes where
   those would leave the test: `FakeVglsApi` over the seeded `FakeModelGenerator` (the apps' seed, so
   the catalogue has the names the specs use), an event bus that can hold off hiding the app bars
@@ -72,10 +75,12 @@ in both places.
   tap into edit mode; edit mode has no link of its own. `ShellNavigationTest` keeps the click
   paths: tabs, Browse's links, the menu, list rows and the back stack. Specs that seed catalogue or
   Setlist data first open their target screen by link once the data exists: the Setlist download,
-  readiness, retention and sheet update specs, and
-  `SetlistReaderScreenTest`/`SetlistStripScreenTest`, which then tap a Setlist entry to open the
-  reader because the reader is not linkable. `TelemetryTest` covers what real use sends to a
-  (mock) Telemetry collector and that none of the user's own text is in it; `ViewerAutoHideTest`
+  readiness, retention and sheet update specs, and the Setlist reader and strip specs
+  (`SetlistReaderTurningTest`, `SetlistReaderEntriesTest`, `SetlistReaderFailuresTest`,
+  `SetlistStripTurningTest`, `SetlistStripLayoutTest`, `SetlistStripFailuresTest`), which then tap a
+  Setlist entry to open the reader because the reader is not linkable. `TelemetryTest` covers what
+  real use sends to a (mock) Telemetry collector and that none of the user's own text is in it;
+  `ViewerAutoHideTest`
   covers the viewer's bars and recorded play through links, the viewer opened inside the running
   app, a Setlist entry, Back before the timer fires and leaving by tab.
 
