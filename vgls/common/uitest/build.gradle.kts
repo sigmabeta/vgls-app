@@ -21,8 +21,8 @@ plugins {
 /**
  * The switch that scales the app's real-time UI timers for the UI specs: `-Pvgls.uitest.timerScale=0.04`
  * on the desktop JVM (passed as a system property) and on a device (passed as an instrumentation
- * argument). Unset means 1.0. The scales differ, so a scaled run is never served the unscaled
- * task's result.
+ * argument). On the desktop unset means 1.0; on a device unset means [defaultDeviceTimerScale].
+ * The scales differ, so a scaled run is never served the unscaled task's result.
  */
 abstract class TimerScaleArgument : CommandLineArgumentProvider {
     @get:Input
@@ -36,6 +36,13 @@ abstract class TimerScaleArgument : CommandLineArgumentProvider {
         const val ARGUMENT_NAME = "vgls.uitest.timerScale"
     }
 }
+
+/**
+ * The timer scale a device run uses when the property is unset: device runs repeat the specs the
+ * desktop already runs with real timers, so they default to faster timers. An explicit property still
+ * wins, so `-Pvgls.uitest.timerScale=1.0` gives a phone real timers.
+ */
+val defaultDeviceTimerScale = "0.04"
 
 val timerScaleProperty = TimerScaleArgument.ARGUMENT_NAME
 val timerScale = providers.gradleProperty(timerScaleProperty).map(String::trim).orNull?.takeIf(String::isNotEmpty)
@@ -177,11 +184,9 @@ kotlin {
         }
     }
 
-    if (timerScale != null) {
-        targets.withType(KotlinMultiplatformAndroidLibraryTarget::class.java).configureEach {
-            compilations.withType(KotlinMultiplatformAndroidDeviceTestCompilation::class.java).configureEach {
-                instrumentationRunnerArguments[timerScaleProperty] = timerScale
-            }
+    targets.withType(KotlinMultiplatformAndroidLibraryTarget::class.java).configureEach {
+        compilations.withType(KotlinMultiplatformAndroidDeviceTestCompilation::class.java).configureEach {
+            instrumentationRunnerArguments[timerScaleProperty] = timerScale ?: defaultDeviceTimerScale
         }
     }
 }

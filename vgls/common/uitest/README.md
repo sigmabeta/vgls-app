@@ -83,11 +83,16 @@ in both places.
 
 ```sh
 ./gradlew :vgls:common:uitest:jvmTest                      # desktop; also part of hostTest
-./gradlew :vgls:common:uitest:jvmTest -Pvgls.uitest.timerScale=0.04   # scaled timers
+./gradlew :vgls:common:uitest:jvmTest -Pvgls.uitest.timerScale=0.04   # desktop with scaled timers
 ./gradlew :vgls:common:uitest:assembleAndroidDeviceTest    # builds the device test APK
-./gradlew :vgls:common:uitest:connectedAndroidDeviceTest   # on a device; -Psage.uitest.actionDelayMs=1500 to watch
+./gradlew :vgls:common:uitest:connectedAndroidDeviceTest   # on a device (scaled timers by default); -Psage.uitest.actionDelayMs=1500 to watch
 ./gradlew deviceTestCompile                                # compiles every module's device-test classes
 ```
+
+To split a quick device check over two phones, pass the Android runner's sharding arguments:
+`-Pandroid.testInstrumentationRunnerArguments.numShards=2 -Pandroid.testInstrumentationRunnerArguments.shardIndex=0`
+on one phone and `.shardIndex=1` on the other. Each spec then runs on only one phone, so full runs
+per phone are still needed before landing.
 
 `deviceTestCompile` (part of `scripts/ci/verify.sh` and CI) compiles the `androidDeviceTest` tree of
 every module applying `sage.compose.uitest`, without a device. Test dependencies of a mirrored spec
@@ -97,9 +102,12 @@ available per module as `<module>:compileAndroidDeviceTest` / `:assembleAndroidD
 
 ### Timer scale
 
-`-Pvgls.uitest.timerScale=<factor>` scales the app's real-time UI timers for the UI specs; unset
-means 1.0. The value reaches the desktop JVM as the `vgls.uitest.timerScale` system property and a
-device run as the instrumentation argument of the same name. `TestAppGraph` binds the scaled
+`-Pvgls.uitest.timerScale=<factor>` scales the app's real-time UI timers for the UI specs. On the
+desktop JVM, unset means 1.0; on a device, unset means 0.04, because device runs repeat the specs the
+desktop already runs with real timers. An explicit property wins in both places, so
+`-Pvgls.uitest.timerScale=1.0` gives a phone real timers. The value reaches the desktop JVM as the
+`vgls.uitest.timerScale` system property and a device run as the instrumentation argument of the same
+name. `TestAppGraph` binds the scaled
 `:vgls:common:timers:api` `TimerScale` for the ViewModels and provides it as `LocalTimerScale` for the
 composables, so the viewer's bars-hide/buttons/history delays, Search's debounce/history/debug delays,
 the Sheet resize debounce and the Setlist upkeep's retry delay all scale together. `scripts/ci/verify.sh`
