@@ -2,7 +2,11 @@ package com.vgleadsheets.uitest.harness
 
 import com.vgleadsheets.timers.TimerScale
 
-/** The harness switch that scales the app's real-time UI timers; unset means 1.0. */
+/**
+ * The harness switch that scales the app's real-time UI timers. When the property is unset, the
+ * Gradle build passes 0.04 to device runs; desktop runs and a run started directly with
+ * `am instrument` get 1.0.
+ */
 const val TIMER_SCALE_ARGUMENT = "vgls.uitest.timerScale"
 
 /**
