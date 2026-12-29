@@ -50,6 +50,7 @@ private object FakeAliases : SongAliasDataSource {
     override fun getAliasesForSong(songId: Long): Flow<List<SongAlias>> = unused()
     override fun getOneById(id: Long): Flow<SongAlias> = unused()
     override suspend fun getOneByIdSync(id: Long): SongAlias = unused()
+    override suspend fun getOneByIdOrNull(id: Long): SongAlias? = unused()
     override fun getAll(): Flow<List<SongAlias>> = unused()
     override suspend fun remove(ids: List<Long>) = unused()
     override suspend fun insert(models: List<SongAlias>) = unused()

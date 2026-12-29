@@ -34,6 +34,9 @@ interface ComposerAliasRoomDao : RoomDao<ComposerAliasEntity> {
     @Query(QUERY_SINGLE)
     override suspend fun getOneByIdSync(id: Long): ComposerAliasEntity
 
+    @Query(QUERY_SINGLE)
+    override suspend fun getOneByIdOrNull(id: Long): ComposerAliasEntity?
+
     @Query(QUERY_ALL)
     override fun getAll(): Flow<List<ComposerAliasEntity>>
 

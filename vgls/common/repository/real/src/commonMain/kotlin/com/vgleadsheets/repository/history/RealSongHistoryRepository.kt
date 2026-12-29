@@ -1,6 +1,6 @@
 package com.vgleadsheets.repository.history
 
-import com.vgleadsheets.conversion.mapListTo
+import com.vgleadsheets.conversion.mapListNotNullTo
 import com.vgleadsheets.database.dao.ComposerDataSource
 import com.vgleadsheets.database.dao.GameDataSource
 import com.vgleadsheets.database.dao.SongDataSource
@@ -12,7 +12,11 @@ import com.vgleadsheets.database.source.SongPlayCountDataSource
 import com.vgleadsheets.database.source.TagValuePlayCountDataSource
 import com.vgleadsheets.model.Song
 import com.vgleadsheets.model.history.SongHistoryEntry
+import com.vgleadsheets.model.history.SongPlayCount
+import com.vgleadsheets.model.history.TagValuePlayCount
+import com.vgleadsheets.model.tag.TagValue
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import net.sigmabeta.sage.coroutines.SageDispatchers
@@ -57,7 +61,6 @@ class RealSongHistoryRepository(
             )
 
             incrementPlayCountForComposersForSong(song.id, currentTime)
-            incrementPlayCountForTagValuesForSong(song.id, currentTime)
         }
     }
 
@@ -78,29 +81,32 @@ class RealSongHistoryRepository(
 
     override fun getMostPlaysGames() = gamePlayCountDataSource
         .getMostPlays()
-        .mapListTo { item ->
-            item to gameDataSource.getOneByIdSync(item.id)
+        .mapListNotNullTo { item ->
+            gameDataSource.getOneByIdOrNull(item.id)?.let { item to it }
         }
 
     override fun getMostPlaysComposers() = composerPlayCountDataSource
         .getMostPlays()
-        .mapListTo { item ->
-            item to composerDataSource.getOneByIdSync(item.id)
+        .mapListNotNullTo { item ->
+            composerDataSource.getOneByIdOrNull(item.id)?.let { item to it }
         }
 
-    override fun getMostPlaysTagValues() = tagValuePlayCountDataSource
-        .getMostPlays()
-        .mapListTo { item ->
-            item to tagValueDataSource.getOneByIdSync(item.id)
-        }
-        .map { list ->
-            list.filter { pair -> !pair.second.isDifficultyValue() }
-        }
+    /**
+     * Derived from the Songs' counts on every play and catalog update, never stored by Tag Value: a
+     * catalog update numbers the Tag Values afresh, while a Song keeps its id.
+     */
+    override fun getMostPlaysTagValues() = combine(
+        songPlayCountDataSource.getAll(),
+        tagValueDataSource.getAll(),
+    ) { songPlays, tagValues ->
+        countTagValuePlays(songPlays, tagValues.filterNot { it.isDifficultyValue() })
+            .sortedWith(MOST_PLAYS_FIRST)
+    }
 
     override fun getMostPlaysSongs() = songPlayCountDataSource
         .getMostPlays()
-        .mapListTo { item ->
-            item to songDataSource.getOneByIdSync(item.id)
+        .mapListNotNullTo { item ->
+            songDataSource.getOneByIdOrNull(item.id)?.let { item to it }
         }
 
     override fun getRecentSongs() = songHistoryDataSource
@@ -108,8 +114,8 @@ class RealSongHistoryRepository(
         .map { list ->
             list.filter { it.id != null }
                 .distinctBy { it.songId }
+                .mapNotNull { item -> songDataSource.getOneByIdOrNull(item.songId)?.let { item to it } }
                 .take(MAXIMUM_SONG_HISTORY)
-                .map { item -> item to songDataSource.getOneByIdSync(item.songId) }
         }
 
     private suspend fun incrementPlayCountForComposersForSong(id: Long, currentTime: Long) {
@@ -128,15 +134,37 @@ class RealSongHistoryRepository(
         }
     }
 
-    private suspend fun incrementPlayCountForTagValuesForSong(id: Long, currentTime: Long) {
-        val tagValues = tagValueDataSource.getTagValuesForSongSync(id)
+    private suspend fun countTagValuePlays(
+        songPlays: List<SongPlayCount>,
+        tagValues: List<TagValue>,
+    ): List<Pair<TagValuePlayCount, TagValue>> {
+        val playsBySong = songPlays.associateBy { it.id }
+        val playsByTagValue = tagValueDataSource
+            .getRelationsForSongs(songPlays.map { it.id })
+            .groupBy({ it.tagValueId }, { playsBySong.getValue(it.songId) })
 
-        tagValues.forEach {
-            tagValuePlayCountDataSource.incrementPlayCount(it.id, currentTime)
+        // The list and the relations can come from either side of a catalog update. Every update numbers
+        // the Tag Values from 1 again, so such a relation usually matches a different Tag Value, and the
+        // counts are wrong until the update makes the Tag Values emit again. One with no match is skipped.
+        return tagValues.mapNotNull { tagValue ->
+            playsByTagValue[tagValue.id]?.let { plays ->
+                val count = TagValuePlayCount(
+                    id = tagValue.id,
+                    playCount = plays.sumOf { it.playCount },
+                    mostRecentPlay = plays.maxOf { it.mostRecentPlay },
+                )
+                count to tagValue
+            }
         }
     }
 
     companion object {
         const val MAXIMUM_SONG_HISTORY = 5
+
+        // The id comes last: it only settles two Tag Values that read the same.
+        private val MOST_PLAYS_FIRST = compareByDescending<Pair<TagValuePlayCount, TagValue>> { it.first.playCount }
+            .thenBy { it.second.name }
+            .thenBy { it.second.tagKeyName }
+            .thenBy { it.second.id }
     }
 }

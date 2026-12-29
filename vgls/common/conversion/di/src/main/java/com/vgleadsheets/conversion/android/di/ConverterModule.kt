@@ -21,7 +21,6 @@ import com.vgleadsheets.conversion.android.converter.SongHistoryConverter
 import com.vgleadsheets.conversion.android.converter.SongPlayCountConverter
 import com.vgleadsheets.conversion.android.converter.TagKeyConverter
 import com.vgleadsheets.conversion.android.converter.TagValueConverter
-import com.vgleadsheets.conversion.android.converter.TagValuePlayCountConverter
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
@@ -74,10 +73,6 @@ object ConverterModule {
     @Provides
     @SingleIn(AppScope::class)
     fun composerPlayCountConverter(): ComposerPlayCountConverter = ComposerPlayCountConverter()
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun tagValuePlayCountConverter(): TagValuePlayCountConverter = TagValuePlayCountConverter()
 
     @Provides
     @SingleIn(AppScope::class)

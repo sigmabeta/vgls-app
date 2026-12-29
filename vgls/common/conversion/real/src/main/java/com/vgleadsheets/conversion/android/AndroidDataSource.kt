@@ -25,6 +25,10 @@ open class AndroidDataSource<
         .getOneByIdSync(id)
         .let { convert.entityToModel(it) }
 
+    override suspend fun getOneByIdOrNull(id: Long) = roomImpl
+        .getOneByIdOrNull(id)
+        ?.let { convert.entityToModel(it) }
+
     override fun getAll() = roomImpl
         .getAll()
         .mapListTo { convert.entityToModel(it) }

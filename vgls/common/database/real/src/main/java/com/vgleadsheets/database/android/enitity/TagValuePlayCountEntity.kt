@@ -4,6 +4,10 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.vgleadsheets.database.android.enitity.TagValuePlayCountEntity.Companion.TABLE
 
+/**
+ * Unused, but kept so the schema doesn't change: counts older versions stored under Tag Value ids, which
+ * a catalog update renumbers.
+ */
 @Entity(
     tableName = TABLE
 )

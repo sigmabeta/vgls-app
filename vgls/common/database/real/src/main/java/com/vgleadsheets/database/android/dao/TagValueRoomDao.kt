@@ -40,6 +40,9 @@ interface TagValueRoomDao : RoomDao<TagValueEntity> {
     @Query(QUERY_SINGLE)
     override suspend fun getOneByIdSync(id: Long): TagValueEntity
 
+    @Query(QUERY_SINGLE)
+    override suspend fun getOneByIdOrNull(id: Long): TagValueEntity?
+
     @Query(QUERY_ALL)
     override fun getAll(): Flow<List<TagValueEntity>>
 
@@ -48,6 +51,10 @@ interface TagValueRoomDao : RoomDao<TagValueEntity> {
 
     @Delete(entity = TagValueEntity::class)
     override suspend fun remove(ids: List<DeletionId>)
+
+    /** [songIds] become bound variables, of which SQLite allows 999 in one query on older Androids. */
+    @Query(QUERY_JOINS_FOR_SONGS)
+    suspend fun getJoinsForSongs(songIds: List<Long>): List<SongTagValueJoin>
 
     @Insert
     suspend fun insertJoins(joins: List<SongTagValueJoin>)
@@ -77,6 +84,7 @@ interface TagValueRoomDao : RoomDao<TagValueEntity> {
         const val QUERY_TAG_KEY =
             "$GET $TABLE $WHERE_TAG_KEY $OPTION_ALPHABETICAL_ORDER $OPTION_CASE_INSENSITIVE"
         const val QUERY_SONG = "$GET $TABLE $WHERE_SONG $OPTION_ALPHABETICAL_ORDER"
+        const val QUERY_JOINS_FOR_SONGS = "$GET $TABLE_SONG $WHERE $COLUMN_FOREIGN_KEY_SONG IN (:songIds)"
 
         // Default Queries
 

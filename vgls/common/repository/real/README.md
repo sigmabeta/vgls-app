@@ -37,5 +37,7 @@ implementations and their implementation-only helpers. Only a few depend on it d
   (implementation); `:vgls:common:notif:api` in the JVM-shared source set for `RealUpdateManager`.
 - **Tests (`jvmTest`):** the catalog refresh and its Sheet changes (`DbUpdaterTest`), the update
   check (`UpdateManagerTest`), kept Setlists (`SetlistOfflineRepositoryTest`), Setlist default names
-  (`UniqueDefaultNameTest`), and the Sheet retention and its helpers (`RetainingSheetRetentionTest`,
-  `RetentionBookkeepingTest`, `KeptSongsTest`, `PendingSheetChangesTest`, `TurnsTest`).
+  (`UniqueDefaultNameTest`), play counts and recent Songs (`SongHistoryRepositoryTest`), stored ids the
+  catalog no longer has (`MissingCatalogRowsTest`), and the Sheet retention and its helpers
+  (`RetainingSheetRetentionTest`, `RetentionBookkeepingTest`, `KeptSongsTest`,
+  `PendingSheetChangesTest`, `TurnsTest`).

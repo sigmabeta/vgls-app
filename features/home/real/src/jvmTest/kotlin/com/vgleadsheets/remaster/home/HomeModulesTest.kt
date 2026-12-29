@@ -174,7 +174,7 @@ class HomeModulesTest {
             gameDataSource = stub(),
             composerDataSource = stub(),
             tagValueDataSource = stub(),
-            songDataSource = stub("getOneByIdSync" to { args -> songs.getValue(args[0] as Long) }),
+            songDataSource = stub("getOneByIdOrNull" to { args -> songs.getValue(args[0] as Long) }),
             coroutineScope = CoroutineScope(EmptyCoroutineContext),
             dispatchers = SageDispatchers.single(Dispatchers.Unconfined),
             hatchet = RecordingHatchet(),
@@ -200,15 +200,15 @@ class HomeModulesTest {
         val songSource = stub<SongDataSource>(
             "getHighestId" to { flowOf(SONGS.size.toLong()) },
             "getOneById" to { args -> flowOf(songs.getValue(args[0] as Long)) },
-            "getOneByIdSync" to { args -> songs.getValue(args[0] as Long) },
+            "getOneByIdOrNull" to { args -> songs.getValue(args[0] as Long) },
         )
         val gameSource = stub<GameDataSource>(
             "getMostSongsGames" to { flowOf(GAMES) },
-            "getOneByIdSync" to { args -> GAMES.first { it.id == args[0] as Long } },
+            "getOneByIdOrNull" to { args -> GAMES.first { it.id == args[0] as Long } },
         )
         val composerSource = stub<ComposerDataSource>(
             "getMostSongsComposers" to { flowOf(COMPOSERS) },
-            "getOneByIdSync" to { args -> COMPOSERS.first { it.id == args[0] as Long } },
+            "getOneByIdOrNull" to { args -> COMPOSERS.first { it.id == args[0] as Long } },
         )
         val hatchet = RecordingHatchet()
 

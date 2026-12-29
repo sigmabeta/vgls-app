@@ -11,3 +11,8 @@ fun <ListType, ReturnType> Flow<List<ListType>>.mapListTo(
         // suspend because callers now reach suspend DAO reads (e.g. getOneByIdSync) per item.
         list.map { mapper(it) }
     }
+
+/** Like [mapListTo], leaving out the items [mapper] returns null for, such as a missing row. */
+fun <ListType, ReturnType : Any> Flow<List<ListType>>.mapListNotNullTo(
+    mapper: suspend (ListType) -> ReturnType?
+): Flow<List<ReturnType>> = map { list -> list.mapNotNull { mapper(it) } }

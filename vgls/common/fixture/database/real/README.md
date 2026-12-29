@@ -13,5 +13,6 @@
 
 - **Plugin:** `sage.jvm`; **Target:** JVM; **Source set:** `src/main/kotlin`.
 - **Dependencies:** `:vgls:common:fixture:api` and `:real` (`api`), `:vgls:common:database:real` (the Room
-  entities), Room runtime, bundled SQLite, coroutines. JUnit 4 and PDFBox in tests.
+  entities), Room runtime, bundled SQLite, coroutines. Tests add JUnit 4, PDFBox and the app's data sources and
+  history repository, to check what the app derives from the Fixture's plays.
 - **Check:** `./gradlew :vgls:common:fixture:database:real:test`.

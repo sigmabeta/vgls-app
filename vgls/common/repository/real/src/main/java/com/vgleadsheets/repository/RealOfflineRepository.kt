@@ -1,6 +1,6 @@
 package com.vgleadsheets.repository
 
-import com.vgleadsheets.conversion.mapListTo
+import com.vgleadsheets.conversion.mapListNotNullTo
 import com.vgleadsheets.database.dao.ComposerDataSource
 import com.vgleadsheets.database.dao.DbStatisticsDataSource
 import com.vgleadsheets.database.dao.GameDataSource
@@ -42,8 +42,8 @@ class RealOfflineRepository(
 
     override fun getAllSongs() = offlineSongDataSource
         .getAll()
-        .mapListTo {
-            songDataSource.getOneByIdSync(it.id)
+        .mapListNotNullTo {
+            songDataSource.getOneByIdOrNull(it.id)
         }
 
     /** The ids of the Songs with an Offline mark of their own, whether or not the catalog has them. */
@@ -61,8 +61,8 @@ class RealOfflineRepository(
 
     override fun getAllComposers() = offlineComposerDataSource
         .getAll()
-        .mapListTo {
-            composerDataSource.getOneByIdSync(it.id)
+        .mapListNotNullTo {
+            composerDataSource.getOneByIdOrNull(it.id)
         }
 
     override fun isOfflineComposer(id: Long) = offlineComposerDataSource.isOfflineComposer(id)
@@ -79,8 +79,8 @@ class RealOfflineRepository(
 
     override fun getAllGames() = offlineGameDataSource
         .getAll()
-        .mapListTo {
-            gameDataSource.getOneByIdSync(it.id)
+        .mapListNotNullTo {
+            gameDataSource.getOneByIdOrNull(it.id)
         }
 
     override fun getAllGameSongs() = offlineGameDataSource

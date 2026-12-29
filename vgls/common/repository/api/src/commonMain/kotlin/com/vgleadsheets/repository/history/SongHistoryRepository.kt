@@ -28,7 +28,7 @@ interface SongHistoryRepository {
 
     fun getMostPlaysComposers(): Flow<List<Pair<ComposerPlayCount, Composer>>>
 
-    /** The most played Tag Values, difficulty values excluded. */
+    /** Every played Tag Value by its Songs' plays added up, most played first, difficulty values excluded. */
     fun getMostPlaysTagValues(): Flow<List<Pair<TagValuePlayCount, TagValue>>>
 
     fun getMostPlaysSongs(): Flow<List<Pair<SongPlayCount, Song>>>

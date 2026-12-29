@@ -8,6 +8,10 @@ interface SongPlayCountDataSource {
 
     fun getPlayCount(songId: Long): Flow<SongPlayCount?>
 
+    /** Every played Song's count, in no particular order. */
+    fun getAll(): Flow<List<SongPlayCount>>
+
+    /** The counts of the few most played Songs, most played first. */
     fun getMostPlays(): Flow<List<SongPlayCount>>
 
     suspend fun nukeTable()
