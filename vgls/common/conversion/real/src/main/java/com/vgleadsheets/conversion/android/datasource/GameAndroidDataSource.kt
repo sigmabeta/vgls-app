@@ -41,7 +41,7 @@ GameDataSource {
 
     override fun getHighestId() = roomImpl
         .getHighestId()
-        .map { it.id }
+        .map { it?.id ?: 0 }
 
     override suspend fun getPage(limit: Int, offset: Int): List<Game> = roomImpl
         .getPage(limit, offset)

@@ -9,7 +9,6 @@ import com.vgleadsheets.database.source.FavoriteGameDataSource
 import com.vgleadsheets.database.source.FavoriteSongDataSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flowOf
 
 /**
  * Room-backed [FavoriteRepository].
@@ -25,9 +24,9 @@ class RealFavoriteRepository(
     private val favoriteSongDataSource: FavoriteSongDataSource,
     private val favoriteGameDataSource: FavoriteGameDataSource,
     private val favoriteComposerDataSource: FavoriteComposerDataSource,
-    private val songCatalogChanges: Flow<Long> = flowOf(0L),
-    private val gameCatalogChanges: Flow<Long> = flowOf(0L),
-    private val composerCatalogChanges: Flow<Long> = flowOf(0L),
+    private val songCatalogChanges: Flow<Long>,
+    private val gameCatalogChanges: Flow<Long>,
+    private val composerCatalogChanges: Flow<Long>,
 ) : FavoriteRepository {
     override suspend fun addFavoriteSong(id: Long) {
         favoriteSongDataSource.addFavorite(id)

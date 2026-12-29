@@ -20,7 +20,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import net.sigmabeta.sage.coroutines.SageDispatchers
@@ -46,9 +45,9 @@ class RealSongHistoryRepository(
     private val coroutineScope: CoroutineScope,
     private val dispatchers: SageDispatchers,
     private val hatchet: Hatchet,
-    private val songCatalogChanges: Flow<Long> = flowOf(0L),
-    private val gameCatalogChanges: Flow<Long> = flowOf(0L),
-    private val composerCatalogChanges: Flow<Long> = flowOf(0L),
+    private val songCatalogChanges: Flow<Long>,
+    private val gameCatalogChanges: Flow<Long>,
+    private val composerCatalogChanges: Flow<Long>,
 ) : SongHistoryRepository {
     override suspend fun clearUsage() {
         songHistoryDataSource.nukeTable()

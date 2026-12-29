@@ -307,20 +307,27 @@ class RetentionRig(root: File) : Closeable {
         server,
     )
 
-    private fun newOfflineRepository() = RealOfflineRepository(
-        songs,
-        DataSourceModule.composerDataSource(ComposerConverter(), catalog.composerDao()),
-        DataSourceModule.gameDataSource(GameConverter(), catalog.gameDao()),
-        DataSourceModule.offlineSongDataSource(userContent.database.offlineSongDao(), OfflineSongConverter()),
-        DataSourceModule.offlineComposerDataSource(
-            userContent.database.offlineComposerDao(),
-            OfflineComposerConverter(),
-        ),
-        DataSourceModule.offlineGameDataSource(userContent.database.offlineGameDao(), OfflineGameConverter()),
-        DataSourceModule.offlineUpdateResultDataSource(catalog.offlineUpdateDao(), OfflineUpdateResultConverter()),
-        DataSourceModule.dbstatsDataSource(catalog.dbStatisticsDao()),
-        clock,
-    )
+    private fun newOfflineRepository(): RealOfflineRepository {
+        val composers = DataSourceModule.composerDataSource(ComposerConverter(), catalog.composerDao())
+        val games = DataSourceModule.gameDataSource(GameConverter(), catalog.gameDao())
+        return RealOfflineRepository(
+            songs,
+            composers,
+            games,
+            DataSourceModule.offlineSongDataSource(userContent.database.offlineSongDao(), OfflineSongConverter()),
+            DataSourceModule.offlineComposerDataSource(
+                userContent.database.offlineComposerDao(),
+                OfflineComposerConverter(),
+            ),
+            DataSourceModule.offlineGameDataSource(userContent.database.offlineGameDao(), OfflineGameConverter()),
+            DataSourceModule.offlineUpdateResultDataSource(catalog.offlineUpdateDao(), OfflineUpdateResultConverter()),
+            DataSourceModule.dbstatsDataSource(catalog.dbStatisticsDao()),
+            clock,
+            songCatalogChanges = songs.getHighestId(),
+            composerCatalogChanges = composers.getHighestId(),
+            gameCatalogChanges = games.getHighestId(),
+        )
+    }
 
     /** While true, the retention's deletes fail, as deleting a file another process has open does on Windows. */
     @Volatile

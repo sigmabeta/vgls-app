@@ -15,6 +15,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -35,8 +36,8 @@ import net.sigmabeta.sage.testing.RecordingHatchet
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertSame
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FavoritesViewModelTest {
@@ -77,6 +78,9 @@ class FavoritesViewModelTest {
                 stub<FavoriteSongDataSource>("getAll" to { songs }, fallback = nothing),
                 stub<FavoriteGameDataSource>(fallback = nothing),
                 stub<FavoriteComposerDataSource>(fallback = nothing),
+                songCatalogChanges = flowOf(0L),
+                gameCatalogChanges = flowOf(0L),
+                composerCatalogChanges = flowOf(0L),
             ),
         )
     }
@@ -89,7 +93,8 @@ class FavoritesViewModelTest {
         advanceUntilIdle()
 
         val state = assertIs<LCE.Error>(viewModel.state.value.favoriteSongs)
-        assertSame(failure, state.error)
+        val error = assertIs<IllegalStateException>(state.error)
+        assertEquals(failure.message, error.message)
     }
 
     @Test

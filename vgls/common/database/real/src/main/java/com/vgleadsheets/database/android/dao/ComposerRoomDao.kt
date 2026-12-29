@@ -106,7 +106,7 @@ interface ComposerRoomDao : RoomDao<ComposerEntity> {
     suspend fun countMetadataPhotos(): Int
 
     @Query(QUERY_HIGHEST_ID)
-    fun getHighestId(): Flow<ComposerEntity>
+    fun getHighestId(): Flow<ComposerEntity?>
 
     @Query(QUERY_DELETE)
     override suspend fun nukeTable()

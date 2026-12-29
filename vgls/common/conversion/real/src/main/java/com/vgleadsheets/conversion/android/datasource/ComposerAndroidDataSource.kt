@@ -90,7 +90,7 @@ class ComposerAndroidDataSource(
 
     override fun getHighestId() = roomImpl
         .getHighestId()
-        .map { it.id }
+        .map { it?.id ?: 0 }
 
     override suspend fun getPage(limit: Int, offset: Int): List<Composer> {
         val gameImageUrls = gameImageUrlsByComposerSync()

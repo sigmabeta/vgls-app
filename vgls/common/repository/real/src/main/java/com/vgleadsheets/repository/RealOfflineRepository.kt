@@ -16,7 +16,6 @@ import net.sigmabeta.sage.time.TimeProvider
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlin.time.Instant
 
@@ -37,9 +36,9 @@ class RealOfflineRepository(
     private val offlineUpdateResultDataSource: OfflineUpdateResultDataSource,
     private val dbStatisticsDataSource: DbStatisticsDataSource,
     private val threeTenTime: TimeProvider,
-    private val songCatalogChanges: Flow<Long> = flowOf(0L),
-    private val composerCatalogChanges: Flow<Long> = flowOf(0L),
-    private val gameCatalogChanges: Flow<Long> = flowOf(0L),
+    private val songCatalogChanges: Flow<Long>,
+    private val composerCatalogChanges: Flow<Long>,
+    private val gameCatalogChanges: Flow<Long>,
 ) : OfflineRepository {
     override suspend fun addOfflineSong(id: Long) {
         offlineSongDataSource.addOffline(id)

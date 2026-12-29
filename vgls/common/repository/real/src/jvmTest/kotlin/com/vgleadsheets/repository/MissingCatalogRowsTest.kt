@@ -78,6 +78,9 @@ class MissingCatalogRowsTest {
         favoriteSongDataSource = stub("getAll" to { flowOf(STORED_IDS.map(::Favorite)) }),
         favoriteGameDataSource = stub("getAll" to { flowOf(STORED_IDS.map(::Favorite)) }),
         favoriteComposerDataSource = stub("getAll" to { flowOf(STORED_IDS.map(::Favorite)) }),
+        songCatalogChanges = flowOf(0L),
+        gameCatalogChanges = flowOf(0L),
+        composerCatalogChanges = flowOf(0L),
     )
 
     private fun offline() = RealOfflineRepository(
@@ -90,6 +93,9 @@ class MissingCatalogRowsTest {
         offlineUpdateResultDataSource = stub(),
         dbStatisticsDataSource = stub(),
         threeTenTime = stub(),
+        songCatalogChanges = flowOf(0L),
+        composerCatalogChanges = flowOf(0L),
+        gameCatalogChanges = flowOf(0L),
     )
 
     private fun search() = RealSearchRepository(
