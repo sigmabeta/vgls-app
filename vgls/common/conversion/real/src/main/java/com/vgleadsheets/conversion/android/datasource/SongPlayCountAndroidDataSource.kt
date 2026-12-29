@@ -22,6 +22,10 @@ class SongPlayCountAndroidDataSource(
         .getOneById(songId)
         .map { convert.entityToModel(it ?: return@map null) }
 
+    override fun getAll() = roomImpl
+        .getAll()
+        .mapListTo { convert.entityToModel(it) }
+
     override fun getMostPlays() = roomImpl
         .getMostPlays()
         .mapListTo {

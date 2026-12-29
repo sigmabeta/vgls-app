@@ -77,7 +77,6 @@ class FixtureDatabaseWriterTest {
 
         assertTrue(db.gamePlayCountDao().getMostPlays().first().all { it.playCount > 1 })
         assertTrue(db.composerPlayCountDao().getMostPlays().first().all { it.playCount > 1 })
-        assertTrue(db.tagValuePlayCountDao().getMostPlays().first().count { it.playCount > 4 } >= 5)
     }
 
     @Test

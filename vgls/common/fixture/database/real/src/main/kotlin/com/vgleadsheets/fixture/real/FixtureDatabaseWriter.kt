@@ -125,7 +125,8 @@ object FixtureDatabaseWriter {
 
     /**
      * Replays the plays oldest first through the same increments the app's history repository does, so
-     * the per-song, game, composer and tag-value counts are what real use would have produced.
+     * the per-song, game and composer counts are what real use would have produced. Tag-value counts are
+     * derived from the songs' when they are read, so none are written.
      */
     private fun writeUserContent(catalog: FixtureCatalog, file: File) = withDatabase<UserContentDatabase>(file) { db ->
         val songs = catalog.songsById
@@ -135,7 +136,6 @@ object FixtureDatabaseWriter {
             db.gamePlayCountDao().incrementPlayCount(song.gameId, play.timeMs)
             db.songHistoryEntryDao().insert(SongHistoryEntryEntity(songId = song.id, timeMs = play.timeMs))
             song.composerIds.forEach { db.composerPlayCountDao().incrementPlayCount(it, play.timeMs) }
-            song.tagValueIds.forEach { db.tagValuePlayCountDao().incrementPlayCount(it, play.timeMs) }
         }
         catalog.searches.forEach {
             db.searchHistoryDao().insert(SearchHistoryEntryEntity(query = it.query, timeMs = it.timeMs))

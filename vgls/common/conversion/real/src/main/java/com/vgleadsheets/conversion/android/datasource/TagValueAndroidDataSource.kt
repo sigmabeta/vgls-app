@@ -27,6 +27,11 @@ TagValueDataSource {
             }
         )
 
+    override suspend fun getRelationsForSongs(songIds: List<Long>) = songIds
+        .chunked(MAX_IDS_PER_QUERY)
+        .flatMap { ids -> roomImpl.getJoinsForSongs(ids) }
+        .map { SongTagValueRelation(it.songId, it.tagValueId) }
+
     override fun getTagValuesForTagKey(tagKeyId: Long) = roomImpl
         .getForTagKey(tagKeyId)
         .mapListTo { convert.entityToModel(it) }
@@ -39,7 +44,8 @@ TagValueDataSource {
         .getForSong(songId)
         .mapListTo { convert.entityToModel(it) }
 
-    override suspend fun getTagValuesForSongSync(songId: Long) = roomImpl
-        .getForSongSync(songId)
-        .map { convert.entityToModel(it) }
+    companion object {
+        /** Below the 999 variables SQLite allows in one query on older Androids. */
+        private const val MAX_IDS_PER_QUERY = 900
+    }
 }

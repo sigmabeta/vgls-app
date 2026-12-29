@@ -15,6 +15,10 @@ dependencies {
     implementation(libs.sqlite.bundled)
     implementation(libs.kotlinx.coroutines.core)
 
+    testImplementation(projects.vgls.common.conversion.real)
+    testImplementation(projects.vgls.common.repository.real)
+    testImplementation(projects.vgls.common.testing)
+    testImplementation(libs.sage.testing.testSupport)
     testImplementation(libs.junit4)
     testImplementation(libs.pdfbox)
 }

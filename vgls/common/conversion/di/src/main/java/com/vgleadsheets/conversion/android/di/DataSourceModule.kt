@@ -21,7 +21,6 @@ import com.vgleadsheets.conversion.android.converter.SongHistoryConverter
 import com.vgleadsheets.conversion.android.converter.SongPlayCountConverter
 import com.vgleadsheets.conversion.android.converter.TagKeyConverter
 import com.vgleadsheets.conversion.android.converter.TagValueConverter
-import com.vgleadsheets.conversion.android.converter.TagValuePlayCountConverter
 import com.vgleadsheets.conversion.android.datasource.AlternateSettingAndroidDataSource
 import com.vgleadsheets.conversion.android.datasource.ComposerAliasAndroidDataSource
 import com.vgleadsheets.conversion.android.datasource.ComposerAndroidDataSource
@@ -233,12 +232,8 @@ object DataSourceModule {
     @Provides
     @SingleIn(AppScope::class)
     fun tagValuePlayCountDataSource(
-        convert: TagValuePlayCountConverter,
         roomImpl: TagValuePlayCountRoomDao,
-    ): TagValuePlayCountDataSource = TagValuePlayCountAndroidDataSource(
-        roomImpl,
-        convert,
-    )
+    ): TagValuePlayCountDataSource = TagValuePlayCountAndroidDataSource(roomImpl)
 
     @Provides
     @SingleIn(AppScope::class)

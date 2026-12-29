@@ -9,9 +9,10 @@
 - `DataSource<ModelType>` and the catalog DAO contracts: `ComposerDataSource`, `GameDataSource`,
   `SongDataSource`, `TagKeyDataSource`, `TagValueDataSource`, the alias sources,
   `DbStatisticsDataSource` and `OfflineUpdateDataSource`.
-- User-content source contracts: alternate setting, play counts for songs/games/composers/tag values,
-  song history, search history, favorites, offline marks, offline update results, Setlists and
-  Setlist upkeep, retained Sheets, and pending Sheet changes.
+- User-content source contracts: alternate setting, play counts for songs/games/composers (and the
+  tag value counts older versions stored, which can only be cleared), song history, search history,
+  favorites, offline marks, offline update results, Setlists and Setlist upkeep, retained Sheets, and
+  pending Sheet changes.
 
 `:vgls:common:repository:real` and `:vgls:common:conversion:real` depend only on these interfaces;
 `:vgls:common:database:di` binds the Room implementations.
