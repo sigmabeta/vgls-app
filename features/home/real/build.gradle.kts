@@ -13,6 +13,8 @@ kotlin {
             dependencies {
                 implementation(projects.vgls.common.appcomm.real)
                 implementation(libs.sage.common.list)
+                // State, the modules and the module provider expose its types.
+                api(libs.sage.common.home.modules)
                 api(projects.vgls.common.viewmodel.real)
                 implementation(libs.metrox.viewmodel)
                 implementation(projects.vgls.common.offline.real)
@@ -32,6 +34,7 @@ kotlin {
                 implementation(libs.junit4)
                 implementation(libs.sage.testing.testSupport)
                 implementation(libs.kotlinx.coroutines.core)
+                implementation(libs.kotlinx.coroutines.test)
                 implementation(projects.vgls.common.database.api)
                 implementation(projects.vgls.common.model.api)
             }

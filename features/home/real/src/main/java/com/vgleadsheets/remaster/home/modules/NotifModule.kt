@@ -3,54 +3,49 @@ package com.vgleadsheets.remaster.home.modules
 import com.vgleadsheets.appcomm.ActionDeserializer
 import com.vgleadsheets.notif.NotifCategory
 import com.vgleadsheets.notif.NotifManager
-import com.vgleadsheets.remaster.home.HomeModule
-import com.vgleadsheets.remaster.home.HomeModuleState
+import com.vgleadsheets.remaster.home.HOME_LOADING_ITEM_COUNT
 import com.vgleadsheets.remaster.home.Priority
+import com.vgleadsheets.remaster.home.asSectionStates
+import dev.zacsweers.metro.Inject
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.map
-import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.components.LoadingType
 import net.sigmabeta.sage.components.NotifListModel
-import net.sigmabeta.sage.list.DelayManager
+import net.sigmabeta.sage.home.HomeModule
+import net.sigmabeta.sage.home.HomeModuleSection
 import net.sigmabeta.sage.ui.StringProvider
-import dev.zacsweers.metro.Inject
 
 @Inject
 class NotifModule(
     private val notifManager: NotifManager,
     private val actionDeserializer: ActionDeserializer,
     private val stringProvider: StringProvider,
-    delayManager: DelayManager,
-) : HomeModule(
-    priority = Priority.HIGHEST,
-    delayManager,
-) {
-    override fun loadingType() = LoadingType.NOTIF
-
-    override fun title() = null
+) : HomeModule {
+    override val id = "NotifModule"
+    override val priority = Priority.HIGHEST.ordinal
+    override val showHeader = false
+    override val singleItemAsCard = true
+    override val loadingType = LoadingType.NOTIF
+    override val loadingItemCount = HOME_LOADING_ITEM_COUNT
 
     override fun state() = notifManager
         .notifState
         .map { it.notifs.values.toList() }
         .map { notifs ->
-            LCE.Content(
-                HomeModuleState(
-                    moduleName = "NotifModule",
-                    shouldShow = notifs.isNotEmpty(),
-                    title = title(),
-                    items = notifs.map { notif ->
-                        val title = stringProvider.getString(notif.title)
-                        NotifListModel(
-                            dataId = notif.id,
-                            title = title,
-                            description = notif.description,
-                            actionLabel = notif.actionLabel,
-                            action = actionDeserializer.recreateAction(notif.action),
-                            isError = notif.category == NotifCategory.ERROR
-                        )
-                    },
-                )
-            )
+            HomeModuleSection(
+                title = "",
+                items = notifs.map { notif ->
+                    val title = stringProvider.getString(notif.title)
+                    NotifListModel(
+                        dataId = notif.id,
+                        title = title,
+                        description = notif.description,
+                        actionLabel = notif.actionLabel,
+                        action = actionDeserializer.recreateAction(notif.action),
+                        isError = notif.category == NotifCategory.ERROR
+                    )
+                }.toImmutableList(),
+            ).takeIf { notifs.isNotEmpty() }
         }
-        .withLoadingState()
-        .withErrorState()
+        .asSectionStates(id)
 }

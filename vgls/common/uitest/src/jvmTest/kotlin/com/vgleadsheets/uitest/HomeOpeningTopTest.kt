@@ -18,11 +18,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.vgleadsheets.remaster.home.ArrivalHomeSectionOrder
-import com.vgleadsheets.remaster.home.HomeModule
-import com.vgleadsheets.remaster.home.HomeModuleState
-import com.vgleadsheets.remaster.home.ModuleDetails
 import com.vgleadsheets.remaster.home.Priority
 import com.vgleadsheets.remaster.home.State
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import net.sigmabeta.sage.appcomm.ActionSink
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.appcomm.SageAction
@@ -31,6 +31,8 @@ import net.sigmabeta.sage.components.LoadingItemListModel
 import net.sigmabeta.sage.components.LoadingType
 import net.sigmabeta.sage.components.NotifListModel
 import net.sigmabeta.sage.components.SectionHeaderListModel
+import net.sigmabeta.sage.home.HomeModule
+import net.sigmabeta.sage.home.HomeModuleSection
 import net.sigmabeta.sage.testing.FakeStringProvider
 import net.sigmabeta.sage.ui.list.ListScreen
 import kotlin.test.Test
@@ -54,9 +56,9 @@ class HomeOpeningTopTest {
         // content fall into frames.
         var state by mutableStateOf(
             State.awaiting(listOf(NOTIF, RECENT, SONGS, TAGS), ArrivalHomeSectionOrder)
-                .withReport(RECENT, RECENT_LOADING)
-                .withReport(SONGS, loaded(SONGS, "Most Plays"))
-                .withReport(TAGS, loaded(TAGS, "Most Played Tags")),
+                .withReport(RECENT.id, RECENT_LOADING)
+                .withReport(SONGS.id, loaded("Most Plays"))
+                .withReport(TAGS.id, loaded("Most Played Tags")),
         )
 
         setContent {
@@ -81,9 +83,9 @@ class HomeOpeningTopTest {
         waitForIdle()
         // The notifications then report their skeleton, and within one frame they turn out empty and
         // Jump Back In loads.
-        state = state.withReport(NOTIF, NOTIF_LOADING)
+        state = state.withReport(NOTIF.id, NOTIF_LOADING)
         waitForIdle()
-        state = state.withReport(NOTIF, NOTIF_EMPTY).withReport(RECENT, loaded(RECENT, "Jump Back In"))
+        state = state.withReport(NOTIF.id, NOTIF_EMPTY).withReport(RECENT.id, loaded("Jump Back In"))
         waitForIdle()
 
         val listed = state.toActual(strings).listItems.map { tagOf(it) }
@@ -103,10 +105,10 @@ class HomeOpeningTopTest {
         // above what Home already shows.
         var state by mutableStateOf(
             State.awaiting(listOf(NOTIF, RECENT, SONGS, TAGS), ArrivalHomeSectionOrder)
-                .withReport(NOTIF, NOTIF_EMPTY)
-                .withReport(RECENT, loaded(RECENT, "Jump Back In"))
-                .withReport(SONGS, loaded(SONGS, "Most Plays"))
-                .withReport(TAGS, loaded(TAGS, "Most Played Tags")),
+                .withReport(NOTIF.id, NOTIF_EMPTY)
+                .withReport(RECENT.id, loaded("Jump Back In"))
+                .withReport(SONGS.id, loaded("Most Plays"))
+                .withReport(TAGS.id, loaded("Most Played Tags")),
         )
 
         setContent {
@@ -131,7 +133,7 @@ class HomeOpeningTopTest {
         waitForIdle()
         val firstBefore = state.toActual(strings).listItems.map { tagOf(it) }.first()
 
-        state = state.withReport(NOTIF, NOTIF_SHOWN)
+        state = state.withReport(NOTIF.id, NOTIF_SHOWN)
         waitForIdle()
 
         val listed = state.toActual(strings).listItems.map { tagOf(it) }
@@ -167,17 +169,21 @@ class HomeOpeningTopTest {
         val HEADER_HEIGHT = 64.dp
         val ROW_HEIGHT = 300.dp
 
-        val NOTIF = ModuleDetails("NotifModule", Priority.HIGHEST)
-        val RECENT = ModuleDetails("RecentSongsModule", Priority.HIGH)
+        val NOTIF = TestModule("NotifModule", Priority.HIGHEST, showHeader = false)
+        val RECENT = TestModule("RecentSongsModule", Priority.HIGH)
+        val SONGS = TestModule("MostPlaysSongsModule", Priority.HIGH)
+        val TAGS = TestModule("MostPlaysTagValuesModule", Priority.HIGH)
 
-        val NOTIF_LOADING: LCE<HomeModuleState> =
-            LCE.Content(HomeModule.loadingStateFromName("Unknown Module", null, LoadingType.NOTIF))
-        val NOTIF_EMPTY: LCE<HomeModuleState> = LCE.Content(HomeModuleState("NotifModule", shouldShow = false))
-        val NOTIF_SHOWN: LCE<HomeModuleState> = LCE.Content(
-            HomeModuleState(
-                moduleName = "NotifModule",
-                shouldShow = true,
-                items = listOf(
+        val NOTIF_LOADING: LCE<HomeModuleSection> = LCE.Loading("load")
+        val NOTIF_EMPTY: LCE<HomeModuleSection> = LCE.Uninitialized
+        val NOTIF_SHOWN = loaded("")
+        val RECENT_LOADING: LCE<HomeModuleSection> = LCE.Loading("load")
+
+        /** A section with one item, which Home puts in a scroller. */
+        fun loaded(title: String): LCE<HomeModuleSection> = LCE.Content(
+            HomeModuleSection(
+                title = title,
+                items = persistentListOf(
                     NotifListModel(
                         dataId = 1L,
                         title = "Notification",
@@ -189,12 +195,17 @@ class HomeOpeningTopTest {
                 ),
             ),
         )
-        val RECENT_LOADING: LCE<HomeModuleState> =
-            LCE.Content(HomeModule.loadingStateFromName("Jump Back In", "Jump Back In", LoadingType.PAGE))
-        val SONGS = ModuleDetails("MostPlaysSongsModule", Priority.HIGH)
-        val TAGS = ModuleDetails("MostPlaysTagValuesModule", Priority.HIGH)
+    }
 
-        fun loaded(module: ModuleDetails, title: String): LCE<HomeModuleState> =
-            LCE.Content(HomeModuleState(module.name, shouldShow = true, title = title))
+    /** A module's settings, as Home's sections have them; the tests report for it. */
+    private class TestModule(
+        override val id: String,
+        priority: Priority,
+        override val showHeader: Boolean = true,
+    ) : HomeModule {
+        override val priority = priority.ordinal
+        override val singleItemAsCard = true
+
+        override fun state(): Flow<LCE<HomeModuleSection>> = emptyFlow()
     }
 }

@@ -38,6 +38,7 @@ import com.vgleadsheets.remaster.home.modules.RecentSongsModule
 import com.vgleadsheets.remaster.home.modules.RngModule
 import com.vgleadsheets.remaster.home.RandomProvider
 import com.vgleadsheets.remaster.home.SystemRandomProvider
+import com.vgleadsheets.remaster.home.startedIn
 import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.repository.ComposerRepository
 import com.vgleadsheets.repository.SetlistRepository
@@ -62,8 +63,6 @@ import dev.zacsweers.metro.createGraphFactory
 import dev.zacsweers.metrox.viewmodel.ViewModelGraph
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.runBlocking
 import net.sigmabeta.sage.analytics.Analytics
 import net.sigmabeta.sage.appcomm.EventDispatcher
@@ -230,9 +229,9 @@ interface TestAppGraph : ViewModelGraph {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideHeldHomeSection(delayManager: DelayManager): HeldHomeSection = HeldHomeSection(delayManager)
+    fun provideHeldHomeSection(): HeldHomeSection = HeldHomeSection()
 
-    /** The apps' Home sections, and then [HeldHomeSection], set up as the apps set theirs up. */
+    /** The apps' Home sections, and then [HeldHomeSection], started as the apps start theirs. */
     @Provides
     @SingleIn(AppScope::class)
     fun provideHomeModuleProvider(
@@ -249,6 +248,7 @@ interface TestAppGraph : ViewModelGraph {
         heldHomeSection: HeldHomeSection,
         dispatchers: SageDispatchers,
         coroutineScope: CoroutineScope,
+        delayManager: DelayManager,
     ): HomeModuleProvider {
         val apps = HomeModuleBindings.provideHomeModuleProvider(
             notifModule,
@@ -263,11 +263,11 @@ interface TestAppGraph : ViewModelGraph {
             rngModule,
             dispatchers,
             coroutineScope,
+            delayManager,
         )
         return object : HomeModuleProvider {
             override val modules by lazy {
-                heldHomeSection.setup().flowOn(dispatchers.disk).launchIn(coroutineScope)
-                apps.modules + heldHomeSection
+                apps.modules + heldHomeSection.startedIn(coroutineScope, dispatchers, delayManager)
             }
         }
     }

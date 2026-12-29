@@ -1,11 +1,18 @@
 package com.vgleadsheets.remaster.home
 
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.appcomm.SageAction
-import net.sigmabeta.sage.components.LoadingType
-import net.sigmabeta.sage.components.NoopListModel
+import net.sigmabeta.sage.components.ErrorStateListModel
 import net.sigmabeta.sage.components.NotifListModel
 import net.sigmabeta.sage.components.SectionHeaderListModel
+import net.sigmabeta.sage.home.HomeModule
+import net.sigmabeta.sage.home.HomeModuleSection
+import net.sigmabeta.sage.home.toListItems
+import net.sigmabeta.sage.home.toSections
+import net.sigmabeta.sage.home.withReport
 import net.sigmabeta.sage.testing.FakeStringProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -22,7 +29,7 @@ class HomeLateSectionTest {
 
     @Test
     fun nothingAfterAModuleThatHasNotReportedIsShown() {
-        val state = State.awaiting(MODULES.map { it.details }, ArrivalHomeSectionOrder)
+        val state = State.awaiting(MODULES, ArrivalHomeSectionOrder)
             .report(RECENT, RECENT.loaded)
             .report(PLAYS, PLAYS.loaded)
             .report(GAMES, GAMES.loaded)
@@ -32,7 +39,7 @@ class HomeLateSectionTest {
 
     @Test
     fun aLateModuleGoesAboveTheSectionsItWasHoldingBack() {
-        val state = State.awaiting(MODULES.map { it.details }, ArrivalHomeSectionOrder)
+        val state = State.awaiting(MODULES, ArrivalHomeSectionOrder)
             .report(RECENT, RECENT.loaded)
             .report(PLAYS, PLAYS.loaded)
             .report(GAMES, GAMES.loaded)
@@ -58,7 +65,7 @@ class HomeLateSectionTest {
 
     @Test
     fun equalRankSectionsKeepTheOrderTheirModulesReportedIn() {
-        val state = State.awaiting(MODULES.map { it.details }, ArrivalHomeSectionOrder)
+        val state = State.awaiting(MODULES, ArrivalHomeSectionOrder)
             .report(NOTIF, NOTIF.loaded)
             .report(PLAYS, PLAYS.loaded)
             .report(GAMES, GAMES.loaded)
@@ -70,10 +77,10 @@ class HomeLateSectionTest {
     @Test
     fun anAlreadyReportedEmptySectionDoesNotJumpAboveTheTopWhenItFillsLater() {
         val modules = listOf(NOTIF, RECENT)
-        val sectionOrders = listOf(ArrivalHomeSectionOrder, ProviderHomeSectionOrder(modules.map { it.name }))
+        val sectionOrders = listOf(ArrivalHomeSectionOrder, ProviderHomeSectionOrder(modules.map { it.id }))
 
         sectionOrders.forEach { sectionOrder ->
-            val before = State.awaiting(modules.map { it.details }, sectionOrder)
+            val before = State.awaiting(modules, sectionOrder)
                 .report(NOTIF, NOTIF.loaded)
                 .report(RECENT, RECENT.loaded)
             val firstShown = keys(before).first()
@@ -86,12 +93,28 @@ class HomeLateSectionTest {
     }
 
     @Test
-    fun anUninitializedReportLeavesTheModuleWaiting() {
-        val state = State.awaiting(MODULES.map { it.details }, ArrivalHomeSectionOrder)
-            .report(NOTIF, LCE.Uninitialized)
+    fun aReportOfNothingToShowReleasesTheSectionsBelow() {
+        val waiting = State.awaiting(listOf(NOTIF, RECENT), ArrivalHomeSectionOrder)
             .report(RECENT, RECENT.loaded)
 
-        assertEquals(emptyList<Long>(), keys(state))
+        assertEquals(emptyList<Long>(), keys(waiting))
+        assertEquals(RECENT.loadedKeys, keys(waiting.report(NOTIF, LCE.Uninitialized)))
+    }
+
+    @Test
+    fun aFailedSectionIsShownAndHidesNothingBelowIt() {
+        val state = State.awaiting(MODULES, ArrivalHomeSectionOrder)
+            .report(NOTIF, NOTIF.loaded)
+            .report(RECENT, LCE.Error("load", IllegalStateException("boom")))
+            .report(PLAYS, PLAYS.loaded)
+            .report(GAMES, GAMES.loaded)
+
+        val items = state.toActual(strings).listItems
+        assertEquals(
+            "Failed to load data for home.RecentSongsModule.load.",
+            (items.first() as ErrorStateListModel).errorString,
+        )
+        assertEquals(PLAYS.loadedKeys + GAMES.loadedKeys, items.drop(1).map { it.dataId })
     }
 
     /**
@@ -99,13 +122,13 @@ class HomeLateSectionTest {
      * that still shows it, still first. Compose may skip any of the states in between, so every later
      * list counts, not just the next one.
      */
-    private fun assertTopStaysPut(orders: List<List<Pair<TestModule, LCE<HomeModuleState>>>>) {
-        val sectionOrders = listOf(ArrivalHomeSectionOrder, ProviderHomeSectionOrder(MODULES.map { it.name }))
+    private fun assertTopStaysPut(orders: List<List<Pair<TestModule, LCE<HomeModuleSection>>>>) {
+        val sectionOrders = listOf(ArrivalHomeSectionOrder, ProviderHomeSectionOrder(MODULES.map { it.id }))
 
         sectionOrders.forEach { sectionOrder ->
             orders.forEach { order ->
                 val lists = order
-                    .runningFold(State.awaiting(MODULES.map { it.details }, sectionOrder)) { state, (module, report) ->
+                    .runningFold(State.awaiting(MODULES, sectionOrder)) { state, (module, report) ->
                         state.report(module, report)
                     }
                     .map { keys(it) }
@@ -127,7 +150,7 @@ class HomeLateSectionTest {
         }
     }
 
-    private fun State.report(module: TestModule, report: LCE<HomeModuleState>) = withReport(module.details, report)
+    private fun State.report(module: TestModule, report: LCE<HomeModuleSection>) = withReport(module.id, report)
 
     private fun keys(state: State) = state.toActual(strings).listItems.map { it.dataId }
 
@@ -145,33 +168,26 @@ class HomeLateSectionTest {
         }
     }
 
-    private fun Pair<TestModule, LCE<HomeModuleState>>.describe(): String {
-        val data = (second as LCE.Content).data
-        return "${first.name}:${if (data.isLoading) "loading" else "loaded"}"
-    }
+    private fun Pair<TestModule, LCE<HomeModuleSection>>.describe() =
+        "${first.id}:${if (second is LCE.Loading) "loading" else "loaded"}"
 
     /** A module as Home's state sees it: what it reports while loading, and once loaded. */
     private class TestModule(
-        val name: String,
-        val priority: Priority,
+        override val id: String,
+        priority: Priority,
         val title: String?,
-        val shownWhenLoaded: Boolean,
-    ) {
-        val details = ModuleDetails(name, priority)
+        shownWhenLoaded: Boolean,
+    ) : HomeModule {
+        override val priority = priority.ordinal
+        override val showHeader = title != null
+        override val singleItemAsCard = true
 
-        val loading: LCE<HomeModuleState> =
-            LCE.Content(HomeModule.loadingStateFromName(title ?: "Unknown Module", title, LoadingType.SQUARE))
+        val loading: LCE<HomeModuleSection> = LCE.Loading("load")
 
-        val loaded: LCE<HomeModuleState> = LCE.Content(
-            HomeModuleState(moduleName = name, shouldShow = shownWhenLoaded, title = title),
-        )
-
-        val shownWithItems: LCE<HomeModuleState> = LCE.Content(
-            HomeModuleState(
-                moduleName = name,
-                shouldShow = true,
-                title = title,
-                items = listOf(
+        val shownWithItems: LCE<HomeModuleSection> = LCE.Content(
+            HomeModuleSection(
+                title = title.orEmpty(),
+                items = persistentListOf(
                     NotifListModel(
                         dataId = 1L,
                         title = "Notification",
@@ -184,14 +200,19 @@ class HomeLateSectionTest {
             ),
         )
 
-        val loadingKeys get() = (loading as LCE.Content).data.toListItemsKeys()
+        val loaded: LCE<HomeModuleSection> = if (shownWhenLoaded) shownWithItems else LCE.Uninitialized
 
-        val loadedKeys get() = (loaded as LCE.Content).data.toListItemsKeys()
+        val loadingKeys get() = keysOf(loading)
 
-        val shownKeys get() = (shownWithItems as LCE.Content).data.toListItemsKeys()
+        val loadedKeys get() = keysOf(loaded)
 
-        private fun HomeModuleState.toListItemsKeys() =
-            toListItems().filterNot { it is NoopListModel }.map { it.dataId }
+        val shownKeys get() = keysOf(shownWithItems)
+
+        override fun state(): Flow<LCE<HomeModuleSection>> = emptyFlow()
+
+        /** The rows this module's section alone gives for [report]. */
+        private fun keysOf(report: LCE<HomeModuleSection>) =
+            listOf(this).toSections().withReport(id, report).single().toListItems().map { it.dataId }
     }
 
     private companion object {

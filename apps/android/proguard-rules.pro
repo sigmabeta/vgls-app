@@ -9,10 +9,6 @@
 # VglsListViewModel, PartsListViewModel). Keep their values stable across releases.
 -keepnames class * extends androidx.lifecycle.ViewModel
 
-# HomeModule subclasses report their class name (javaClass.name / simpleName) as the failed operation
-# name and error text of the home screen's error rows.
--keepnames class * extends com.vgleadsheets.remaster.home.HomeModule
-
 # Telemetry sends the simple names of the screens shown, of the classes that log errors and of the exceptions the app
 # throws. Without this rule a release would send names that change with every build.
 -keepnames class com.vgleadsheets.**

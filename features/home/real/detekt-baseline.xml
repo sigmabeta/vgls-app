@@ -2,6 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>LongMethod:HomeModulesTest.kt:HomeModulesTest$private fun combinedOutput: Map&lt;String, HomeModuleState&gt;</ID>
+    <ID>LongMethod:HomeModulesTest.kt:HomeModulesTest$private fun combinedOutput: Map&lt;String, LCE&lt;HomeModuleSection&gt;&gt;</ID>
   </CurrentIssues>
 </SmellBaseline>

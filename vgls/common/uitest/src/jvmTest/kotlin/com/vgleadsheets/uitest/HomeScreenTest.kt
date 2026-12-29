@@ -1,10 +1,10 @@
 package com.vgleadsheets.uitest
 
 import androidx.compose.ui.unit.dp
-import com.vgleadsheets.remaster.home.HomeModuleState
 import com.vgleadsheets.remaster.home.State
 import com.vgleadsheets.uitest.harness.HeldHomeSection
 import net.sigmabeta.sage.appcomm.LCE
+import net.sigmabeta.sage.home.HomeModuleSection
 import kotlin.test.Test
 
 /** Home opens at its top, whatever order its sections report in. */
@@ -21,7 +21,7 @@ class HomeScreenTest {
         awaitHomeShowing("every other section loaded, with Popular Games and the catalogue's notification") { state ->
             val others = state.reports().filterKeys { it != HELD_MODULE }
             others.size == sectionCount - 1 &&
-                others.values.all { it is LCE.Content && !it.data.isLoading } &&
+                others.values.none { it is LCE.Loading } &&
                 others.isShown(POPULAR_GAMES_MODULE) &&
                 others.isShown(NOTIF_MODULE)
         }
@@ -36,11 +36,11 @@ class HomeScreenTest {
         assertHomeSectionHeaderShownWhole(HeldHomeSection.TITLE)
     }
 
-    private fun State.reports(): Map<String, LCE<HomeModuleState>> =
-        moduleStatesByPriority.mapKeys { (module, _) -> module.name }
+    /** What each module that has reported last said. */
+    private fun State.reports(): Map<String, LCE<HomeModuleSection>> =
+        sections.filter { it.hasEmitted }.associate { it.id to it.lce }
 
-    private fun Map<String, LCE<HomeModuleState>>.isShown(module: String) =
-        (get(module) as? LCE.Content)?.data?.shouldShow == true
+    private fun Map<String, LCE<HomeModuleSection>>.isShown(module: String) = get(module) is LCE.Content
 
     private companion object {
         const val HELD_MODULE = "HeldHomeSection"

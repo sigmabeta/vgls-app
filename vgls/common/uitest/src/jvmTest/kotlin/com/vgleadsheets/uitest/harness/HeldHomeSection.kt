@@ -1,8 +1,7 @@
 package com.vgleadsheets.uitest.harness
 
-import com.vgleadsheets.remaster.home.HomeModule
-import com.vgleadsheets.remaster.home.HomeModuleState
 import com.vgleadsheets.remaster.home.Priority
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -11,8 +10,9 @@ import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.appcomm.SageAction
 import net.sigmabeta.sage.components.GridImageListModel
 import net.sigmabeta.sage.components.LoadingType
+import net.sigmabeta.sage.home.HomeModule
+import net.sigmabeta.sage.home.HomeModuleSection
 import net.sigmabeta.sage.images.SourceInfo
-import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.ui.Icon
 
 /**
@@ -21,7 +21,11 @@ import net.sigmabeta.sage.ui.Icon
  * apps. Held, it reports nothing at all, like a section whose module is slow to start, until the spec
  * releases it with something to show.
  */
-class HeldHomeSection(delayManager: DelayManager) : HomeModule(Priority.MID, delayManager) {
+class HeldHomeSection : HomeModule {
+    override val id = "HeldHomeSection"
+    override val priority = Priority.MID.ordinal
+    override val loadingType = LoadingType.SQUARE
+
     /** Whether the section shows; `null` while it is held. */
     private val shown = MutableStateFlow<Boolean?>(false)
 
@@ -35,21 +39,10 @@ class HeldHomeSection(delayManager: DelayManager) : HomeModule(Priority.MID, del
         shown.value = true
     }
 
-    override fun title() = TITLE
-
-    override fun loadingType() = LoadingType.SQUARE
-
-    override fun state(): Flow<LCE<HomeModuleState>> = shown
+    override fun state(): Flow<LCE<HomeModuleSection>> = shown
         .filterNotNull()
         .map { show ->
-            LCE.Content(
-                HomeModuleState(
-                    moduleName = "HeldHomeSection",
-                    shouldShow = show,
-                    title = TITLE,
-                    items = if (show) ITEMS else emptyList(),
-                ),
-            )
+            if (show) LCE.Content(HomeModuleSection(title = TITLE, items = ITEMS)) else LCE.Uninitialized
         }
 
     companion object {
@@ -65,6 +58,6 @@ class HeldHomeSection(delayManager: DelayManager) : HomeModule(Priority.MID, del
                 imagePlaceholder = Icon.Album,
                 clickAction = SageAction.Noop,
             )
-        }
+        }.toImmutableList()
     }
 }
