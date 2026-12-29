@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -100,6 +101,9 @@ class GameDetailViewModelTest {
                 stub<FavoriteSongDataSource>(fallback = nothing),
                 stub<FavoriteGameDataSource>(fallback = nothing),
                 stub<FavoriteComposerDataSource>(fallback = nothing),
+                songCatalogChanges = flowOf(0L),
+                gameCatalogChanges = flowOf(0L),
+                composerCatalogChanges = flowOf(0L),
             ),
             offlineRepository = RealOfflineRepository(
                 songs,
@@ -111,6 +115,9 @@ class GameDetailViewModelTest {
                 stub<OfflineUpdateResultDataSource>(fallback = nothing),
                 stub<DbStatisticsDataSource>(fallback = nothing),
                 stub<TimeProvider>(fallback = nothing),
+                songCatalogChanges = flowOf(0L),
+                composerCatalogChanges = flowOf(0L),
+                gameCatalogChanges = flowOf(0L),
             ),
             telemetry = telemetry,
             catalogTelemetry = RealCatalogTelemetry(telemetry),

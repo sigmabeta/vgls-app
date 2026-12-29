@@ -97,6 +97,9 @@ internal fun TestScope.viewerViewModel(
             coroutineScope = backgroundScope,
             dispatchers = dispatchers,
             hatchet = RecordingHatchet(),
+            songCatalogChanges = flowOf(0L),
+            gameCatalogChanges = flowOf(0L),
+            composerCatalogChanges = flowOf(0L),
         ),
         urlInfoProvider = UrlInfoProvider(
             environmentManager = EnvironmentManager(storage, Environment.entries, Environment.PROD),

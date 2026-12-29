@@ -38,6 +38,6 @@ implementations and their implementation-only helpers. Only a few depend on it d
 - **Tests (`jvmTest`):** the catalog refresh and its Sheet changes (`DbUpdaterTest`), the update
   check (`UpdateManagerTest`), kept Setlists (`SetlistOfflineRepositoryTest`), Setlist default names
   (`UniqueDefaultNameTest`), play counts and recent Songs (`SongHistoryRepositoryTest`), stored ids the
-  catalog no longer has (`MissingCatalogRowsTest`), and the Sheet retention and its helpers
-  (`RetainingSheetRetentionTest`, `RetentionBookkeepingTest`, `KeptSongsTest`,
-  `PendingSheetChangesTest`, `TurnsTest`).
+  catalog no longer has (`MissingCatalogRowsTest`), lists that follow catalog updates
+  (`OpenListsRefreshTest`), and the Sheet retention and its helpers (`RetainingSheetRetentionTest`,
+  `RetentionBookkeepingTest`, `KeptSongsTest`, `PendingSheetChangesTest`, `TurnsTest`).

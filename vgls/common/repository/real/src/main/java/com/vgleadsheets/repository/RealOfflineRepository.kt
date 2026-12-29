@@ -13,10 +13,19 @@ import com.vgleadsheets.model.time.TimeType
 import com.vgleadsheets.model.updates.OfflineJobStatus
 import com.vgleadsheets.model.updates.OfflineUpdateResult
 import net.sigmabeta.sage.time.TimeProvider
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlin.time.Instant
 
+/**
+ * Room-backed [OfflineRepository].
+ *
+ * Each list re-resolves its stored catalog ids when its catalog table changes, so a list opened while
+ * the catalog is missing rows picks them up after a refresh without reopening. A catalog write that
+ * leaves the resolved list alone does not re-emit it.
+ */
 class RealOfflineRepository(
     private val songDataSource: SongDataSource,
     private val composerDataSource: ComposerDataSource,
@@ -27,6 +36,9 @@ class RealOfflineRepository(
     private val offlineUpdateResultDataSource: OfflineUpdateResultDataSource,
     private val dbStatisticsDataSource: DbStatisticsDataSource,
     private val threeTenTime: TimeProvider,
+    private val songCatalogChanges: Flow<Long>,
+    private val composerCatalogChanges: Flow<Long>,
+    private val gameCatalogChanges: Flow<Long>,
 ) : OfflineRepository {
     override suspend fun addOfflineSong(id: Long) {
         offlineSongDataSource.addOffline(id)
@@ -42,9 +54,11 @@ class RealOfflineRepository(
 
     override fun getAllSongs() = offlineSongDataSource
         .getAll()
+        .onCatalogChange(songCatalogChanges)
         .mapListNotNullTo {
             songDataSource.getOneByIdOrNull(it.id)
         }
+        .distinctUntilChanged()
 
     /** The ids of the Songs with an Offline mark of their own, whether or not the catalog has them. */
     override suspend fun getOfflineSongIds(): List<Long> = offlineSongDataSource.getAll().first().map { it.id }
@@ -61,9 +75,11 @@ class RealOfflineRepository(
 
     override fun getAllComposers() = offlineComposerDataSource
         .getAll()
+        .onCatalogChange(composerCatalogChanges)
         .mapListNotNullTo {
             composerDataSource.getOneByIdOrNull(it.id)
         }
+        .distinctUntilChanged()
 
     override fun isOfflineComposer(id: Long) = offlineComposerDataSource.isOfflineComposer(id)
 
@@ -79,25 +95,31 @@ class RealOfflineRepository(
 
     override fun getAllGames() = offlineGameDataSource
         .getAll()
+        .onCatalogChange(gameCatalogChanges)
         .mapListNotNullTo {
             gameDataSource.getOneByIdOrNull(it.id)
         }
+        .distinctUntilChanged()
 
     override fun getAllGameSongs() = offlineGameDataSource
         .getAll()
+        .onCatalogChange(songCatalogChanges)
         .map { games ->
             games.flatMap { offline ->
                 songDataSource.getSongsForGameSync(offline.id)
             }
         }
+        .distinctUntilChanged()
 
     override fun getAllComposerSongs() = offlineComposerDataSource
         .getAll()
+        .onCatalogChange(songCatalogChanges)
         .map { composers ->
             composers.flatMap { offline ->
                 songDataSource.getSongsForComposerSync(offline.id)
             }
         }
+        .distinctUntilChanged()
 
     override fun getAllUpdateResults() = offlineUpdateResultDataSource.getAll()
 

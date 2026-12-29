@@ -178,6 +178,9 @@ class HomeModulesTest {
             coroutineScope = CoroutineScope(EmptyCoroutineContext),
             dispatchers = SageDispatchers.single(Dispatchers.Unconfined),
             hatchet = RecordingHatchet(),
+            songCatalogChanges = flowOf(0L),
+            gameCatalogChanges = flowOf(0L),
+            composerCatalogChanges = flowOf(0L),
         )
         val module = RecentSongsModule(
             history,
@@ -238,6 +241,9 @@ class HomeModulesTest {
             coroutineScope = CoroutineScope(EmptyCoroutineContext),
             dispatchers = SageDispatchers.single(Dispatchers.Unconfined),
             hatchet = hatchet,
+            songCatalogChanges = flowOf(0L),
+            gameCatalogChanges = flowOf(0L),
+            composerCatalogChanges = flowOf(0L),
         )
         val randomRepository = RealRandomRepository(songSource, composerSource, gameSource, hatchet)
 

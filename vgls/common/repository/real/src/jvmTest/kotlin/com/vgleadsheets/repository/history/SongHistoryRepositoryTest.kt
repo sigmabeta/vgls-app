@@ -204,5 +204,8 @@ class SongHistoryRepositoryTest {
             Dispatchers.Unconfined,
         ),
         hatchet = RecordingHatchet(),
+        songCatalogChanges = flowOf(0L),
+        gameCatalogChanges = flowOf(0L),
+        composerCatalogChanges = flowOf(0L),
     )
 }

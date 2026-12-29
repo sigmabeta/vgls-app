@@ -173,32 +173,40 @@ class FixturePlayCountsTest {
             }
         }
 
-        fun repository(scope: CoroutineScope) = RealSongHistoryRepository(
-            songHistoryDataSource = SongHistoryAndroidDataSource(
-                userContent.songHistoryEntryDao(),
-                SongHistoryConverter(),
-            ),
-            gamePlayCountDataSource = GamePlayCountAndroidDataSource(
-                userContent.gamePlayCountDao(),
-                GamePlayCountConverter(),
-            ),
-            composerPlayCountDataSource = ComposerPlayCountAndroidDataSource(
-                userContent.composerPlayCountDao(),
-                ComposerPlayCountConverter(),
-            ),
-            songPlayCountDataSource = SongPlayCountAndroidDataSource(
-                userContent.songPlayCountDao(),
-                SongPlayCountConverter(),
-            ),
-            tagValuePlayCountDataSource = TagValuePlayCountAndroidDataSource(userContent.tagValuePlayCountDao()),
-            gameDataSource = GameAndroidDataSource(GameConverter(), catalog.gameDao()),
-            composerDataSource = ComposerAndroidDataSource(ComposerConverter(), catalog.composerDao()),
-            tagValueDataSource = TagValueAndroidDataSource(TagValueConverter(), catalog.tagValueDao()),
-            songDataSource = SongAndroidDataSource(SongConverter(), catalog.songDao()),
-            coroutineScope = scope,
-            dispatchers = SageDispatchers(Dispatchers.IO, Dispatchers.IO, Dispatchers.IO, Dispatchers.IO),
-            hatchet = RecordingHatchet(),
-        )
+        fun repository(scope: CoroutineScope): RealSongHistoryRepository {
+            val games = GameAndroidDataSource(GameConverter(), catalog.gameDao())
+            val composers = ComposerAndroidDataSource(ComposerConverter(), catalog.composerDao())
+            val songs = SongAndroidDataSource(SongConverter(), catalog.songDao())
+            return RealSongHistoryRepository(
+                songHistoryDataSource = SongHistoryAndroidDataSource(
+                    userContent.songHistoryEntryDao(),
+                    SongHistoryConverter(),
+                ),
+                gamePlayCountDataSource = GamePlayCountAndroidDataSource(
+                    userContent.gamePlayCountDao(),
+                    GamePlayCountConverter(),
+                ),
+                composerPlayCountDataSource = ComposerPlayCountAndroidDataSource(
+                    userContent.composerPlayCountDao(),
+                    ComposerPlayCountConverter(),
+                ),
+                songPlayCountDataSource = SongPlayCountAndroidDataSource(
+                    userContent.songPlayCountDao(),
+                    SongPlayCountConverter(),
+                ),
+                tagValuePlayCountDataSource = TagValuePlayCountAndroidDataSource(userContent.tagValuePlayCountDao()),
+                gameDataSource = games,
+                composerDataSource = composers,
+                tagValueDataSource = TagValueAndroidDataSource(TagValueConverter(), catalog.tagValueDao()),
+                songDataSource = songs,
+                coroutineScope = scope,
+                dispatchers = SageDispatchers(Dispatchers.IO, Dispatchers.IO, Dispatchers.IO, Dispatchers.IO),
+                hatchet = RecordingHatchet(),
+                songCatalogChanges = songs.getHighestId(),
+                gameCatalogChanges = games.getHighestId(),
+                composerCatalogChanges = composers.getHighestId(),
+            )
+        }
     }
 
     private fun withFixture(block: suspend Databases.() -> Unit) {

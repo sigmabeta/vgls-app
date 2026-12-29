@@ -10,6 +10,7 @@ import com.vgleadsheets.model.Game
 import com.vgleadsheets.model.Song
 import java.util.Random
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.take
@@ -24,8 +25,9 @@ class RealRandomRepository(
 
     override fun getRandomSong(seed: Long?) = songDataSource
         .getHighestId()
-        .map { limit -> randomSongHelper(limit, seed) }
         .take(1)
+        .map { limit -> if (limit <= 0) null else randomSongHelper(limit, seed) }
+        .filterNotNull()
 
     override fun getRandomSongs(count: Int, seed: Long?) = songDataSource
         .getHighestId()
@@ -41,7 +43,11 @@ class RealRandomRepository(
 
     override fun getRandomComposer(seed: Long?) = composerDataSource
         .getHighestId()
+        .take(1)
         .map { limit ->
+            if (limit <= 0) {
+                return@map null
+            }
             var randomComposer: Composer? = null
             val rng = getRng(seed)
             while (randomComposer == null) {
@@ -53,11 +59,15 @@ class RealRandomRepository(
             }
             randomComposer
         }
-        .take(1)
+        .filterNotNull()
 
     override fun getRandomGame(seed: Long?) = gameDataSource
         .getHighestId()
+        .take(1)
         .map { limit ->
+            if (limit <= 0) {
+                return@map null
+            }
             var randomGame: Game? = null
             val rng = getRng(seed)
 
@@ -70,7 +80,7 @@ class RealRandomRepository(
             }
             randomGame
         }
-        .take(1)
+        .filterNotNull()
 
     private suspend fun randomSongHelper(limit: Long, seed: Long?): Song {
         val rng = getRng(seed)

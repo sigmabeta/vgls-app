@@ -5,7 +5,11 @@ import com.vgleadsheets.model.Game
 import com.vgleadsheets.model.Song
 import kotlinx.coroutines.flow.Flow
 
-/** Picks catalog items at random; the same non-null `seed` picks the same items again. */
+/**
+ * Picks catalog items at random; the same non-null `seed` picks the same items again.
+ *
+ * The single-item pickers emit nothing while the catalog is empty.
+ */
 interface RandomRepository {
     fun getRandomSong(seed: Long? = null): Flow<Song>
 

@@ -78,7 +78,7 @@ interface GameRoomDao : RoomDao<GameEntity> {
     suspend fun countIgdbImages(): Int
 
     @Query(QUERY_HIGHEST_ID)
-    fun getHighestId(): Flow<GameEntity>
+    fun getHighestId(): Flow<GameEntity?>
 
     @Query(QUERY_DELETE)
     override suspend fun nukeTable()
