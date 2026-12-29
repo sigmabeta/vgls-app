@@ -15,13 +15,24 @@ import com.vgleadsheets.model.history.SongHistoryEntry
 import com.vgleadsheets.model.history.SongPlayCount
 import com.vgleadsheets.model.history.TagValuePlayCount
 import com.vgleadsheets.model.tag.TagValue
+import com.vgleadsheets.repository.onCatalogChange
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import net.sigmabeta.sage.coroutines.SageDispatchers
 import net.sigmabeta.sage.logging.Hatchet
 
+/**
+ * Room-backed [SongHistoryRepository].
+ *
+ * The most-played and recent lists re-resolve their stored ids when their catalog table changes, so a
+ * list opened while the catalog is missing rows picks them up after a refresh without reopening. A
+ * catalog write that leaves the resolved list alone does not re-emit it.
+ */
 class RealSongHistoryRepository(
     private val songHistoryDataSource: SongHistoryDataSource,
     private val gamePlayCountDataSource: GamePlayCountDataSource,
@@ -35,6 +46,9 @@ class RealSongHistoryRepository(
     private val coroutineScope: CoroutineScope,
     private val dispatchers: SageDispatchers,
     private val hatchet: Hatchet,
+    private val songCatalogChanges: Flow<Long> = flowOf(0L),
+    private val gameCatalogChanges: Flow<Long> = flowOf(0L),
+    private val composerCatalogChanges: Flow<Long> = flowOf(0L),
 ) : SongHistoryRepository {
     override suspend fun clearUsage() {
         songHistoryDataSource.nukeTable()
@@ -81,15 +95,19 @@ class RealSongHistoryRepository(
 
     override fun getMostPlaysGames() = gamePlayCountDataSource
         .getMostPlays()
+        .onCatalogChange(gameCatalogChanges)
         .mapListNotNullTo { item ->
             gameDataSource.getOneByIdOrNull(item.id)?.let { item to it }
         }
+        .distinctUntilChanged()
 
     override fun getMostPlaysComposers() = composerPlayCountDataSource
         .getMostPlays()
+        .onCatalogChange(composerCatalogChanges)
         .mapListNotNullTo { item ->
             composerDataSource.getOneByIdOrNull(item.id)?.let { item to it }
         }
+        .distinctUntilChanged()
 
     /**
      * Derived from the Songs' counts on every play and catalog update, never stored by Tag Value: a
@@ -105,18 +123,22 @@ class RealSongHistoryRepository(
 
     override fun getMostPlaysSongs() = songPlayCountDataSource
         .getMostPlays()
+        .onCatalogChange(songCatalogChanges)
         .mapListNotNullTo { item ->
             songDataSource.getOneByIdOrNull(item.id)?.let { item to it }
         }
+        .distinctUntilChanged()
 
     override fun getRecentSongs() = songHistoryDataSource
         .getRecentSongs()
+        .onCatalogChange(songCatalogChanges)
         .map { list ->
             list.filter { it.id != null }
                 .distinctBy { it.songId }
                 .mapNotNull { item -> songDataSource.getOneByIdOrNull(item.songId)?.let { item to it } }
                 .take(MAXIMUM_SONG_HISTORY)
         }
+        .distinctUntilChanged()
 
     private suspend fun incrementPlayCountForComposersForSong(id: Long, currentTime: Long) {
         val composers = composerDataSource.getComposersForSongSync(id)

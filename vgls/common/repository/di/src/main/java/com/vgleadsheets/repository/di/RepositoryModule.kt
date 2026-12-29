@@ -306,6 +306,9 @@ object RepositoryModule {
         coroutineScope,
         dispatchers,
         hatchet,
+        songCatalogChanges = songDataSource.getHighestId(),
+        gameCatalogChanges = gameDataSource.getHighestId(),
+        composerCatalogChanges = composerDataSource.getHighestId(),
     )
 
     @Provides
@@ -324,6 +327,9 @@ object RepositoryModule {
         favoriteSongDataSource,
         favoriteGameDataSource,
         favoriteComposerDataSource,
+        songCatalogChanges = songDataSource.getHighestId(),
+        gameCatalogChanges = gameDataSource.getHighestId(),
+        composerCatalogChanges = composerDataSource.getHighestId(),
     )
 
     @Provides
@@ -380,6 +386,9 @@ object RepositoryModule {
         offlineUpdateResultDataSource,
         dbStatisticsDataSource,
         threeTenTime,
+        songCatalogChanges = songDataSource.getHighestId(),
+        composerCatalogChanges = composerDataSource.getHighestId(),
+        gameCatalogChanges = gameDataSource.getHighestId(),
     )
 
     @Provides
