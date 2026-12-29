@@ -1,6 +1,6 @@
 package com.vgleadsheets.repository.history
 
-import com.vgleadsheets.conversion.mapListTo
+import com.vgleadsheets.conversion.mapListNotNullTo
 import com.vgleadsheets.database.dao.ComposerDataSource
 import com.vgleadsheets.database.dao.GameDataSource
 import com.vgleadsheets.database.dao.SongDataSource
@@ -78,20 +78,20 @@ class RealSongHistoryRepository(
 
     override fun getMostPlaysGames() = gamePlayCountDataSource
         .getMostPlays()
-        .mapListTo { item ->
-            item to gameDataSource.getOneByIdSync(item.id)
+        .mapListNotNullTo { item ->
+            gameDataSource.getOneByIdOrNull(item.id)?.let { item to it }
         }
 
     override fun getMostPlaysComposers() = composerPlayCountDataSource
         .getMostPlays()
-        .mapListTo { item ->
-            item to composerDataSource.getOneByIdSync(item.id)
+        .mapListNotNullTo { item ->
+            composerDataSource.getOneByIdOrNull(item.id)?.let { item to it }
         }
 
     override fun getMostPlaysTagValues() = tagValuePlayCountDataSource
         .getMostPlays()
-        .mapListTo { item ->
-            item to tagValueDataSource.getOneByIdSync(item.id)
+        .mapListNotNullTo { item ->
+            tagValueDataSource.getOneByIdOrNull(item.id)?.let { item to it }
         }
         .map { list ->
             list.filter { pair -> !pair.second.isDifficultyValue() }
@@ -99,8 +99,8 @@ class RealSongHistoryRepository(
 
     override fun getMostPlaysSongs() = songPlayCountDataSource
         .getMostPlays()
-        .mapListTo { item ->
-            item to songDataSource.getOneByIdSync(item.id)
+        .mapListNotNullTo { item ->
+            songDataSource.getOneByIdOrNull(item.id)?.let { item to it }
         }
 
     override fun getRecentSongs() = songHistoryDataSource
@@ -108,8 +108,8 @@ class RealSongHistoryRepository(
         .map { list ->
             list.filter { it.id != null }
                 .distinctBy { it.songId }
+                .mapNotNull { item -> songDataSource.getOneByIdOrNull(item.songId)?.let { item to it } }
                 .take(MAXIMUM_SONG_HISTORY)
-                .map { item -> item to songDataSource.getOneByIdSync(item.songId) }
         }
 
     private suspend fun incrementPlayCountForComposersForSong(id: Long, currentTime: Long) {

@@ -28,6 +28,7 @@ class FakeDataSource(
     override suspend fun hasIgdbImage(): Boolean = unused()
     override fun getOneById(id: Long): Flow<Game> = unused()
     override suspend fun getOneByIdSync(id: Long): Game = unused()
+    override suspend fun getOneByIdOrNull(id: Long): Game? = unused()
     override fun getAll(): Flow<List<Game>> = unused()
     override suspend fun remove(ids: List<Long>) = unused()
     override suspend fun insert(models: List<Game>) = unused()

@@ -1,6 +1,6 @@
 package com.vgleadsheets.repository
 
-import com.vgleadsheets.conversion.mapListTo
+import com.vgleadsheets.conversion.mapListNotNullTo
 import com.vgleadsheets.database.dao.ComposerAliasDataSource
 import com.vgleadsheets.database.dao.ComposerDataSource
 import com.vgleadsheets.database.dao.GameAliasDataSource
@@ -71,11 +71,10 @@ class RealSearchRepository(
     @Suppress("MaxLineLength")
     private fun searchSongAliases(searchQuery: String) = songAliasDataSource
         .searchByName("%$searchQuery%") // Percent characters allow characters before and after the query to match.
-        .mapListTo {
-            val tempSong = songDataSource.getOneByIdSync(it.songId)
-            tempSong.copy(
-                name = "${tempSong.name} (${it.name})"
-            )
+        .mapListNotNullTo { alias ->
+            songDataSource.getOneByIdOrNull(alias.songId)?.let { song ->
+                song.copy(name = "${song.name} (${alias.name})")
+            }
         }
 
     @Suppress("MaxLineLength")
@@ -85,11 +84,10 @@ class RealSearchRepository(
     @Suppress("MaxLineLength")
     private fun searchGameAliases(searchQuery: String) = gameAliasDataSource
         .searchByName("%$searchQuery%") // Percent characters allow characters before and after the query to match.
-        .mapListTo {
-            val tempGame = gameDataSource.getOneByIdSync(it.gameId)
-            tempGame.copy(
-                name = "${tempGame.name} (${it.name})"
-            )
+        .mapListNotNullTo { alias ->
+            gameDataSource.getOneByIdOrNull(alias.gameId)?.let { game ->
+                game.copy(name = "${game.name} (${alias.name})")
+            }
         }
 
     @Suppress("MaxLineLength")
@@ -99,10 +97,9 @@ class RealSearchRepository(
     @Suppress("MaxLineLength")
     private fun searchComposerAliases(searchQuery: String) = composerAliasDataSource
         .searchByName("%$searchQuery%") // Percent characters allow characters before and after the query to match.
-        .mapListTo {
-            val tempComposer = composerDataSource.getOneByIdSync(it.composerId)
-            tempComposer.copy(
-                name = "${tempComposer.name} (${it.name})"
-            )
+        .mapListNotNullTo { alias ->
+            composerDataSource.getOneByIdOrNull(alias.composerId)?.let { composer ->
+                composer.copy(name = "${composer.name} (${alias.name})")
+            }
         }
 }

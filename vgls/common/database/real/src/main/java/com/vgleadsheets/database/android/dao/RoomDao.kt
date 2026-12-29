@@ -8,6 +8,8 @@ interface RoomDao<EntityType> {
 
     suspend fun getOneByIdSync(id: Long): EntityType
 
+    suspend fun getOneByIdOrNull(id: Long): EntityType?
+
     fun getAll(): Flow<List<EntityType>>
 
     suspend fun insert(entities: List<@JvmSuppressWildcards EntityType>)

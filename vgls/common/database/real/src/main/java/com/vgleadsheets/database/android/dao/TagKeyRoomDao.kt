@@ -25,6 +25,9 @@ interface TagKeyRoomDao : RoomDao<TagKeyEntity> {
     @Query(QUERY_SINGLE)
     override suspend fun getOneByIdSync(id: Long): TagKeyEntity
 
+    @Query(QUERY_SINGLE)
+    override suspend fun getOneByIdOrNull(id: Long): TagKeyEntity?
+
     @Query(QUERY_ALL)
     override fun getAll(): Flow<List<TagKeyEntity>>
 

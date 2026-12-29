@@ -58,7 +58,7 @@ interface SongRoomDao : RoomDao<SongEntity> {
     override suspend fun getOneByIdSync(id: Long): SongEntity
 
     @Query(QUERY_SINGLE)
-    suspend fun getOneByIdOrNull(id: Long): SongEntity?
+    override suspend fun getOneByIdOrNull(id: Long): SongEntity?
 
     @Query(QUERY_IDS_BY_FILENAME)
     suspend fun getIdsByFilename(filename: String): List<Long>

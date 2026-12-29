@@ -34,6 +34,9 @@ interface GameAliasRoomDao : RoomDao<GameAliasEntity> {
     @Query(QUERY_SINGLE)
     override suspend fun getOneByIdSync(id: Long): GameAliasEntity
 
+    @Query(QUERY_SINGLE)
+    override suspend fun getOneByIdOrNull(id: Long): GameAliasEntity?
+
     @Query(QUERY_ALL)
     override fun getAll(): Flow<List<GameAliasEntity>>
 

@@ -1,6 +1,6 @@
 package com.vgleadsheets.repository
 
-import com.vgleadsheets.conversion.mapListTo
+import com.vgleadsheets.conversion.mapListNotNullTo
 import com.vgleadsheets.database.dao.ComposerDataSource
 import com.vgleadsheets.database.dao.GameDataSource
 import com.vgleadsheets.database.dao.SongDataSource
@@ -42,20 +42,20 @@ class RealFavoriteRepository(
 
     override fun getAllSongs() = favoriteSongDataSource
         .getAll()
-        .mapListTo {
-            songDataSource.getOneByIdSync(it.id)
+        .mapListNotNullTo {
+            songDataSource.getOneByIdOrNull(it.id)
         }
 
     override fun getAllGames() = favoriteGameDataSource
         .getAll()
-        .mapListTo {
-            gameDataSource.getOneByIdSync(it.id)
+        .mapListNotNullTo {
+            gameDataSource.getOneByIdOrNull(it.id)
         }
 
     override fun getAllComposers() = favoriteComposerDataSource
         .getAll()
-        .mapListTo {
-            composerDataSource.getOneByIdSync(it.id)
+        .mapListNotNullTo {
+            composerDataSource.getOneByIdOrNull(it.id)
         }
 
     override fun isFavoriteSong(id: Long) = favoriteSongDataSource.isFavoriteSong(id)

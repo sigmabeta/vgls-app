@@ -33,6 +33,7 @@ class FakeDataSource(
     override suspend fun hasMetadataPhoto(): Boolean = unused()
     override fun getOneById(id: Long): Flow<Composer> = unused()
     override suspend fun getOneByIdSync(id: Long): Composer = unused()
+    override suspend fun getOneByIdOrNull(id: Long): Composer? = unused()
     override fun getAll(): Flow<List<Composer>> = unused()
     override suspend fun remove(ids: List<Long>) = unused()
     override suspend fun insert(models: List<Composer>) = unused()

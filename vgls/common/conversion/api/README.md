@@ -5,7 +5,7 @@
 ## Contents
 
 - `Converter<ModelType, EntityType>` with `toEntity()`/`toModel()` and list/flow helper extensions
-  (`mapListTo`).
+  (`mapListTo`, `mapListNotNullTo`).
 - `src/main/java` (`jvmSharedMain`): `FromNetwork.kt` maps `VglsApiGame`, `ApiSong` and `ApiComposer`
   to `Game`, `Song` and `Composer`, taking the device-side fields (play counts, favorites, offline
   flags, timestamps) as arguments.

@@ -37,6 +37,10 @@ class ComposerAndroidDataSource(
         .getOneByIdSync(id)
         .toModel(gameImageUrlsByComposerSync())
 
+    override suspend fun getOneByIdOrNull(id: Long) = roomImpl
+        .getOneByIdOrNull(id)
+        ?.toModel(gameImageUrlsByComposerSync())
+
     override fun getAll() = roomImpl
         .getAll()
         .toModelsWithGameImages()

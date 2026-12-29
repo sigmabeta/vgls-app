@@ -4,12 +4,6 @@ import com.vgleadsheets.model.Song
 import kotlinx.coroutines.flow.Flow
 
 interface SongDataSource : DataSource<Song> {
-    /**
-     * The Song with [id], or null when the catalog no longer has it. Unlike [getOneByIdSync], which
-     * fails on a missing row, this is safe for a stored reference such as a Setlist entry.
-     */
-    suspend fun getOneByIdOrNull(id: Long): Song?
-
     /** The ids of the Songs whose Sheets are stored under [filename]. */
     suspend fun getIdsByFilename(filename: String): List<Long>
 

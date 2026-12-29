@@ -33,6 +33,9 @@ interface SongAliasRoomDao : RoomDao<SongAliasEntity> {
     @Query(QUERY_SINGLE)
     override suspend fun getOneByIdSync(id: Long): SongAliasEntity
 
+    @Query(QUERY_SINGLE)
+    override suspend fun getOneByIdOrNull(id: Long): SongAliasEntity?
+
     @Query(QUERY_ALL)
     override fun getAll(): Flow<List<SongAliasEntity>>
 
