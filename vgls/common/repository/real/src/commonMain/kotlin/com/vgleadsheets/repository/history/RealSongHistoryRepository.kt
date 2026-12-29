@@ -143,8 +143,9 @@ class RealSongHistoryRepository(
             .getRelationsForSongs(songPlays.map { it.id })
             .groupBy({ it.tagValueId }, { playsBySong.getValue(it.songId) })
 
-        // A relation read while a catalog update lands can name a Tag Value that is not in the list. It is
-        // passed over here, and counted when the update makes the Tag Values emit again.
+        // The list and the relations can come from either side of a catalog update. Every update numbers
+        // the Tag Values from 1 again, so such a relation usually matches a different Tag Value, and the
+        // counts are wrong until the update makes the Tag Values emit again. One with no match is skipped.
         return tagValues.mapNotNull { tagValue ->
             playsByTagValue[tagValue.id]?.let { plays ->
                 val count = TagValuePlayCount(

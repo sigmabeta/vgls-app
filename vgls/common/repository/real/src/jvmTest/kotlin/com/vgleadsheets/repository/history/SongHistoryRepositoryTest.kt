@@ -50,6 +50,30 @@ class SongHistoryRepositoryTest {
         assertEquals(2, seen.size)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun aPlayCountedHalfwayThroughARenumberingIsPutRightByTheTagValues() = runTest(UnconfinedTestDispatcher()) {
+        songPlays.value = listOf(SongPlayCount(10, 7, 100), SongPlayCount(20, 2, 200))
+        updateCatalog(listOf(tagValue(1, "Funky"), tagValue(2, "Calm")), 10L to 1L, 20L to 2L)
+        val seen = mutableListOf<List<Pair<TagValuePlayCount, TagValue>>>()
+        repository().getMostPlaysTagValues().onEach { seen += it }.launchIn(backgroundScope)
+
+        // The same two ids, swapped: the play is counted with the new relations but the old Tag Values.
+        relations = listOf(SongTagValueRelation(10, 2), SongTagValueRelation(20, 1))
+        songPlays.value = listOf(SongPlayCount(10, 8, 300), SongPlayCount(20, 2, 200))
+        assertEquals(listOf("Calm" to 8, "Funky" to 2), seen.last().map { it.second.name to it.first.playCount })
+
+        tagValues.value = listOf(tagValue(1, "Calm"), tagValue(2, "Funky"))
+
+        assertEquals(
+            listOf(
+                TagValuePlayCount(2, 8, 300) to tagValue(2, "Funky"),
+                TagValuePlayCount(1, 2, 200) to tagValue(1, "Calm"),
+            ),
+            seen.last(),
+        )
+    }
+
     @Test
     fun aCatalogWithFewerTagValuesThanBeforeStillLoads() = runTest {
         songPlays.value = listOf(SongPlayCount(10, 7, 100), SongPlayCount(20, 2, 200))

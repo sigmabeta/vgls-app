@@ -67,9 +67,15 @@ class FixturePlayCountsTest {
             .flatMap { play -> fixture.songsById.getValue(play.songId).tagValueIds.map { it to play.timeMs } }
             .groupBy({ it.first }, { it.second })
 
+        val difficultyIds = catalog.tagValueDao().getAll().first()
+            .filter { TagValueConverter().entityToModel(it).isDifficultyValue() }
+            .map { it.id }
+            .toSet()
+
         val played = repository(this).getMostPlaysTagValues().first()
 
-        assertTrue(played.isNotEmpty())
+        assertTrue(difficultyIds.any { it in expected })
+        assertEquals(expected.keys - difficultyIds, played.map { (count, _) -> count.id }.toSet())
         played.forEach { (count, tagValue) ->
             val times = expected.getValue(tagValue.id)
             assertEquals(tagValue.id, count.id)
