@@ -13,6 +13,7 @@ Running 16 verification task(s); logs -> build/verification/logs
     PASS in Ns
 ──▶ detekt           ./gradlew detekt --continue
     FAIL in Ns (see build/verification/logs/detekt.log)
+      no failing test in JUnit XML; log is empty
 ──▶ android-api      ./gradlew androidApiCheck --continue
     PASS in Ns
 ──▶ screenshot       ./gradlew :vgls:android:ui:previews:real:verifyPaparazziDebug --continue
@@ -58,6 +59,10 @@ Verification summary — DATE
 
 OVERALL: FAIL
 
+Failures:
+  detekt (see build/verification/logs/detekt.log)
+    no failing test in JUnit XML; log is empty
+
 Artifacts under build/verification/:
   logs/          full output per task (start here for any FAIL)
   reports/       lint, static-analysis and HTML test reports (per module)
@@ -93,6 +98,10 @@ Verification summary — DATE
   apk-release      PASS Ns
 
 OVERALL: FAIL
+
+Failures:
+  detekt (see build/verification/logs/detekt.log)
+    no failing test in JUnit XML; log is empty
 
 Artifacts under build/verification/:
   logs/          full output per task (start here for any FAIL)
