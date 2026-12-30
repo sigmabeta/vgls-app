@@ -10,7 +10,7 @@ import net.sigmabeta.sage.appcomm.asLce
 import net.sigmabeta.sage.home.HomeModuleSection
 
 /** How many placeholders each of Home's sections shows while it loads. */
-internal const val HOME_LOADING_ITEM_COUNT = 5
+const val HOME_LOADING_ITEM_COUNT = 5
 
 /**
  * The states of the Home module named [id] whose sections these are: loading first, so that Home hears

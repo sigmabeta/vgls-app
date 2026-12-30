@@ -7,6 +7,7 @@ import com.vgleadsheets.composables.previews.ListScreenPreview
 import com.vgleadsheets.model.IgdbImages
 import com.vgleadsheets.model.generator.FakeModelGenerator
 import net.sigmabeta.sage.ui.StringGenerator
+import com.vgleadsheets.remaster.home.HOME_LOADING_ITEM_COUNT
 import com.vgleadsheets.remaster.home.Priority
 import com.vgleadsheets.remaster.home.State
 import com.vgleadsheets.remaster.home.modules.RngModule
@@ -179,8 +180,5 @@ private fun loadingModule(loadingType: LoadingType, priority: Priority) = HomeSe
     showHeader = loadingType != LoadingType.NOTIF,
     hasEmitted = true,
     loadingType = loadingType,
-    loadingItemCount = LOADING_ITEM_COUNT,
+    loadingItemCount = HOME_LOADING_ITEM_COUNT,
 )
-
-/** As many placeholders as Home's own modules show. */
-private const val LOADING_ITEM_COUNT = 5

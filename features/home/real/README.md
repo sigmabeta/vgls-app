@@ -21,7 +21,9 @@
   and passes each on to the modules. `RandomProvider` (`System`/`Seeded`) is the modules' randomness.
 - The modules: `NotifModule`, `NeverPlayedSong`, `MostSongsGames`, `MostSongsComposers`,
   `RecentSongs`, `MostPlaysTagValues`, `MostPlaysSongs`, `MostPlaysGames`, `MostPlaysComposer` and a
-  random `Rng` module. `HomeModuleBindings` declares their order.
+  random `Rng` module. `HomeModuleBindings` declares their order. Each sets `singleItemAsCard = true`
+  and a `loadingItemCount` of 5 (`HOME_LOADING_ITEM_COUNT`) instead of SAGE's defaults, to keep Home's
+  existing look: a lone item stays a card in a scroller, and a loading section shows five placeholders.
 - `Action`: open a song, game, composer or tag, or a random one.
 
 `:vgls:common:scaffold:real` maps the `home` route to it; `notif` and `offline` feed its notification
