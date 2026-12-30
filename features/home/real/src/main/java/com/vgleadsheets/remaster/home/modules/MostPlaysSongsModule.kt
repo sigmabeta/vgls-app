@@ -7,7 +7,6 @@ import com.vgleadsheets.remaster.home.HOME_LOADING_ITEM_COUNT
 import com.vgleadsheets.remaster.home.Priority
 import com.vgleadsheets.remaster.home.RandomProvider
 import com.vgleadsheets.remaster.home.ageOfMillis
-import com.vgleadsheets.remaster.home.asSectionStates
 import com.vgleadsheets.repository.history.SongHistoryRepository
 import com.vgleadsheets.strings.VglsStringId
 import dev.zacsweers.metro.Inject
@@ -20,6 +19,7 @@ import net.sigmabeta.sage.components.SheetPageCardListModel
 import net.sigmabeta.sage.components.SheetPageListModel
 import net.sigmabeta.sage.home.HomeModule
 import net.sigmabeta.sage.home.HomeModuleSection
+import net.sigmabeta.sage.home.asSectionStates
 import net.sigmabeta.sage.images.PdfSize
 import net.sigmabeta.sage.pdf.PdfConfigById
 import net.sigmabeta.sage.time.TimeProvider
