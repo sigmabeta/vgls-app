@@ -8,6 +8,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.testing.screenshot.DevicePreviews
+import net.sigmabeta.sage.testing.screenshot.screenshotError
 import com.vgleadsheets.composables.previews.ListScreenPreview
 import net.sigmabeta.sage.list.WidthClass
 import com.vgleadsheets.model.updates.OfflineJobStatus
@@ -64,7 +65,7 @@ internal fun OfflineUpdatesListError(
     syntheticWidthClass: WidthClass = currentWindowWidthClass(),
 ) {
     val screenState = State(
-        results = LCE.Error("fetchResults", RuntimeException("Failed to load results."))
+        results = LCE.Error("fetchResults", screenshotError("Failed to load results."))
     )
     ListScreenPreview(
         screenState = screenState,
