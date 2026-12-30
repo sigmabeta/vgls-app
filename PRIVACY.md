@@ -14,10 +14,11 @@ Google.
 
 ## Which builds send it
 
-Only a build that was given a server to send to. The address and its write token are supplied when a
-release or a nightly is built, and are not in the source code. Any other build sends no Telemetry: one you
-make yourself from the source or a fork, or a release made without them. It makes no request and keeps no
-list of unsent Events. On Android, `debug` and `benchmark` builds never send any.
+Only a release or a nightly sends Telemetry, and only when it was given a server to send to. Development
+builds never send any. The address and its write token are supplied when a release or a nightly is built, and
+are not in the source code. Any other build sends no Telemetry: one you make yourself from the source or a
+fork, or a release made without them. It makes no request and keeps no list of unsent Events. On Android,
+`debug` and `benchmark` builds never send any.
 
 ## Turning it off
 
