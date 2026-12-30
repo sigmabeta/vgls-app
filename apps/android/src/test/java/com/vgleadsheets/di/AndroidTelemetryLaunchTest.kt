@@ -206,7 +206,7 @@ class AndroidTelemetryLaunchTest {
         const val PRIVATE_TEXT = "Private text"
         val APP_INFO = AppInfo(
             isDebug = false,
-            versionName = "test",
+            versionName = "1.2.3",
             versionCode = 1,
             buildTimeMs = null,
             buildBranch = "test",

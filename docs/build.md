@@ -50,18 +50,14 @@ Run the desktop app (Compose Multiplatform, JVM):
 
 ## Telemetry
 
-What the app sends is in the [privacy policy](privacy.md). A build sends nothing unless it was given both of
-these in its environment:
-
-```sh
-SAGE_TELEMETRY_BUILD_URL=http://127.0.0.1:4318/v1/logs SAGE_TELEMETRY_BUILD_TOKEN=local ./gradlew :apps:jvm:run
-```
-
-Only `release.yml` and `nightly.yml` set them, from the `TELEMETRY_URL` Actions variable (the collector's address with
-its whole path, such as `https://collector.example.com/v1/logs`) and the `TELEMETRY_TOKEN` secret, and only on
-the Gradle steps that build what people install. With neither, the published apps send nothing; with only one,
-the build fails and names the missing one. Don't set them anywhere else: a desktop build made with them reports,
-whatever it was for. On Android only the `release` type takes them, and it refuses plain `http`.
+What the app sends is in the [privacy policy](privacy.md). Only a release or a nightly sends Telemetry, and only
+when it was given both `SAGE_TELEMETRY_BUILD_URL` and `SAGE_TELEMETRY_BUILD_TOKEN` in its environment. Development
+builds never send any. Only `release.yml` and `nightly.yml` set them, from the `TELEMETRY_URL` Actions variable (the
+collector's address with its whole path, such as `https://collector.example.com/v1/logs`) and the `TELEMETRY_TOKEN`
+secret, and only on the Gradle steps that build what people install. With neither, the published apps send nothing;
+with only one, the build fails and names the missing one. Don't set them anywhere else: only a release or a nightly
+version reports, and a development build sends nothing even with them. On Android only the `release` type takes
+them, and it refuses plain `http`.
 
 A desktop build keeps its settings and files where the installed app does. Run it with the system property
 `vgls.dataDir=<directory>` to keep them somewhere else.

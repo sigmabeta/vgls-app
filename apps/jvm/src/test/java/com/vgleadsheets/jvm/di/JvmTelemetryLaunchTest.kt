@@ -6,6 +6,7 @@ import com.vgleadsheets.telemetry.fake.NO_ENDPOINT
 import com.vgleadsheets.telemetry.fake.bodiesOfOneLaunch
 import com.vgleadsheets.telemetry.fake.bodiesOfTwoLaunches
 import dev.zacsweers.metro.createGraphFactory
+import net.sigmabeta.sage.appinfo.AppInfo
 import net.sigmabeta.sage.crash.StoredCrashes
 import net.sigmabeta.sage.telemetry.TelemetryEndpoint
 import net.sigmabeta.sage.testing.TestCollector
@@ -132,9 +133,17 @@ class JvmTelemetryLaunchTest {
         return saved.getProperty("string.${StoredCrashes.MARKER_KEY}")
     }
 
-    private fun graph(endpoint: TelemetryEndpoint) = createGraphFactory<JvmVglsGraph.Factory>().create(endpoint)
+    private fun graph(endpoint: TelemetryEndpoint) =
+        createGraphFactory<JvmVglsGraph.Factory>().create(APP_INFO, endpoint)
 
     private companion object {
         const val PRIVATE_TEXT = "Private text"
+        val APP_INFO = AppInfo(
+            isDebug = false,
+            versionName = "1.2.3",
+            versionCode = 1,
+            buildTimeMs = null,
+            buildBranch = "test",
+        )
     }
 }

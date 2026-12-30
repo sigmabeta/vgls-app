@@ -102,9 +102,8 @@ object JvmPlatformModule {
         header = "VGLeadSheets desktop settings",
     )
 
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideAppInfo(): AppInfo = AppInfo(
+    /** The desktop build's identity: the build script's version, branch and commit, passed to the graph by `main`. */
+    fun desktopAppInfo(): AppInfo = AppInfo(
         // The build script's fallback version, which only a build that is neither a release nor a nightly has.
         isDebug = DesktopBuildInfo.VERSION_NAME == DEV_VERSION_NAME,
         versionName = DesktopBuildInfo.VERSION_NAME,

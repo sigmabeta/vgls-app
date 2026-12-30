@@ -1,5 +1,6 @@
 package com.vgleadsheets.jvm
 
+import com.vgleadsheets.jvm.di.JvmPlatformModule
 import com.vgleadsheets.jvm.di.JvmVglsGraph
 import com.vgleadsheets.telemetry.di.startTelemetry
 import dev.zacsweers.metro.createGraphFactory
@@ -15,7 +16,10 @@ fun main(args: Array<String>) {
     System.setProperty("sun.java2d.xrender", "false")
 
     val graph = createGraphFactory<JvmVglsGraph.Factory>()
-        .create(TelemetryEndpoint(TelemetryBuildConfig.URL, TelemetryBuildConfig.TOKEN))
+        .create(
+            JvmPlatformModule.desktopAppInfo(),
+            TelemetryEndpoint(TelemetryBuildConfig.URL, TelemetryBuildConfig.TOKEN),
+        )
     // Before anything else, so that a failing start is reported too.
     graph.startTelemetry()
 

@@ -124,7 +124,7 @@ class VglsEventsTest {
         consent = consent,
         appInfo = AppInfo(
             isDebug = false,
-            versionName = "1",
+            versionName = "1.2.3",
             versionCode = 1,
             buildTimeMs = null,
             buildBranch = "main",

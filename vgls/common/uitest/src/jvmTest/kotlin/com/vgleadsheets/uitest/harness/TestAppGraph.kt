@@ -209,7 +209,7 @@ interface TestAppGraph : ViewModelGraph {
     @SingleIn(AppScope::class)
     fun provideAppInfo(): AppInfo = AppInfo(
         isDebug = true,
-        versionName = "uitest",
+        versionName = "1.2.3",
         versionCode = 1,
         buildTimeMs = 0L,
         buildBranch = "uitest",

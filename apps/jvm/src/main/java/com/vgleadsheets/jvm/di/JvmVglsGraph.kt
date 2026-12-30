@@ -75,7 +75,10 @@ interface JvmVglsGraph :
 
     @DependencyGraph.Factory
     fun interface Factory {
-        /** [telemetryEndpoint] is where this build sends Telemetry; a blank one sends nothing. */
-        fun create(@Provides telemetryEndpoint: TelemetryEndpoint): JvmVglsGraph
+        /**
+         * [appInfo] is the build's identity, which Telemetry checks for a release or nightly version.
+         * [telemetryEndpoint] is where this build sends Telemetry; a blank one sends nothing.
+         */
+        fun create(@Provides appInfo: AppInfo, @Provides telemetryEndpoint: TelemetryEndpoint): JvmVglsGraph
     }
 }
