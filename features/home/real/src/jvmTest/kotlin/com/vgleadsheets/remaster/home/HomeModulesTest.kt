@@ -42,7 +42,6 @@ import net.sigmabeta.sage.testing.FakeStringProvider
 import net.sigmabeta.sage.testing.RecordingHatchet
 import net.sigmabeta.sage.testing.single
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -73,15 +72,21 @@ class HomeModulesTest {
 
     @Test
     fun listsDoNotDependOnTheOrderModulesDrawRandomness() {
-        val provider = SeededRandomProvider(1)
-        val expected = combinedOutput(NOW, provider)
+        listOf(NOW, LONG_AFTER_PLAYS).forEach { now ->
+            val provider = SeededRandomProvider(1)
+            val expected = combinedOutput(now, provider)
 
-        // A module that drew first (and often) must not shift what any other module gets.
-        repeat(DRAWS) {
-            val _ = provider.randomFor("MostSongsGamesModule").nextInt()
+            // A module that drew first (and often) must not shift what any other module gets.
+            repeat(DRAWS) {
+                val _ = provider.randomFor("MostSongsGamesModule").nextInt()
+            }
+
+            assertEquals(expected, combinedOutput(now, provider))
         }
 
-        assertEquals(expected, combinedOutput(NOW, provider))
+        // The modules that hide at NOW have lists to compare at the later time.
+        val shownLater = combinedOutput(LONG_AFTER_PLAYS, SeededRandomProvider(1))
+        SHUFFLED_MODULES.forEach { name -> assertTrue(name, shownLater.getValue(name).shouldShow) }
     }
 
     @Test
@@ -89,7 +94,7 @@ class HomeModulesTest {
         val recentlyPlayed = combinedOutput(PLAY_TIME + 1.days, SeededRandomProvider(1))
         val longAgo = combinedOutput(LONG_AFTER_PLAYS, SeededRandomProvider(1))
 
-        assertEquals(false, recentlyPlayed.getValue("MostPlaysSongsModule").shouldShow)
+        assertEquals(LCE.Uninitialized, recentlyPlayed.getValue("MostPlaysSongsModule"))
         assertEquals(true, longAgo.getValue("MostPlaysSongsModule").shouldShow)
     }
 
@@ -120,7 +125,7 @@ class HomeModulesTest {
     fun recentSongsHideWhenEveryPlayIsJustOutsideTheLastFourDays() {
         val state = recentSongsState(NOW, listOf(NOW - FOUR_DAYS - 1.milliseconds, NOW - FOUR_DAYS - 1.days))
 
-        assertFalse(state.shouldShow)
+        assertEquals(LCE.Uninitialized, state)
     }
 
     @Test
@@ -139,7 +144,7 @@ class HomeModulesTest {
 
     @Test
     fun recentSongsHideWhenNoSongWasEverPlayed() {
-        assertFalse(recentSongsState(NOW, emptyList()).shouldShow)
+        assertEquals(LCE.Uninitialized, recentSongsState(NOW, emptyList()))
     }
 
     @Test

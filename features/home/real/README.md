@@ -35,6 +35,7 @@ module.
   list/PDF/time/UI components/DI, offline real, repository, strings, nav and notif API; tests add
   repository real, testing helpers, JUnit 4, test support, coroutines and database API.
 - **Tests:** `HomeModulesTest` and `MostPlaysTagValuesModuleTest` pin what the modules show,
-  `StartedHomeModuleTest` starting them, `HomeLateSectionTest` the leading section and late reports,
+  `HomeSectionStatesTest` how loads and failures are reported, `StartedHomeModuleTest` starting them,
+  `HomeLateSectionTest` the leading section and late reports,
   `HomeSectionOrderTest` every ordering mode, and `HomeViewModelTest` that modules hear Home's actions;
   the screen itself is covered by `HomeScreenTest`/`HomeOpeningTopTest` in `:vgls:common:uitest`.

@@ -2,6 +2,7 @@ package com.vgleadsheets.remaster.home
 
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
@@ -72,6 +73,47 @@ class StartedHomeModuleTest {
         assertEquals(content("Counted"), module.state().first())
         assertEquals(content("Counted"), module.state().first())
         assertEquals(1, collections)
+    }
+
+    @Test
+    fun aFailedLoadReachesEveryHomeIncludingOneOpenedLater() = runTest {
+        val failure = IllegalStateException("boom")
+        val source = MutableSharedFlow<HomeModuleSection?>()
+        val module = started(
+            TestModule("Broken", Priority.MID, source.onEach { throw failure }.asSectionStates("Broken")),
+        )
+        val seen = mutableListOf<LCE<HomeModuleSection>>()
+        module.state().onEach { seen += it }.launchIn(backgroundScope)
+        runCurrent()
+
+        source.emit(null)
+        runCurrent()
+
+        val failed = LCE.Error("home.Broken.load", failure)
+        assertEquals(listOf(LCE.Loading("home.Broken.load"), failed), seen)
+        assertEquals(failed, module.state().first())
+    }
+
+    @Test
+    fun aSlowCollectorGetsTheLatestStateNotEveryOneItMissed() = runTest {
+        val source = MutableSharedFlow<LCE<HomeModuleSection>>()
+        val module = started(TestModule("Busy", Priority.MID, source))
+        val seen = mutableListOf<LCE<HomeModuleSection>>()
+        module.state()
+            .onEach {
+                seen += it
+                delay(1_000)
+            }
+            .launchIn(backgroundScope)
+        runCurrent()
+
+        listOf("First", "Second", "Third").forEach {
+            source.emit(content(it))
+            runCurrent()
+        }
+        advanceTimeBy(5_000)
+
+        assertEquals(listOf(content("First"), content("Third")), seen)
     }
 
     @Test
