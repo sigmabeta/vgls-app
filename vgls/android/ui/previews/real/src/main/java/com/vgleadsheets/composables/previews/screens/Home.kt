@@ -7,23 +7,23 @@ import com.vgleadsheets.composables.previews.ListScreenPreview
 import com.vgleadsheets.model.IgdbImages
 import com.vgleadsheets.model.generator.FakeModelGenerator
 import net.sigmabeta.sage.ui.StringGenerator
-import com.vgleadsheets.remaster.home.HomeModule
-import com.vgleadsheets.remaster.home.HomeModuleState
-import com.vgleadsheets.remaster.home.ModuleDetails
+import com.vgleadsheets.remaster.home.HOME_LOADING_ITEM_COUNT
 import com.vgleadsheets.remaster.home.Priority
 import com.vgleadsheets.remaster.home.State
 import com.vgleadsheets.remaster.home.modules.RngModule
 import net.sigmabeta.sage.ui.list.currentWindowWidthClass
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.appcomm.SageAction
 import net.sigmabeta.sage.components.LoadingType
 import net.sigmabeta.sage.components.SheetPageCardListModel
 import net.sigmabeta.sage.components.SheetPageListModel
 import net.sigmabeta.sage.components.GridImageListModel
+import net.sigmabeta.sage.home.HomeModuleSection
+import net.sigmabeta.sage.home.HomeSectionState
 import net.sigmabeta.sage.images.PdfSize
 import net.sigmabeta.sage.images.SourceInfo
-import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.list.WidthClass
 import net.sigmabeta.sage.pdf.PdfConfigById
 import net.sigmabeta.sage.ui.Icon
@@ -70,7 +70,7 @@ private fun homeScreenState(stringProvider: StringProvider): State {
         StringGenerator(random)
     )
 
-    val moduleStatesByPriority = mapOf(
+    val sections = persistentListOf(
         sheetModule(modelGenerator),
         gameModule(modelGenerator),
         composerModule(modelGenerator),
@@ -78,14 +78,14 @@ private fun homeScreenState(stringProvider: StringProvider): State {
     )
 
     val screenState = State(
-        moduleStatesByPriority = moduleStatesByPriority
+        sections = sections
     )
     return screenState
 }
 
 @Suppress("MagicNumber")
 private fun homeScreenLoadingState(): State {
-    val moduleStatesByPriority = mapOf(
+    val sections = persistentListOf(
         loadingModule(LoadingType.NOTIF, Priority.HIGHEST),
         loadingModule(LoadingType.PAGE, Priority.HIGH),
         loadingModule(LoadingType.COVER, Priority.HIGH),
@@ -93,39 +93,23 @@ private fun homeScreenLoadingState(): State {
     )
 
     val screenState = State(
-        moduleStatesByPriority = moduleStatesByPriority
+        sections = sections
     )
     return screenState
 }
 
-private fun rngModule(stringProvider: StringProvider): Pair<ModuleDetails, LCE<HomeModuleState>> {
-    val moduleName = "Rng"
-    val rngModule = RngModule(
-        stringProvider,
-        object : DelayManager {
-            override fun shouldDelay(): Boolean = false
-        }
-    )
+private fun rngModule(stringProvider: StringProvider): HomeSectionState {
+    val rngModule = RngModule(stringProvider)
 
-    val details = ModuleDetails(
-        name = moduleName,
-        priority = rngModule.priority,
-    )
-
-    return details to rngModule.content()
+    return loadedSection("Rng", rngModule.priority, rngModule.content())
 }
 
-private fun sheetModule(modelGenerator: FakeModelGenerator): Pair<ModuleDetails, LCE<HomeModuleState>> {
-    val songs = modelGenerator.randomSongs()
-
-    val moduleName = "Songs"
-    val priority = Priority.HIGH
-
-    val state = HomeModuleState(
-        moduleName = moduleName,
-        shouldShow = true,
+private fun sheetModule(modelGenerator: FakeModelGenerator) = loadedSection(
+    id = "Songs",
+    priority = Priority.HIGH.ordinal,
+    section = HomeModuleSection(
         title = "Sick Songs",
-        items = songs.map { song ->
+        items = modelGenerator.randomSongs().map { song ->
             SheetPageCardListModel(
                 SheetPageListModel(
                     dataId = song.id,
@@ -142,27 +126,16 @@ private fun sheetModule(modelGenerator: FakeModelGenerator): Pair<ModuleDetails,
                     pageNumber = 0,
                 )
             )
-        },
-    )
-    val lce = LCE.Content(state)
-    val details = ModuleDetails(
-        name = moduleName,
-        priority = priority,
-    )
-    return details to lce
-}
+        }.toImmutableList(),
+    ),
+)
 
-private fun gameModule(modelGenerator: FakeModelGenerator): Pair<ModuleDetails, LCE<HomeModuleState>> {
-    val games = modelGenerator.randomGames()
-
-    val moduleName = "Games"
-    val priority = Priority.MID
-
-    val state = HomeModuleState(
-        moduleName = moduleName,
-        shouldShow = true,
+private fun gameModule(modelGenerator: FakeModelGenerator) = loadedSection(
+    id = "Games",
+    priority = Priority.MID.ordinal,
+    section = HomeModuleSection(
         title = "Great Games",
-        items = games.map { game ->
+        items = modelGenerator.randomGames().map { game ->
             GridImageListModel(
                 dataId = game.id,
                 name = game.name,
@@ -171,27 +144,16 @@ private fun gameModule(modelGenerator: FakeModelGenerator): Pair<ModuleDetails, 
                 imagePlaceholder = Icon.Album,
                 clickAction = SageAction.Noop
             )
-        },
-    )
-    val lce = LCE.Content(state)
-    val details = ModuleDetails(
-        name = moduleName,
-        priority = priority,
-    )
-    return details to lce
-}
+        }.toImmutableList(),
+    ),
+)
 
-private fun composerModule(modelGenerator: FakeModelGenerator): Pair<ModuleDetails, LCE<HomeModuleState>> {
-    val composers = modelGenerator.randomComposers()
-
-    val moduleName = "Composers"
-    val priority = Priority.LOW
-
-    val state = HomeModuleState(
-        moduleName = moduleName,
-        shouldShow = true,
+private fun composerModule(modelGenerator: FakeModelGenerator) = loadedSection(
+    id = "Composers",
+    priority = Priority.LOW.ordinal,
+    section = HomeModuleSection(
         title = "Cool Composers",
-        items = composers.map { composer ->
+        items = modelGenerator.randomComposers().map { composer ->
             GridImageListModel(
                 dataId = composer.id,
                 name = composer.name,
@@ -199,34 +161,24 @@ private fun composerModule(modelGenerator: FakeModelGenerator): Pair<ModuleDetai
                 imagePlaceholder = Icon.Person,
                 clickAction = SageAction.Noop
             )
-        },
-    )
-    val lce = LCE.Content(state)
-    val details = ModuleDetails(
-        name = moduleName,
-        priority = priority,
-    )
-    return details to lce
-}
+        }.toImmutableList(),
+    ),
+)
 
-private fun loadingModule(loadingType: LoadingType, priority: Priority): Pair<ModuleDetails, LCE<HomeModuleState>> {
-    val moduleName = loadingType.name
-    val title = if (loadingType == LoadingType.NOTIF) {
-        null
-    } else {
-        moduleName
-    }
+private fun loadedSection(id: String, priority: Int, section: HomeModuleSection) = HomeSectionState(
+    id = id,
+    priority = priority,
+    lce = LCE.Content(section),
+    hasEmitted = true,
+    singleItemAsCard = true,
+)
 
-    val state = HomeModule.loadingStateFromName(
-        moduleName,
-        title,
-        loadingType
-    )
-
-    val lce = LCE.Content(state)
-    val details = ModuleDetails(
-        name = moduleName,
-        priority = priority,
-    )
-    return details to lce
-}
+private fun loadingModule(loadingType: LoadingType, priority: Priority) = HomeSectionState(
+    id = loadingType.name,
+    priority = priority.ordinal,
+    lce = LCE.Loading(loadingType.name),
+    showHeader = loadingType != LoadingType.NOTIF,
+    hasEmitted = true,
+    loadingType = loadingType,
+    loadingItemCount = HOME_LOADING_ITEM_COUNT,
+)

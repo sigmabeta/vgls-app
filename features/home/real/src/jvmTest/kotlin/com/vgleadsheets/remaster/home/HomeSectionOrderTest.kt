@@ -1,7 +1,11 @@
 package com.vgleadsheets.remaster.home
 
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.components.SectionHeaderListModel
+import net.sigmabeta.sage.home.HomeModuleSection
+import net.sigmabeta.sage.home.HomeSectionState
 import net.sigmabeta.sage.testing.FakeStringProvider
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -23,9 +27,9 @@ class HomeSectionOrderTest {
         val order = ProviderHomeSectionOrder(listOf("Late", "Early"))
         val state = State(
             sectionOrder = order,
-            moduleStatesByPriority = linkedMapOf(
-                entry("Late", Priority.LOW),
-                entry("Early", Priority.HIGH),
+            sections = persistentListOf(
+                section("Late", Priority.LOW),
+                section("Early", Priority.HIGH),
             ),
         )
 
@@ -42,18 +46,25 @@ class HomeSectionOrderTest {
     @Test
     fun stateUsesArrivalOrderUnlessToldOtherwise() {
         val arrival = listOf("Delta", "Alpha")
-        val state = State(moduleStatesByPriority = linkedMapOf(*arrival.map { entry(it) }.toTypedArray()))
+        val state = State(sections = arrival.map { section(it) }.toImmutableList())
 
         assertEquals(arrival, titles(state))
     }
 
     private fun stateArriving(arrival: List<String>, order: HomeSectionOrder) = State(
         sectionOrder = order,
-        moduleStatesByPriority = linkedMapOf(*arrival.map { entry(it) }.toTypedArray()),
+        sections = arrival.map { section(it) }.toImmutableList(),
     )
 
-    private fun entry(name: String, priority: Priority = Priority.MID): Pair<ModuleDetails, LCE<HomeModuleState>> =
-        ModuleDetails(name, priority) to LCE.Content(HomeModuleState(name, shouldShow = true, title = name))
+    private fun section(name: String, priority: Priority = Priority.MID) = HomeSectionState(
+        id = name,
+        priority = priority.ordinal,
+        lce = LCE.Content(
+            HomeModuleSection(title = name, items = persistentListOf(SectionHeaderListModel("$name item"))),
+        ),
+        hasEmitted = true,
+        singleItemAsCard = true,
+    )
 
     private fun titles(state: State): List<String> {
         val strings = FakeStringProvider.throwing()

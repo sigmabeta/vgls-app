@@ -50,7 +50,7 @@ class HomeViewModel(
     private val threeTenTime: TimeProvider,
     private val sectionOrder: HomeSectionOrder,
 ) : VglsListViewModel<State>() {
-    override fun initialState() = State.awaiting(homeModuleProvider.modules.map { it.details }, sectionOrder)
+    override fun initialState() = State.awaiting(homeModuleProvider.modules, sectionOrder)
 
     init {
         sendAction(SageAction.InitNoArgs)
@@ -59,8 +59,8 @@ class HomeViewModel(
     override fun handleAction(action: SageAction) {
         when (action) {
             is SageAction.InitNoArgs -> setup()
-            is SageAction.Resume -> return
-            is SageAction.Pause -> return
+            is SageAction.Resume -> Unit
+            is SageAction.Pause -> Unit
             is SageAction.NotifClearClicked -> onNotifClearClicked(action.id)
             is VglsAction.DbSeeWhatsNewClicked -> onDbSeeWhatsNewClicked()
             is VglsAction.AppSeeWhatsNewClicked -> onAppSeeWhatsNewClicked()
@@ -77,6 +77,7 @@ class HomeViewModel(
             Action.RandomComposerClicked -> onRandomComposerClicked()
             else -> onUnimplementedAction(action)
         }
+        homeModuleProvider.modules.forEach { it.onAction(action) }
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -211,22 +212,17 @@ class HomeViewModel(
     private fun setup() {
         val modulesByPriority = homeModuleProvider
             .modules
-            .map { it to it.moduleState }
-            .sortedBy { it.first.priority }
+            .sortedBy { it.priority }
 
         val combinedFlows = modulesByPriority
             .asFlow()
-            .flatMapMerge { flowPairing ->
-                flowPairing
-                    .second
-                    .map { state ->
-                        flowPairing.first to state
-                    }
+            .flatMapMerge { module ->
+                module.state().map { report -> module.id to report }
             }
 
         combinedFlows
-            .onEach { (module, report) ->
-                updateState { it.withReport(module.details, report) }
+            .onEach { (id, report) ->
+                updateState { it.withReport(id, report) }
             }
             .runInBackground(shouldDelay = false)
     }

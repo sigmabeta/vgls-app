@@ -1,23 +1,30 @@
 package com.vgleadsheets.remaster.home
 
 import com.vgleadsheets.strings.VglsStringId
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.components.ListModel
-import net.sigmabeta.sage.components.LoadingType
 import net.sigmabeta.sage.components.TitleBarModel
+import net.sigmabeta.sage.home.HomeModule
+import net.sigmabeta.sage.home.HomeModuleSection
+import net.sigmabeta.sage.home.HomeSectionState
+import net.sigmabeta.sage.home.toListItems
+import net.sigmabeta.sage.home.toSections
+import net.sigmabeta.sage.home.withReport
 import net.sigmabeta.sage.list.ListState
 import net.sigmabeta.sage.ui.StringProvider
 
 /**
- * Home's list state as its modules report. [leadingModule] is the module whose items are shown at
+ * Home's list state as its modules report. [leadingId] names the module whose items are shown at
  * the top of Home, when there are any; it is kept there when another module's later report would
  * otherwise insert items above it.
  */
 data class State(
-    val moduleStatesByPriority: Map<ModuleDetails, LCE<HomeModuleState>> = emptyMap(),
+    val sections: ImmutableList<HomeSectionState> = persistentListOf(),
     val sectionOrder: HomeSectionOrder = ArrivalHomeSectionOrder,
-    val leadingModule: ModuleDetails? = null,
+    val leadingId: String? = null,
 ) : ListState() {
     override fun title(stringProvider: StringProvider) = TitleBarModel(
         title = stringProvider.getString(VglsStringId.APP_NAME),
@@ -25,91 +32,53 @@ data class State(
     )
 
     /**
-     * This state after [module] reports [report]. [LCE.Uninitialized] is not a report. A module's first
-     * report moves it behind the modules that reported before it, so sections of equal rank keep the
-     * order their modules reported in.
+     * This state after the module named [id] reports [report]. [LCE.Uninitialized] is a report too: the
+     * module has nothing to show. A module's first report moves it behind the modules that reported
+     * before it, so sections of equal rank keep the order their modules reported in.
      *
-     * The module whose items are first shown becomes the [leadingModule]. When a module stops showing
-     * items, the next shown module takes its place, and when nothing is shown yet the first reported
-     * section that shows items becomes the leading module.
+     * The module whose items are first shown becomes the leading one ([leadingId]). When a module stops
+     * showing items, the next shown module takes its place, and when nothing is shown yet the first
+     * reported section that shows items becomes the leading one.
      */
-    fun withReport(module: ModuleDetails, report: LCE<HomeModuleState>): State = when {
-        report == LCE.Uninitialized -> this
-
-        else -> {
-            val updatedModuleStates = if (moduleStatesByPriority[module] == LCE.Uninitialized) {
-                moduleStatesByPriority - module + (module to report)
-            } else {
-                moduleStatesByPriority + (module to report)
-            }
-            val updated = copy(moduleStatesByPriority = updatedModuleStates)
-            val shownModules = updated.shownModuleStates().map { it.key }
-            updated.copy(
-                leadingModule = leadingModule?.takeIf { it in shownModules } ?: shownModules.firstOrNull(),
-            )
-        }
+    fun withReport(id: String, report: LCE<HomeModuleSection>): State {
+        val isFirstReport = sections.any { it.id == id && !it.hasEmitted }
+        val reported = sections.withReport(id, report)
+        val updated = copy(sections = if (isFirstReport) reported.withLast(id) else reported)
+        val shownIds = updated.shownSections().map { it.id }
+        return updated.copy(leadingId = leadingId?.takeIf { it in shownIds } ?: shownIds.firstOrNull())
     }
 
-    override fun toListItems(stringProvider: StringProvider): List<ListModel> {
-        if (moduleStatesByPriority.isEmpty()) {
-            return persistentListOf()
-        }
+    // The list keeps its first visible item where it is when items arrive above it, so a section
+    // that arrives above sections already shown would open Home scrolled down. The leading section
+    // stays first, and nothing after a module that has not reported is shown until it does.
+    override fun toListItems(stringProvider: StringProvider): List<ListModel> =
+        shownSections().flatMap { it.toListItems() }
 
-        // The list keeps its first visible item where it is when items arrive above it, so a section
-        // that arrives above sections already shown would open Home scrolled down. The leading module
-        // stays first, and nothing after a module that has not reported is shown until it does.
-        return shownModuleStates()
-            .map { it.value.toListItems() }
-            .flatten()
+    private fun shownSections(): List<HomeSectionState> {
+        val reportedSections = sections
+            .sortedWith(compareBy({ it.priority }, { sectionOrder.rankOf(it.id) }))
+            .takeWhile { it.hasEmitted }
+
+        val highestLoadingPriority = reportedSections.firstOrNull { it.lce is LCE.Loading }?.priority
+
+        val visibleSections = reportedSections
+            // A lower value is a higher priority: this hides what is more than one below the loading one.
+            .filter { highestLoadingPriority == null || it.priority <= highestLoadingPriority + 1 }
+            .filter { it.toListItems().isNotEmpty() }
+
+        val (leading, others) = visibleSections.partition { it.id == leadingId }
+        return leading + others
     }
 
-    private fun shownModuleStates(): List<Map.Entry<ModuleDetails, LCE<HomeModuleState>>> {
-        val sortedModuleStatesByPriority = moduleStatesByPriority
-            .entries
-            .sortedWith(compareBy({ it.key.priority }, { sectionOrder.rankOf(it.key) }))
-            .takeWhile { it.value != LCE.Uninitialized }
-
-        val highestStillLoadingPriority = sortedModuleStatesByPriority
-            .firstOrNull {
-                val stateLCE = it.value
-                stateLCE is LCE.Content && stateLCE.data.isLoading
-            }
-            ?.key
-            ?.priority
-
-        val visibleModuleStates = sortedModuleStatesByPriority
-            // Counter-intuitive verbally, but makes sense numerical
-            .filter { it.key.priority.ordinal - 1 <= (highestStillLoadingPriority?.ordinal ?: Int.MAX_VALUE) }
-            .filter { it.value.showsItems() }
-
-        val leading = leadingModule?.let { module ->
-            visibleModuleStates.firstOrNull { it.key == module }
-        }
-
-        return if (leading != null) {
-            listOf(leading) + visibleModuleStates.filter { it.key != leading.key }
-        } else {
-            visibleModuleStates
-        }
-    }
-
-    private fun LCE<HomeModuleState>.showsItems(): Boolean = when (this) {
-        is LCE.Content -> data.shouldShow
-        is LCE.Loading, is LCE.Error -> true
-        LCE.Uninitialized -> false
-    }
-
-    @Suppress("MagicNumber")
-    private fun LCE<HomeModuleState>.toListItems() = withStandardErrorAndLoading(
-        loadingType = LoadingType.TEXT_CAPTION_IMAGE,
-    ) {
-        this.data.toListItems()
+    private fun ImmutableList<HomeSectionState>.withLast(id: String): ImmutableList<HomeSectionState> {
+        val (last, others) = partition { it.id == id }
+        return (others + last).toImmutableList()
     }
 
     companion object {
         /** The state Home opens with: none of [modules] has reported yet. */
-        fun awaiting(modules: List<ModuleDetails>, sectionOrder: HomeSectionOrder) = State(
-            moduleStatesByPriority = modules.associateWith<ModuleDetails, LCE<HomeModuleState>> { LCE.Uninitialized },
+        fun awaiting(modules: List<HomeModule>, sectionOrder: HomeSectionOrder) = State(
+            sections = modules.toSections(),
             sectionOrder = sectionOrder,
         )
     }

@@ -3,7 +3,6 @@ package com.vgleadsheets.remaster.home.modules
 import com.vgleadsheets.model.history.TagValuePlayCount
 import com.vgleadsheets.model.tag.TagValue
 import com.vgleadsheets.remaster.home.Action
-import com.vgleadsheets.remaster.home.HomeModuleState
 import com.vgleadsheets.repository.history.SongHistoryRepository
 import com.vgleadsheets.testing.stub
 import kotlinx.coroutines.flow.flowOf
@@ -11,7 +10,6 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.components.NameCaptionListModel
-import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.testing.FakeStringProvider
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -32,20 +30,16 @@ class MostPlaysTagValuesModuleTest {
         val repository = stub<SongHistoryRepository>(
             "getMostPlaysTagValues" to { flowOf(pairs) },
         )
-        val delayManager = object : DelayManager {
-            override fun shouldDelay() = false
-        }
         val module = MostPlaysTagValuesModule(
             songHistoryRepository = repository,
             stringProvider = FakeStringProvider.ids(),
-            delayManager = delayManager,
         )
 
-        val state = runBlocking {
-            (module.setup().toList().last() as LCE.Content).data
+        val section = runBlocking {
+            (module.state().toList().last() as LCE.Content).data
         }
 
-        val rows = state.items.filterIsInstance<NameCaptionListModel>()
+        val rows = section.items.filterIsInstance<NameCaptionListModel>()
         assertEquals(values.map { it.id }, rows.map { it.dataId })
         assertEquals(values.map { it.name }, rows.map { it.name })
         assertEquals(values.map { it.tagKeyName }, rows.map { it.caption })
@@ -62,19 +56,13 @@ class MostPlaysTagValuesModuleTest {
         val repository = stub<SongHistoryRepository>(
             "getMostPlaysTagValues" to { flowOf(pairs) },
         )
-        val delayManager = object : DelayManager {
-            override fun shouldDelay() = false
-        }
         val module = MostPlaysTagValuesModule(
             songHistoryRepository = repository,
             stringProvider = FakeStringProvider.ids(),
-            delayManager = delayManager,
         )
 
-        val state: HomeModuleState = runBlocking {
-            (module.setup().toList().last() as LCE.Content).data
-        }
+        val state = runBlocking { module.state().toList().last() }
 
-        assertEquals(false, state.shouldShow)
+        assertEquals(LCE.Uninitialized, state)
     }
 }

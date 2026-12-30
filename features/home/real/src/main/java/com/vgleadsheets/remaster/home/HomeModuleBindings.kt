@@ -15,14 +15,13 @@ import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.launchIn
 import net.sigmabeta.sage.coroutines.SageDispatchers
 import net.sigmabeta.sage.di.AppScope
+import net.sigmabeta.sage.list.DelayManager
 
 /**
- * The Home screen's sections, in the order they show, for every app graph. Each section's setup
- * starts in the app scope the first time Home asks for the list.
+ * The Home screen's sections, in the order they show, for every app graph. Each module is
+ * started in the app scope the first time Home asks for the list.
  */
 @BindingContainer
 @ContributesTo(AppScope::class)
@@ -43,6 +42,7 @@ object HomeModuleBindings {
         rngModule: RngModule,
         dispatchers: SageDispatchers,
         coroutineScope: CoroutineScope,
+        delayManager: DelayManager,
     ): HomeModuleProvider = object : HomeModuleProvider {
         override val modules by lazy {
             val list = listOf(
@@ -58,12 +58,7 @@ object HomeModuleBindings {
                 rngModule,
             )
 
-            list.forEach {
-                it.setup()
-                    .flowOn(dispatchers.disk)
-                    .launchIn(coroutineScope)
-            }
-            list
+            list.map { it.startedIn(coroutineScope, dispatchers, delayManager) }
         }
     }
 }

@@ -36,13 +36,12 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.coroutines.SageDispatchers
-import net.sigmabeta.sage.list.DelayManager
+import net.sigmabeta.sage.home.HomeModuleSection
 import net.sigmabeta.sage.time.TimeProvider
 import net.sigmabeta.sage.testing.FakeStringProvider
 import net.sigmabeta.sage.testing.RecordingHatchet
 import net.sigmabeta.sage.testing.single
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -54,13 +53,16 @@ import kotlin.time.Instant
 class HomeModulesTest {
     @Test
     fun sameDataClockAndRandomnessGiveTheSameLists() {
-        assertEquals(combinedOutput(NOW, SeededRandomProvider(1)), combinedOutput(NOW, SeededRandomProvider(1)))
+        listOf(NOW, LONG_AFTER_PLAYS).forEach { now ->
+            assertEquals(combinedOutput(now, SeededRandomProvider(1)), combinedOutput(now, SeededRandomProvider(1)))
+        }
     }
 
     @Test
     fun differentRandomnessChangesTheOrder() {
-        val first = combinedOutput(NOW, SeededRandomProvider(1))
-        val second = combinedOutput(NOW, SeededRandomProvider(2))
+        // Late enough that every shuffled module has something to show.
+        val first = combinedOutput(LONG_AFTER_PLAYS, SeededRandomProvider(1))
+        val second = combinedOutput(LONG_AFTER_PLAYS, SeededRandomProvider(2))
 
         // Every shuffled module reorders, not just one of them.
         SHUFFLED_MODULES.forEach { name ->
@@ -70,23 +72,29 @@ class HomeModulesTest {
 
     @Test
     fun listsDoNotDependOnTheOrderModulesDrawRandomness() {
-        val provider = SeededRandomProvider(1)
-        val expected = combinedOutput(NOW, provider)
+        listOf(NOW, LONG_AFTER_PLAYS).forEach { now ->
+            val provider = SeededRandomProvider(1)
+            val expected = combinedOutput(now, provider)
 
-        // A module that drew first (and often) must not shift what any other module gets.
-        repeat(DRAWS) {
-            val _ = provider.randomFor("MostSongsGamesModule").nextInt()
+            // A module that drew first (and often) must not shift what any other module gets.
+            repeat(DRAWS) {
+                val _ = provider.randomFor("MostSongsGamesModule").nextInt()
+            }
+
+            assertEquals(expected, combinedOutput(now, provider))
         }
 
-        assertEquals(expected, combinedOutput(NOW, provider))
+        // The modules that hide at NOW have lists to compare at the later time.
+        val shownLater = combinedOutput(LONG_AFTER_PLAYS, SeededRandomProvider(1))
+        SHUFFLED_MODULES.forEach { name -> assertTrue(name, shownLater.getValue(name).shouldShow) }
     }
 
     @Test
     fun clockDecidesWhichModulesAreOldEnoughToShow() {
         val recentlyPlayed = combinedOutput(PLAY_TIME + 1.days, SeededRandomProvider(1))
-        val longAgo = combinedOutput(PLAY_TIME + 30.days, SeededRandomProvider(1))
+        val longAgo = combinedOutput(LONG_AFTER_PLAYS, SeededRandomProvider(1))
 
-        assertEquals(false, recentlyPlayed.getValue("MostPlaysSongsModule").shouldShow)
+        assertEquals(LCE.Uninitialized, recentlyPlayed.getValue("MostPlaysSongsModule"))
         assertEquals(true, longAgo.getValue("MostPlaysSongsModule").shouldShow)
     }
 
@@ -117,7 +125,7 @@ class HomeModulesTest {
     fun recentSongsHideWhenEveryPlayIsJustOutsideTheLastFourDays() {
         val state = recentSongsState(NOW, listOf(NOW - FOUR_DAYS - 1.milliseconds, NOW - FOUR_DAYS - 1.days))
 
-        assertFalse(state.shouldShow)
+        assertEquals(LCE.Uninitialized, state)
     }
 
     @Test
@@ -136,7 +144,7 @@ class HomeModulesTest {
 
     @Test
     fun recentSongsHideWhenNoSongWasEverPlayed() {
-        assertFalse(recentSongsState(NOW, emptyList()).shouldShow)
+        assertEquals(LCE.Uninitialized, recentSongsState(NOW, emptyList()))
     }
 
     @Test
@@ -154,7 +162,7 @@ class HomeModulesTest {
         assertTrue(recentSongsState(NOW, listOf(NOW + 1.days, NOW + 2.days)).shouldShow)
     }
 
-    private fun recentSongsState(now: Instant, playTimes: List<Instant>): HomeModuleState {
+    private fun recentSongsState(now: Instant, playTimes: List<Instant>): LCE<HomeModuleSection> {
         val songs = SONGS.associateBy { it.id }
         val history = RealSongHistoryRepository(
             songHistoryDataSource = stub<SongHistoryDataSource>(
@@ -186,17 +194,15 @@ class HomeModulesTest {
             history,
             FakeStringProvider.ids(),
             FakeTime(now),
-            stub<DelayManager>("shouldDelay" to { false }),
         )
 
         return runBlocking {
-            (module.setup().toList().last() as LCE.Content).data
+            module.state().toList().last()
         }
     }
 
-    private fun combinedOutput(now: Instant, randomProvider: RandomProvider): Map<String, HomeModuleState> {
+    private fun combinedOutput(now: Instant, randomProvider: RandomProvider): Map<String, LCE<HomeModuleSection>> {
         val clock = FakeTime(now)
-        val delays = stub<DelayManager>("shouldDelay" to { false })
         val strings = FakeStringProvider.ids()
         val songs = SONGS.associateBy { it.id }
 
@@ -248,22 +254,24 @@ class HomeModulesTest {
         val randomRepository = RealRandomRepository(songSource, composerSource, gameSource, hatchet)
 
         val modules = listOf(
-            RecentSongsModule(history, strings, clock, delays),
-            MostPlaysSongsModule(history, strings, randomProvider, clock, delays),
-            MostPlaysGamesModule(history, strings, randomProvider, clock, delays),
-            MostPlaysComposerModule(history, strings, randomProvider, clock, delays),
-            MostSongsGamesModule(RealGameRepository(gameSource), strings, randomProvider, delays),
-            MostSongsComposersModule(RealComposerRepository(composerSource), strings, randomProvider, delays),
-            NeverPlayedSongModule(randomRepository, history, strings, clock, randomProvider, delays),
+            RecentSongsModule(history, strings, clock),
+            MostPlaysSongsModule(history, strings, randomProvider, clock),
+            MostPlaysGamesModule(history, strings, randomProvider, clock),
+            MostPlaysComposerModule(history, strings, randomProvider, clock),
+            MostSongsGamesModule(RealGameRepository(gameSource), strings, randomProvider),
+            MostSongsComposersModule(RealComposerRepository(composerSource), strings, randomProvider),
+            NeverPlayedSongModule(randomRepository, history, strings, clock, randomProvider),
         )
 
         return runBlocking {
-            modules.associate { module ->
-                val last = module.setup().toList().last() as LCE.Content
-                last.data.moduleName to last.data
-            }
+            modules.associate { module -> module.id to module.state().toList().last() }
         }
     }
+
+    /** Whether a module that last reported this has something to show. */
+    private val LCE<HomeModuleSection>.shouldShow get() = this is LCE.Content && data.items.isNotEmpty()
+
+    private val LCE<HomeModuleSection>.items get() = (this as LCE.Content).data.items
 
     private fun Instant.ms() = toEpochMilliseconds()
 
@@ -284,6 +292,7 @@ class HomeModulesTest {
 
         private val NOW = Instant.parse("2026-06-15T12:00:00Z")
         private val PLAY_TIME = Instant.parse("2026-06-14T12:00:00Z")
+        private val LONG_AFTER_PLAYS = PLAY_TIME + 30.days
         private val FOUR_DAYS = 4.days
 
         private val SHUFFLED_MODULES = listOf(
