@@ -15,8 +15,8 @@
   - `HomeModuleProvider` holds the modules, each `startedIn` the app scope: collected once, so a
     reopened Home gets the last states at once. The debug delay setting postpones a started module's
     later states by a random time.
-  - `asSectionStates` turns a module's sections into states: loading first, then each section, nothing
-    to show for a `null` one, or the failure.
+  - Each module builds its `state()` with SAGE's `asSectionStates`: loading first, then each section,
+    nothing to show for a `null` one, or the module's failure.
 - `HomeViewModel` (Metro-contributed) folds the modules' reports into `State`, handles Home's actions
   and passes each on to the modules. `RandomProvider` (`System`/`Seeded`) is the modules' randomness.
 - The modules: `NotifModule`, `NeverPlayedSong`, `MostSongsGames`, `MostSongsComposers`,
@@ -36,8 +36,8 @@ module.
 - **Dependencies:** `api` on viewmodel real and SAGE home-modules; implementation on appcomm real, SAGE
   list/PDF/time/UI components/DI, offline real, repository, strings, nav and notif API; tests add
   repository real, testing helpers, JUnit 4, test support, coroutines and database API.
-- **Tests:** `HomeModulesTest` and `MostPlaysTagValuesModuleTest` pin what the modules show,
-  `HomeSectionStatesTest` how loads and failures are reported, `StartedHomeModuleTest` starting them,
+- **Tests:** `HomeModulesTest` and `MostPlaysTagValuesModuleTest` pin what the modules show and how a
+  failing module reports its error, `StartedHomeModuleTest` starting them,
   `HomeLateSectionTest` the leading section and late reports,
   `HomeSectionOrderTest` every ordering mode, and `HomeViewModelTest` that modules hear Home's actions;
   the screen itself is covered by `HomeScreenTest`/`HomeOpeningTopTest` in `:vgls:common:uitest`.

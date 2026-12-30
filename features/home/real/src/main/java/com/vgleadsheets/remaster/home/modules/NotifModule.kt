@@ -5,7 +5,6 @@ import com.vgleadsheets.notif.NotifCategory
 import com.vgleadsheets.notif.NotifManager
 import com.vgleadsheets.remaster.home.HOME_LOADING_ITEM_COUNT
 import com.vgleadsheets.remaster.home.Priority
-import com.vgleadsheets.remaster.home.asSectionStates
 import dev.zacsweers.metro.Inject
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.map
@@ -13,6 +12,7 @@ import net.sigmabeta.sage.components.LoadingType
 import net.sigmabeta.sage.components.NotifListModel
 import net.sigmabeta.sage.home.HomeModule
 import net.sigmabeta.sage.home.HomeModuleSection
+import net.sigmabeta.sage.home.asSectionStates
 import net.sigmabeta.sage.ui.StringProvider
 
 @Inject

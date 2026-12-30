@@ -23,6 +23,7 @@ import net.sigmabeta.sage.components.SectionHeaderListModel
 import net.sigmabeta.sage.coroutines.SageDispatchers
 import net.sigmabeta.sage.home.HomeModule
 import net.sigmabeta.sage.home.HomeModuleSection
+import net.sigmabeta.sage.home.asSectionStates
 import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.testing.FakeStringProvider
 import net.sigmabeta.sage.testing.single

@@ -16,9 +16,12 @@ import com.vgleadsheets.model.history.ComposerPlayCount
 import com.vgleadsheets.model.history.GamePlayCount
 import com.vgleadsheets.model.history.SongHistoryEntry
 import com.vgleadsheets.model.history.SongPlayCount
+import com.vgleadsheets.model.history.TagValuePlayCount
+import com.vgleadsheets.model.tag.TagValue
 import com.vgleadsheets.remaster.home.modules.MostPlaysComposerModule
 import com.vgleadsheets.remaster.home.modules.MostPlaysGamesModule
 import com.vgleadsheets.remaster.home.modules.MostPlaysSongsModule
+import com.vgleadsheets.remaster.home.modules.MostPlaysTagValuesModule
 import com.vgleadsheets.remaster.home.modules.MostSongsComposersModule
 import com.vgleadsheets.remaster.home.modules.MostSongsGamesModule
 import com.vgleadsheets.remaster.home.modules.NeverPlayedSongModule
@@ -27,9 +30,11 @@ import com.vgleadsheets.repository.RealComposerRepository
 import com.vgleadsheets.repository.RealGameRepository
 import com.vgleadsheets.repository.RealRandomRepository
 import com.vgleadsheets.repository.history.RealSongHistoryRepository
+import com.vgleadsheets.repository.history.SongHistoryRepository
 import com.vgleadsheets.testing.stub
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -160,6 +165,27 @@ class HomeModulesTest {
     @Test
     fun recentSongsShowWhenAPlayHasAFutureTimestampFromClockSkew() {
         assertTrue(recentSongsState(NOW, listOf(NOW + 1.days, NOW + 2.days)).shouldShow)
+    }
+
+    @Test
+    fun aFailingRepositoryBecomesThatModulesError() = runBlocking {
+        val failure = IllegalStateException("boom")
+        val module = MostPlaysTagValuesModule(
+            songHistoryRepository = stub<SongHistoryRepository>(
+                "getMostPlaysTagValues" to { flow<List<Pair<TagValuePlayCount, TagValue>>> { throw failure } },
+            ),
+            stringProvider = FakeStringProvider.ids(),
+        )
+
+        val states = module.state().toList()
+
+        assertEquals(
+            listOf(
+                LCE.Loading("home.MostPlaysTagValuesModule.load"),
+                LCE.Error("home.MostPlaysTagValuesModule.load", failure),
+            ),
+            states,
+        )
     }
 
     private fun recentSongsState(now: Instant, playTimes: List<Instant>): LCE<HomeModuleSection> {

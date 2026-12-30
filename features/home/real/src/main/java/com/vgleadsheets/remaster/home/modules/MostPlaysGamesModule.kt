@@ -8,7 +8,6 @@ import com.vgleadsheets.remaster.home.HOME_LOADING_ITEM_COUNT
 import com.vgleadsheets.remaster.home.Priority
 import com.vgleadsheets.remaster.home.RandomProvider
 import com.vgleadsheets.remaster.home.ageOfMillis
-import com.vgleadsheets.remaster.home.asSectionStates
 import com.vgleadsheets.repository.history.SongHistoryRepository
 import com.vgleadsheets.strings.VglsStringId
 import dev.zacsweers.metro.Inject
@@ -19,6 +18,7 @@ import net.sigmabeta.sage.components.GridImageListModel
 import net.sigmabeta.sage.components.LoadingType
 import net.sigmabeta.sage.home.HomeModule
 import net.sigmabeta.sage.home.HomeModuleSection
+import net.sigmabeta.sage.home.asSectionStates
 import net.sigmabeta.sage.images.SourceInfo
 import net.sigmabeta.sage.time.TimeProvider
 import net.sigmabeta.sage.ui.Icon
