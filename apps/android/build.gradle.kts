@@ -379,6 +379,7 @@ dependencies {
 
     // Junit libs
     testImplementation(libs.junit4)
+    testImplementation(libs.sage.testing.testSupport)
     testImplementation(projects.vgls.common.telemetry.fake)
     testImplementation(projects.vgls.common.offline.api)
 

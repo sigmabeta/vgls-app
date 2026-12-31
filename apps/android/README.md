@@ -30,6 +30,10 @@
   edge-to-edge, system bars and version reporting are delegated to `:vgls:android:activity:real`.
   `VGM_METADATA_URL` comes from `local.properties`'s `vgm.metadata.url`, a `-P` property or the
   environment.
+- **Launch theme**: the manifest names SAGE's `Theme.Sage.Starting`; `res/values{,-night}/colors.xml`
+  declare `sage_launch_background` with `VglsLight.background` / `VglsDark.background`, and
+  `res/values/drawables.xml` aliases `sage_launch_icon` to `@mipmap/ic_launcher`. The app owns no
+  launch or window theme.
 - **Dependencies**: every feature's `real` module via `features:all:di`, plus direct dependencies on
   nav, scaffold, licenses, viewmodel base and topbar so Metro sees their ViewModel contributions;
   WorkManager and WindowManager, Ktor/OkHttp for network, desugaring, and Compose.
@@ -46,6 +50,8 @@ The benchmark variant exists for Macrobenchmark baseline profiles; the main vari
   connectivity/coroutines/perf and UI modules; AndroidX Compose/WorkManager/WindowManager/activity;
   Ktor + OkHttp + kotlinx-serialization; desugaring library.
 - **Tests:** `AndroidTelemetryLaunchTest` runs the real graph's launch against a loopback collector;
-  `RemasteredActivityManifestTest` pins the Activity's known configuration changes; the UI
+  `LaunchBackgroundTest` pins the launch window's light and dark backgrounds to `:vgls:common:ui:theme:api`'s
+  schemes through SAGE's `assertLaunchBackgroundMatches`; `RemasteredActivityManifestTest` pins the
+  Activity's known configuration changes, its lack of an own theme and the app's shared launch theme; the UI
   and flow behaviour is covered by the specs in `:vgls:common:uitest` and the screenshots in
   `:vgls:android:ui:previews:real`.

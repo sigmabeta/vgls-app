@@ -12,7 +12,8 @@
   preview.
 - `vglsTypography(brand: Boolean)`: the app's type scale built on SAGE's typography, using the
   MuseJazz brand face when requested.
-- Android XML themes/colours in `androidMain` resources for the activity window before Compose draws.
+- Android XML themes/colours in `androidMain` resources; `VglsAppTheme` remains for the preview
+  manifests, while the running app takes SAGE's shared `Theme.Sage.Starting` launch theme.
 
 ## Module facts
 

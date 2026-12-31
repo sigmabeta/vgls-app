@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-
-    <style name="VglsSplashTheme" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/app_icon_splash</item>
-        <item name="postSplashScreenTheme">@style/VglsAppTheme</item>
-    </style>
-</resources>
