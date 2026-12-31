@@ -2,7 +2,6 @@ package com.vgleadsheets.scaffold
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.vgleadsheets.model.SheetColorMode
 import com.vgleadsheets.settings.display.SheetColorManager
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -14,11 +13,12 @@ import kotlinx.coroutines.flow.stateIn
 import net.sigmabeta.sage.di.AppScope
 import net.sigmabeta.sage.settings.GeneralSettingsManager
 import net.sigmabeta.sage.settings.ThemeMode
+import net.sigmabeta.sage.ui.paper.PagePaper
 
 /**
  * Exposes the shell-wide display settings as hot [StateFlow]s for the app root to apply: the shared
  * SAGE theme drives `AppTheme`, and the sheet color scheme is provided via
- * [com.vgleadsheets.ui.theme.LocalSheetColorMode]. Lives at the shell (not a feature) because every
+ * [net.sigmabeta.sage.ui.paper.LocalPagePaper]. Lives at the shell (not a feature) because every
  * screen reads them.
  */
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
@@ -31,6 +31,6 @@ class AppUiViewModel(
     val themeMode: StateFlow<ThemeMode> = generalSettingsManager.getThemeMode()
         .stateIn(viewModelScope, SharingStarted.Eagerly, ThemeMode.DEFAULT)
 
-    val sheetColorMode: StateFlow<SheetColorMode> = sheetColorManager.sheetColorModeFlow()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, SheetColorMode.LIGHT)
+    val sheetColorMode: StateFlow<PagePaper> = sheetColorManager.sheetColorModeFlow()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, PagePaper.LIGHT)
 }

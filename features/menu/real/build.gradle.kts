@@ -15,7 +15,6 @@ kotlin {
                 implementation(projects.vgls.common.appcomm.api)
                 api(libs.sage.common.appinfo)
                 api(libs.sage.common.list)
-                api(projects.vgls.common.model.api)
                 api(projects.vgls.common.nav.api)
                 api(projects.vgls.common.repository.api)
                 api(projects.vgls.common.offline.real)

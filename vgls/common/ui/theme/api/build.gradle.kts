@@ -22,7 +22,6 @@ kotlin {
                 implementation(projects.vgls.common.ui.fonts.real)
                 implementation(libs.sage.common.ui.theme)
                 implementation(libs.sage.common.ui.typography)
-                api(projects.vgls.common.model.api)
             }
         }
         named("jvmTest") {

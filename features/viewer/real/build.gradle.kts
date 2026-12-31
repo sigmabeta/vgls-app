@@ -14,7 +14,7 @@ kotlin {
             dependencies {
                 implementation(projects.vgls.common.telemetry.api)
                 api(libs.androidx.lifecycle.runtimeCompose)
-                api(projects.vgls.common.wakelocks.api)
+                api(libs.sage.common.wakelocks)
                 api(projects.vgls.common.nav.api)
                 implementation(projects.vgls.common.pdf.api)
                 implementation(projects.vgls.common.downloader.api)
@@ -30,7 +30,9 @@ kotlin {
                 implementation(libs.sage.common.pdf)
                 // The Sheet is shown in SAGE's page strip, the same on Android and desktop.
                 implementation(libs.sage.common.ui.pageStrip)
-                implementation(projects.vgls.common.ui.theme.api)
+                // Its Turn buttons, keys, error page, and when the app bars hide.
+                implementation(libs.sage.common.ui.viewerControls)
+                implementation(libs.sage.common.ui.pagePaper)
                 implementation(libs.sage.common.logging)
                 implementation(libs.kotlinx.collections.immutable)
                 implementation(libs.metrox.viewmodel)

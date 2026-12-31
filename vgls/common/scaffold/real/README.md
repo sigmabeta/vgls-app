@@ -1,11 +1,11 @@
 # `:vgls:common:scaffold:real`
 
-> The app's Compose shell: theme and system UI wiring, the tab shell, route-to-screen mapping and
+> The app's Compose shell: theme wiring, the tab shell, route-to-screen mapping and
 > `RemasterAppUi`, the root composable both platforms render.
 
 ## Contents
 
-- `RemasterAppUi`: applies the app theme, provides the navigation items, system UI and shell, and
+- `RemasterAppUi`: applies the app theme, provides the navigation items and shell, and
   hosts the active route.
   It takes the graph's `ScreenViewRecorder` and records every screen shown in Telemetry; nothing else does.
 - `Destination.telemetryScreen` (`TelemetryScreens.kt`): the name each destination has in Telemetry, without arguments.
@@ -16,8 +16,9 @@
   settings screen (`SageSettingsContent`).
 - `VglsTabs`: `VglsTabSpec` (`HOME`, `BROWSE`, `FAVORITES`, `SETLISTS`, `SEARCH`; Favorites and
   Setlists are rail-only), `VglsTabSpec.rememberVglsNavItems/Tabs`, and `VglsShellRoutes`.
-- `AppUiViewModel`: holds the shared SAGE theme mode and Sheet colour mode as state flows for the root.
-- `SystemUiState` / `SystemUiViewModel`: system-bar visibility events from the shell.
+- `AppUiViewModel`: holds the shared SAGE theme mode and Sheet paper as state flows for the root.
+- The viewer and Setlist reader screens hide the shell's bars, and Android's system bars, with SAGE's
+  `ViewerChrome` while `NavState.visibility` is hidden; nothing else hides them.
 
 It depends on every feature's `real` module because it is the single place mapping routes to those
 screens and ViewModels; only the apps call into it.

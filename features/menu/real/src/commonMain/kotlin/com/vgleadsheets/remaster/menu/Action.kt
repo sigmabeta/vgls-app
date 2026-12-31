@@ -1,10 +1,10 @@
 package com.vgleadsheets.remaster.menu
 
-import com.vgleadsheets.model.SheetColorMode
 import net.sigmabeta.sage.appcomm.SageAction
+import net.sigmabeta.sage.ui.paper.PagePaper
 
 sealed class Action : SageAction() {
-    data class SheetColorModeSelected(val mode: SheetColorMode) : Action()
+    data class SheetColorModeSelected(val mode: PagePaper) : Action()
     data object CheckUpdatesClicked : Action()
     data object ClearUsageClicked : Action()
     data object ClearSheetsClicked : Action()

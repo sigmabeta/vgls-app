@@ -16,10 +16,8 @@ import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
+import coil3.request.transformations
 import com.vgleadsheets.trace.TraceSections
-import com.vgleadsheets.ui.theme.LocalSheetColorMode
-import com.vgleadsheets.ui.theme.contentColorFilter
-import com.vgleadsheets.ui.theme.paperColor
 import net.sigmabeta.sage.images.SourceInfo
 import net.sigmabeta.sage.pdf.PdfConfigById
 import net.sigmabeta.sage.ui.Icon
@@ -27,6 +25,9 @@ import net.sigmabeta.sage.ui.composables.subs.ErrorImage
 import net.sigmabeta.sage.ui.composables.subs.PlaceHolderImage
 import net.sigmabeta.sage.ui.composables.subs.TraceSection
 import net.sigmabeta.sage.ui.composables.utils.ImageSize
+import net.sigmabeta.sage.ui.paper.LocalPagePaper
+import net.sigmabeta.sage.ui.paper.PagePaperTransformation
+import net.sigmabeta.sage.ui.paper.paperColor
 import kotlin.math.roundToInt
 
 /** Draws a [PdfConfigById] source as a paper-coloured, thumbnail-sized page. */
@@ -55,15 +56,16 @@ private fun PdfThumbnailContent(
     val sizedInfo = remember(info, thumbnailPx) {
         info.copy(maxWidth = thumbnailPx, maxHeight = thumbnailPx)
     }
-    val paperModifier = modifier.background(LocalSheetColorMode.current.paperColor)
+    val paper = LocalPagePaper.current
+    val paperModifier = modifier.background(paper.paperColor)
 
     val asyncPainter = rememberAsyncImagePainter(
         model = ImageRequest.Builder(LocalPlatformContext.current)
             .data(sizedInfo)
+            .transformations(PagePaperTransformation(paper))
             .build()
     )
     val state by asyncPainter.state.collectAsState()
-    val colorFilter = LocalSheetColorMode.current.contentColorFilter
 
     Box(modifier = paperModifier) {
         Crossfade(
@@ -77,7 +79,6 @@ private fun PdfThumbnailContent(
                     contentDescription = contentDescription,
                     contentScale = ContentScale.None,
                     modifier = Modifier.align(Alignment.Center),
-                    colorFilter = colorFilter,
                 )
 
                 is AsyncImagePainter.State.Error -> ErrorImage(

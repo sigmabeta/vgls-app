@@ -1,6 +1,5 @@
 package com.vgleadsheets.remaster.menu
 
-import com.vgleadsheets.model.SheetColorMode
 import com.vgleadsheets.strings.VglsStringId
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.appcomm.SageAction
@@ -17,6 +16,7 @@ import net.sigmabeta.sage.settings.ThemeMode
 import net.sigmabeta.sage.testing.FakeStringProvider
 import net.sigmabeta.sage.ui.SageSettingsStringId
 import net.sigmabeta.sage.ui.StringProvider
+import net.sigmabeta.sage.ui.paper.PagePaper as SheetColorMode
 import net.sigmabeta.sage.ui.settings.SageSettingsAction
 import net.sigmabeta.sage.ui.settings.SageSettingsContext
 import net.sigmabeta.sage.ui.settings.SageSettingsState

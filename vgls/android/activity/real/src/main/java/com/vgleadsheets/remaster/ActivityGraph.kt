@@ -37,7 +37,7 @@ interface ActivityGraph {
     /** True only in the benchmark build, which reports each Activity fully drawn on its first content. */
     val firstContentEnabled: Boolean
 
-    /** Bind/unbind the current Activity so the (AppScope) wake-lock manager can toggle window flags. */
+    /** Bind/unbind the current Activity, whose window the app-wide wake-lock manager keeps the screen on with. */
     fun bindActivity(activity: Activity)
-    fun unbindActivity()
+    fun unbindActivity(activity: Activity)
 }

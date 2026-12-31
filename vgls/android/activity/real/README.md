@@ -8,8 +8,7 @@
 - `RemasteredActivity`: a `ComponentActivity` hosting the app. It installs SAGE's shared launch
   theme with `installSplashScreen()` before `super.onCreate`, draws edge-to-edge with themed system
   bars, forwards `onNewIntent` deep links to `NavViewModel.openLink`,
-  handles activity events (`LaunchUrl`, `Finish`, `Restart`) and system-UI events (show/hide bars),
-  and sets the Compose content with `ProvideVglsRenderers`, `LocalSheetDecoderSource`,
+  handles activity events (`LaunchUrl`, `Finish`, `Restart`) and sets the Compose content with `ProvideVglsRenderers`, `LocalSheetDecoderSource`,
   `LocalMetroViewModelFactory`, `LocalFirstContentReporter` and `RemasterAppUi`. It binds and unbinds
   the `ActivityGraph` across the lifecycle and logs display details in debug.
 - `ActivityGraph`: the per-Activity graph interface (the app graph contributes to it).

@@ -21,13 +21,13 @@ import com.vgleadsheets.topbar.TopBarTitle
 import com.vgleadsheets.topbar.TopBarViewModel
 import com.vgleadsheets.topbar.vglsTopBarColors
 import com.vgleadsheets.ui.theme.AppTheme
-import com.vgleadsheets.ui.theme.LocalSheetColorMode
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import net.sigmabeta.sage.telemetry.ScreenViewRecorder
 import net.sigmabeta.sage.ui.composables.text
 import net.sigmabeta.sage.ui.list.currentWindowWidthClass
 import net.sigmabeta.sage.ui.navscaffold.TopBarCollapse
+import net.sigmabeta.sage.ui.paper.LocalPagePaper
 import net.sigmabeta.sage.ui.tabshell.SageTabShell
 import net.sigmabeta.sage.ui.tabshell.ShellTopBarOptions
 import net.sigmabeta.sage.ui.voyager.LocalScreenLifecycleOwner
@@ -79,7 +79,7 @@ fun RemasterAppUi(
             onOpenPartPicker = { topBarViewModel.sendAction(TopBarAction.OpenPartPicker) },
         )
         CompositionLocalProvider(
-            LocalSheetColorMode provides sheetColorMode,
+            LocalPagePaper provides sheetColorMode,
             // Screens read the width class here, since Screen.Content() takes no parameters.
             LocalDisplayWidthClass provides widthClass,
             // Screens resume and pause with the host window/activity, so a screen sends Resume only

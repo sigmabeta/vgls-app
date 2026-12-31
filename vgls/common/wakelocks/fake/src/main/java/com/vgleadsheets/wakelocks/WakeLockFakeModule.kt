@@ -5,6 +5,8 @@ import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import net.sigmabeta.sage.di.AppScope
+import net.sigmabeta.sage.wakelocks.NoopWakeLockManager
+import net.sigmabeta.sage.wakelocks.WakeLockManager
 
 /** Binds the no-op WakeLockManager — used by platforms without a real wakelock (the desktop app). */
 @BindingContainer

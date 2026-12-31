@@ -4,8 +4,8 @@
 
 ## Contents
 
-- `VglsAction`: `RefreshDbClicked`, `DbSeeWhatsNewClicked`, `AppSeeWhatsNewClicked`, `PageClicked`,
-  `PageZoomedOutMax`, `PageZoomedIn`, all `SageAction`s.
+- `VglsAction`: `RefreshDbClicked`, `DbSeeWhatsNewClicked`, `AppSeeWhatsNewClicked`, all
+  `SageAction`s.
 - `VglsEvent`: `RefreshDb`, `SearchYoutubeClicked(query)`, `IgdbLinkClicked`, `WebsiteLinkClicked`,
   `PrivacyLinkClicked`, `OpenUrl(url)`, `RestartApp`, all `SageEvent`s.
 

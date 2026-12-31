@@ -1,7 +1,6 @@
 package com.vgleadsheets.ui.viewer
 
 import androidx.lifecycle.viewModelScope
-import com.vgleadsheets.appcomm.VglsAction
 import com.vgleadsheets.downloader.SheetRetention
 import com.vgleadsheets.model.setlist.SetlistEntry
 import com.vgleadsheets.nav.Destination
@@ -36,7 +35,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.isActive
@@ -56,7 +54,11 @@ import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.settings.GeneralSettingsManager
 import net.sigmabeta.sage.telemetry.Telemetry
-import com.vgleadsheets.wakelocks.WakeLockManager
+import net.sigmabeta.sage.ui.pagestrip.TurnDirection
+import net.sigmabeta.sage.ui.viewer.ViewerAction
+import net.sigmabeta.sage.ui.viewer.ViewerControls
+import net.sigmabeta.sage.ui.viewer.ViewerTimings
+import net.sigmabeta.sage.wakelocks.WakeLockManager
 
 @AssistedInject
 class ViewerViewModel(
@@ -65,9 +67,9 @@ class ViewerViewModel(
     private val sheetRetention: SheetRetention,
     private val songHistoryRepository: SongHistoryRepository,
     private val urlInfoProvider: UrlInfoProvider,
-    private val generalSettingsManager: GeneralSettingsManager,
+    generalSettingsManager: GeneralSettingsManager,
     private val sheetScrollManager: SheetScrollManager,
-    private val wakeLockManager: WakeLockManager,
+    wakeLockManager: WakeLockManager,
     private val timerScale: TimerScale,
     override val hatchet: Hatchet,
     override val dispatchers: SageDispatchers,
@@ -80,18 +82,20 @@ class ViewerViewModel(
     ActionSink,
     EventSink {
 
-    private var chromeVisibilityTimer: Job? = null
-    private var buttonVisibilityTimer: Job? = null
+    /** When the app bars and Turn buttons hide and return, and when the screen is kept on. */
+    private val controls = ViewerControls(
+        scope = viewModelScope,
+        dispatchers = dispatchers,
+        wakeLockManager = wakeLockManager,
+        keepScreenOn = generalSettingsManager.getKeepScreenOn(),
+        sendEvent = ::emitEvent,
+        ownsRoute = ::isOwnRoute,
+        timings = ViewerTimings().let {
+            ViewerTimings(timerScale.scale(it.barsShown), timerScale.scale(it.buttonsShown))
+        },
+    )
+
     private var historyTimer: Job? = null
-
-    /** Between Resume and Pause: the play history is only recorded then. */
-    private var isResumed = false
-
-    /** Whether the viewer's route is the one the shell shows; cleared as soon as it closes. */
-    private var isTop = false
-
-    /** Identifies this viewer as the screen-on lock's owner without retaining the ViewModel. */
-    private val wakeLockOwner = Any()
 
     /** In a Setlist, where the reader is; read and written on the main thread. */
     private var cursor: SetlistCursor? = null
@@ -137,14 +141,11 @@ class ViewerViewModel(
         when (action) {
             is SageAction.Resume -> resume()
             is SageAction.Pause -> pause()
+            is ViewerAction -> controls.handleAction(action)
+            is Action.ScreenClicked -> controls.handleAction(ViewerAction.ScreenTapped)
+            is Action.PrevButtonClicked -> controls.handleAction(ViewerAction.TurnButtonTapped(TurnDirection.BACKWARD))
             is SageAction.InitWithPageNumber -> startLoading(action.id, action.pageNumber)
             is SageAction.InitWithString -> (args as? ViewerArgs.InSetlist)?.let(::startReading)
-            is VglsAction.PageClicked -> maybeShowUi()
-            is VglsAction.PageZoomedIn -> enableZoom()
-            is VglsAction.PageZoomedOutMax -> disableZoom()
-            is Action.ScreenClicked -> maybeShowUi()
-            is Action.PrevButtonClicked, Action.NextButtonClicked -> onButtonClicked()
-            is Action.LeftArrowPressed, Action.RightArrowPressed -> onButtonClicked()
             is Action.FocusedPageChanged -> updateState { it.copy(focusedPage = action.page) }
             is Action.EntryFocused -> onEntryFocused(action.entryId, action.page)
             is Action.SkipEntry -> skipEntry(action.entryId)
@@ -154,22 +155,11 @@ class ViewerViewModel(
 
     override fun handleEvent(event: SageEvent) {
         hatchet.d("${this.javaClass.simpleName} - Handling event: $event")
-        when (event) {
-            is SageEvent.NavigateSuccessTo -> onRouteShown(event.destination)
-
-            is SageEvent.SystemBarsBecameHidden -> if (isShown) startHideButtonsTimer()
-
-            is SageEvent.SystemBarsBecameShown -> if (isShown) {
-                startHideChromeTimer()
-                showButtons()
-            }
-        }
+        followShown { controls.handleEvent(event) }
     }
 
     override fun onCleared() {
-        isResumed = false
-        isTop = false
-        stopTimers()
+        followShown { controls.close() }
         super.onCleared()
     }
 
@@ -179,41 +169,32 @@ class ViewerViewModel(
         fetchSong(id)
         fetchUrlInfo()
         checkAltSelectionStatus(id)
-        checkScreenOnSetting()
         checkScrollFreelySetting()
-        startScreenOnManagement()
+        showControls()
     }
 
     private fun resume() {
-        isResumed = true
-        isTop = true
         eventDispatcher.addEventSink(this)
-        startTimers()
-        updateWakeLockManager(internalUiState.value.keepScreenOn)
+        controls.handleAction(SageAction.Resume)
+        startRecordSongHistoryEntryTimerMaybe()
     }
 
     private fun pause() {
-        isResumed = false
-        stopTimers()
+        followShown { controls.handleAction(SageAction.Pause) }
         eventDispatcher.removeEventSink(this)
     }
 
     /**
-     * The shell now shows [route]: the viewer stays current only while that is its own route, so
-     * every way of closing it (Back, Escape, a tab, a link) stops its timers and bars it from hiding
-     * the chrome of the screen now on top.
+     * Runs [change], and starts or stops the play history timer when it shows or hides the viewer: a
+     * Sheet counts as played only while its viewer is the resumed screen on top.
      */
-    private fun onRouteShown(route: String) {
-        val top = isOwnRoute(route)
-        if (top == isTop) return
-        isTop = top
-        if (top) {
-            if (isResumed) {
-                startTimers()
-                updateWakeLockManager(internalUiState.value.keepScreenOn)
-            }
-        } else {
-            stopTimers()
+    private fun followShown(change: () -> Unit) {
+        val wasShown = controls.isShown
+        change()
+        when {
+            controls.isShown == wasShown -> Unit
+            wasShown -> stopHistoryTimer()
+            else -> startRecordSongHistoryEntryTimerMaybe()
         }
     }
 
@@ -231,10 +212,6 @@ class ViewerViewModel(
                     decoded.secondArg == opened.entryId
         }
     }
-
-    /** Whether the viewer is the resumed screen on top; only then may it send UI events. */
-    private val isShown: Boolean
-        get() = isResumed && isTop
 
     private fun fetchSong(id: Long) {
         val operationName = OPERATION_FETCH_SONG
@@ -288,9 +265,8 @@ class ViewerViewModel(
     private fun startReading(args: ViewerArgs.InSetlist) {
         hatchet.v("Reading Setlist ${args.setlistId} from entry ${args.entryId}")
         fetchUrlInfo()
-        checkScreenOnSetting()
         checkScrollFreelySetting()
-        startScreenOnManagement()
+        showControls()
         followAlternates()
         followUpdates()
 
@@ -442,7 +418,7 @@ class ViewerViewModel(
             )
         }
         // After the state above, so the history timer waits for this entry's Song.
-        if (isNewEntry && isResumed) startRecordSongHistoryEntryTimerMaybe()
+        if (isNewEntry && controls.isShown) startRecordSongHistoryEntryTimerMaybe()
     }
 
     /**
@@ -482,11 +458,18 @@ class ViewerViewModel(
             .launchIn(viewModelScope)
     }
 
-    private fun checkScreenOnSetting() {
-        generalSettingsManager
-            .getKeepScreenOn()
-            .onEach { keepScreenOn -> updateKeepScreencOn(keepScreenOn) }
-            .flowOn(dispatchers.disk)
+    /** Copies the controls' state into the screen's. */
+    private fun showControls() {
+        controls.state
+            .onEach { shown ->
+                updateState {
+                    it.copy(
+                        buttonsVisible = shown.buttonsVisible,
+                        isZoomedIn = shown.isZoomed,
+                        keepScreenOn = shown.keepScreenOn,
+                    )
+                }
+            }
             .launchIn(viewModelScope)
     }
 
@@ -500,98 +483,9 @@ class ViewerViewModel(
             .launchIn(viewModelScope)
     }
 
-    private fun startScreenOnManagement() {
-        internalUiState
-            .mapNotNull { it.keepScreenOn }
-            .distinctUntilChanged()
-            .onEach { updateWakeLockManager(it) }
-            .flowOn(dispatchers.computation)
-            .launchIn(viewModelScope)
-    }
-
-    private fun updateWakeLockManager(keepScreenOn: Boolean?) {
-        if (!isShown) return
-
-        when (keepScreenOn) {
-            true -> wakeLockManager.keepScreenOn(wakeLockOwner)
-            false -> wakeLockManager.allowScreenOff(wakeLockOwner)
-            null -> Unit
-        }
-    }
-
     private fun updateIsAltSelected(isAltSelected: LCE<Boolean>) {
         updateState {
             it.copy(isAltSelected = isAltSelected)
-        }
-    }
-
-    private fun updateKeepScreencOn(keepScreenOn: Boolean) {
-        updateState {
-            it.copy(keepScreenOn = keepScreenOn)
-        }
-    }
-
-    private fun maybeShowUi() {
-        maybeRestartScreenOnTimer()
-        emitEvent(SageEvent.ShowUiChrome)
-    }
-
-    private fun onButtonClicked() {
-        maybeRestartScreenOnTimer()
-        showButtons()
-        startHideButtonsTimer()
-    }
-
-    private fun showButtons() {
-        updateState {
-            it.copy(buttonsVisible = true)
-        }
-    }
-
-    private fun startTimers() {
-        startHideChromeTimer()
-        startRecordSongHistoryEntryTimerMaybe()
-    }
-
-    private fun maybeRestartScreenOnTimer() {
-        if (isShown && internalUiState.value.keepScreenOn == true) {
-            wakeLockManager.keepScreenOn(wakeLockOwner)
-        }
-    }
-
-    private fun startHideChromeTimer() {
-        chromeVisibilityTimer?.cancel()
-        val delayMs = timerScale.scale(DURATION_CHROME_VISIBILITY)
-        chromeVisibilityTimer = viewModelScope.launch(dispatchers.computation) {
-            hatchet.v("Starting timer: Hiding UI chrome in $delayMs ms.")
-            delay(delayMs)
-
-            if (!coroutineContext.isActive) {
-                hatchet.w("Timer cancelled: Hide chrome")
-                return@launch
-            }
-
-            emitEventWhenShown(SageEvent.HideUiChrome)
-            chromeVisibilityTimer = null
-        }
-    }
-
-    private fun startHideButtonsTimer() {
-        buttonVisibilityTimer?.cancel()
-        val delayMs = timerScale.scale(DURATION_BUTTON_VISIBILITY)
-        buttonVisibilityTimer = viewModelScope.launch(dispatchers.computation) {
-            hatchet.v("Starting timer: Hiding buttons in $delayMs ms.")
-            delay(delayMs)
-
-            if (!coroutineContext.isActive) {
-                hatchet.w("Timer cancelled: Hide buttons")
-                return@launch
-            }
-
-            updateState {
-                it.copy(buttonsVisible = false)
-            }
-            buttonVisibilityTimer = null
         }
     }
 
@@ -624,56 +518,12 @@ class ViewerViewModel(
             .launchIn(viewModelScope)
     }
 
-    /** Emits [event] on main only if the viewer is still the resumed screen on top. */
-    private fun emitEventWhenShown(event: SageEvent) {
-        viewModelScope.launch(dispatchers.main) {
-            if (!isShown) return@launch
-            emitEvent(event)
-        }
-    }
-
-    private fun stopTimers() {
-        stopHideChromeTimer()
-        stopHideButtonsTimer()
-        stopHistoryTimer()
-        wakeLockManager.allowScreenOff(wakeLockOwner)
-    }
-
-    private fun stopHideChromeTimer() {
-        if (chromeVisibilityTimer != null) {
-            hatchet.i("Stopping timer: Hide Chrome.")
-            chromeVisibilityTimer?.cancel()
-            chromeVisibilityTimer = null
-        }
-    }
-
-    private fun stopHideButtonsTimer() {
-        if (buttonVisibilityTimer != null) {
-            hatchet.i("Stopping timer: Hide Buttons.")
-            buttonVisibilityTimer?.cancel()
-            buttonVisibilityTimer = null
-        }
-    }
-
     private fun stopHistoryTimer() {
         if (historyTimer != null) {
             hatchet.i("Stopping timer: Song History Entry.")
             historyTimer?.cancel()
             historyTimer = null
         }
-    }
-
-    private fun enableZoom() {
-        updateState { it.copy(isZoomedIn = true) }
-        maybeRestartScreenOnTimer()
-    }
-
-    private fun disableZoom() {
-        updateState { it.copy(isZoomedIn = false) }
-
-        maybeRestartScreenOnTimer()
-        showButtons()
-        startHideButtonsTimer()
     }
 
     @AssistedFactory
@@ -686,8 +536,6 @@ class ViewerViewModel(
     }
 
     companion object {
-        private const val DURATION_BUTTON_VISIBILITY = 1_000L
-        private const val DURATION_CHROME_VISIBILITY = 1_500L
         private const val DURATION_HISTORY_RECORD = 10_000L
 
         internal const val LOAD_OPERATION_IS_ALT_SELECTED = "songs.detail.alternate"

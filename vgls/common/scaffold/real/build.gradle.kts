@@ -24,6 +24,9 @@ kotlin {
                 implementation(libs.sage.common.ui.voyager)
                 implementation(libs.sage.common.ui.navScaffold)
                 implementation(libs.sage.common.ui.tabShell)
+                // Hides the shell's bars, and Android's system bars, for the viewer.
+                implementation(libs.sage.common.ui.viewerControls)
+                implementation(libs.sage.common.ui.pagePaper)
                 implementation(libs.sage.common.ui.components)
                 implementation(libs.voyager.navigator)
 

@@ -3,7 +3,6 @@ package com.vgleadsheets.remaster.menu
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vgleadsheets.appcomm.VglsEvent
-import com.vgleadsheets.model.SheetColorMode
 import com.vgleadsheets.nav.Destination
 import com.vgleadsheets.offline.OfflineWorkScheduler
 import com.vgleadsheets.repository.DbUpdater
@@ -42,6 +41,7 @@ import net.sigmabeta.sage.telemetry.Telemetry
 import net.sigmabeta.sage.telemetry.TelemetryConsent
 import net.sigmabeta.sage.telemetry.TelemetryDetail
 import net.sigmabeta.sage.ui.StringProvider
+import net.sigmabeta.sage.ui.paper.PagePaper
 import net.sigmabeta.sage.ui.settings.SageSettingsAction
 import net.sigmabeta.sage.ui.settings.SageSettingsState
 import net.sigmabeta.sage.ui.settings.SageSettingsViewModel
@@ -263,7 +263,7 @@ class MenuViewModel(
         recordChange(VglsSetting.SCROLL_FREELY, !oldValue, detail)
     }
 
-    private fun onSheetColorModeSelected(mode: SheetColorMode) {
+    private fun onSheetColorModeSelected(mode: PagePaper) {
         sheetColorManager.setSheetColorMode(mode)
         recordChange(VglsSetting.SHEET_COLORS, mode, TelemetryDetail.of(VglsSetting.SHEET_COLORS, mode))
         collapseExpandedDropdown()

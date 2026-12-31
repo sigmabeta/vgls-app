@@ -24,7 +24,6 @@ import com.vgleadsheets.settings.part.SelectedPartManager
 import com.vgleadsheets.testing.stub
 import com.vgleadsheets.timers.TimerScale
 import com.vgleadsheets.urlinfo.UrlInfoProvider
-import com.vgleadsheets.wakelocks.WakeLockManager
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +45,7 @@ import net.sigmabeta.sage.telemetry.Telemetry
 import net.sigmabeta.sage.testing.FakeStorage
 import net.sigmabeta.sage.testing.FakeTelemetry
 import net.sigmabeta.sage.testing.RecordingHatchet
+import net.sigmabeta.sage.wakelocks.WakeLockManager
 
 /**
  * A [ViewerViewModel] over in-memory stand-ins, run on [dispatcher]. [songs] are the catalog's Songs by
