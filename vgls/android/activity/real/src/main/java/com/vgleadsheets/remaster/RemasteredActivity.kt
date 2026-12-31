@@ -11,8 +11,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
 import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
@@ -20,15 +18,12 @@ import net.sigmabeta.sage.android.firstcontent.firstContentReporter
 import net.sigmabeta.sage.logging.Hatchet
 import com.vgleadsheets.nav.ActivityEvent
 import com.vgleadsheets.nav.NavViewModel
-import com.vgleadsheets.nav.SystemUiVisibility
 import com.vgleadsheets.pdf.LocalSheetDecoderSource
 import net.sigmabeta.sage.ui.composables.subs.LocalFirstContentReporter
 import net.sigmabeta.sage.ui.perf.LocalLogger
 import net.sigmabeta.sage.ui.themes.ThemedSystemBars
 import com.vgleadsheets.scaffold.AppUiViewModel
 import com.vgleadsheets.scaffold.RemasterAppUi
-import com.vgleadsheets.scaffold.systemui.SystemUiState
-import com.vgleadsheets.scaffold.systemui.SystemUiViewModel
 import com.vgleadsheets.composables.ProvideVglsRenderers
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.launchIn
@@ -43,8 +38,6 @@ class RemasteredActivity : ComponentActivity() {
     private val stringProvider get() = activityGraph.stringProvider
 
     private val navViewModel: NavViewModel by viewModels { activityGraph.metroViewModelFactory }
-
-    private val systemUiViewModel: SystemUiViewModel by viewModels { activityGraph.metroViewModelFactory }
 
     private val appUiViewModel: AppUiViewModel by viewModels { activityGraph.metroViewModelFactory }
 
@@ -70,16 +63,8 @@ class RemasteredActivity : ComponentActivity() {
         printDisplayDetails()
         addOnConfigurationChangedListener { printDisplayDetails() }
 
-        val windowInsetController = WindowInsetsControllerCompat(window, window.decorView)
-        // API 30 and below otherwise spend the user's first touch re-showing the hidden bars (and consume
-        // it), so a swipe meant to turn the viewer's page would do nothing. Swipe-to-reveal is the
-        // default from API 31 up; asking for it here makes older versions behave the same.
-        windowInsetController.systemBarsBehavior =
-            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-
         setupNavEventListener()
         handleLaunchLink(savedInstanceState)
-        setupSystemUiListener(windowInsetController)
 
         setContent {
             val showListItemDebugOverlay by activityGraph.listItemOverlayProvider
@@ -157,25 +142,11 @@ class RemasteredActivity : ComponentActivity() {
             .launchIn(navViewModel.viewModelScope)
     }
 
-    private fun setupSystemUiListener(windowInsetController: WindowInsetsControllerCompat) {
-        systemUiViewModel.uiState
-            .onEach { handleSystemUiState(it, windowInsetController) }
-            .launchIn(systemUiViewModel.viewModelScope)
-    }
-
     private fun handleNavEvent(event: ActivityEvent) {
         when (event) {
             ActivityEvent.Finish -> finish()
             is ActivityEvent.LaunchUrl -> startActivity(Intent(Intent.ACTION_VIEW, event.url.toUri()))
             ActivityEvent.Restart -> restartApp()
-        }
-    }
-
-    private fun handleSystemUiState(state: SystemUiState, windowInsetController: WindowInsetsControllerCompat) {
-        if (state.actualVisibility == SystemUiVisibility.VISIBLE) {
-            windowInsetController.show(WindowInsetsCompat.Type.systemBars())
-        } else {
-            windowInsetController.hide(WindowInsetsCompat.Type.systemBars())
         }
     }
 

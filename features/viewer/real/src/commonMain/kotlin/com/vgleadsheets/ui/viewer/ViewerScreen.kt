@@ -1,7 +1,6 @@
 package com.vgleadsheets.ui.viewer
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -23,12 +22,10 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -36,7 +33,6 @@ import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onSizeChanged
@@ -46,19 +42,15 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.vgleadsheets.appcomm.VglsAction
 import com.vgleadsheets.bitmaps.SheetConstants
 import com.vgleadsheets.pdf.LocalSheetDecoderSource
 import com.vgleadsheets.strings.VglsStringId
 import com.vgleadsheets.ui.theme.LocalSheetColorMode
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlin.math.ceil
 import net.sigmabeta.sage.appcomm.ActionSink
-import net.sigmabeta.sage.appcomm.SageAction
 import net.sigmabeta.sage.components.EmptyStateListModel
-import net.sigmabeta.sage.components.ErrorStateListModel
 import net.sigmabeta.sage.ui.Icon
 import net.sigmabeta.sage.ui.StringProvider
 import net.sigmabeta.sage.ui.composables.EmptyListIndicator
@@ -66,21 +58,24 @@ import net.sigmabeta.sage.ui.composables.LocalSageStringProvider
 import net.sigmabeta.sage.ui.composables.text
 import net.sigmabeta.sage.ui.list.LocalListSideInsets
 import net.sigmabeta.sage.ui.pagestrip.DecoderState
-import net.sigmabeta.sage.ui.pagestrip.DocumentStrip
 import net.sigmabeta.sage.ui.pagestrip.DocumentStripState
-import net.sigmabeta.sage.ui.pagestrip.PageStrip
 import net.sigmabeta.sage.ui.pagestrip.StripDocument
 import net.sigmabeta.sage.ui.pagestrip.StripFocus
-import net.sigmabeta.sage.ui.pagestrip.TurnDirection
 import net.sigmabeta.sage.ui.pagestrip.decoderOrNull
 import net.sigmabeta.sage.ui.pagestrip.rememberDocumentRegionDecoder
 import net.sigmabeta.sage.ui.pagestrip.rememberDocumentStripState
 import net.sigmabeta.sage.ui.pagestrip.rememberPageStripState
 import net.sigmabeta.sage.ui.vector
+import net.sigmabeta.sage.ui.viewer.TurnButtonOptions
+import net.sigmabeta.sage.ui.viewer.ViewerControlsState
+import net.sigmabeta.sage.ui.viewer.ViewerDocumentStrip
+import net.sigmabeta.sage.ui.viewer.ViewerError
+import net.sigmabeta.sage.ui.viewer.ViewerPageStrip
+import net.sigmabeta.sage.ui.viewer.ViewerSurface
 
 /**
  * The sheet viewer, the same on Android and desktop: every Page of the Sheet in SAGE's page strip,
- * with the previous/next Turn buttons over it.
+ * under SAGE's viewer controls.
  *
  * - The strip pans, zooms, and Turns on the arrow and page keys; in portrait it pages one Page per
  *   swipe unless [ViewerState.scrollFreelyInPortrait] is on, when it scrolls freely. Its Focused page
@@ -118,16 +113,11 @@ fun ViewerScreen(
         return
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color.Black)
-            .viewerKeys(actionSink),
-    ) {
+    ViewerSurface(actionSink, modifier) {
         if (state.setlist != null) {
             SetlistContent(state, actionSink, showDebug)
         } else {
-            val sheet = state.sheet() ?: return@Box
+            val sheet = state.sheet() ?: return@ViewerSurface
             if (LocalInspectionMode.current) {
                 PreviewStrip(sheet, state, Modifier.fillMaxSize())
             } else {
@@ -140,28 +130,6 @@ fun ViewerScreen(
         }
     }
 }
-
-/**
- * The keys the strip leaves to the viewer: Back and Escape leave it, and the Turn keys (which the
- * strip handles itself) restart the button timer.
- */
-private fun Modifier.viewerKeys(actionSink: ActionSink) = this
-    .onPreviewKeyEvent { event ->
-        if (event.type == KeyEventType.KeyDown) {
-            when (event.key) {
-                Key.DirectionLeft, Key.PageUp -> actionSink.sendAction(Action.LeftArrowPressed)
-                Key.DirectionRight, Key.PageDown -> actionSink.sendAction(Action.RightArrowPressed)
-            }
-        }
-        false
-    }
-    .onKeyEvent { event ->
-        val isBack = event.key == Key.Back || event.key == Key.Escape
-        if (isBack && event.type == KeyEventType.KeyDown) {
-            actionSink.sendAction(SageAction.DeviceBack)
-        }
-        isBack
-    }
 
 /**
  * A Setlist in the reader: one strip of every readable entry's Sheet, or, once none is left, the
@@ -191,7 +159,7 @@ private fun ReportFirstFocus(strip: DocumentStripState, actionSink: ActionSink) 
 }
 
 /**
- * Every readable entry's Sheet in one [DocumentStrip], keyed by entry id, so a repeated Song has a
+ * Every readable entry's Sheet in one [ViewerDocumentStrip], keyed by entry id, so a repeated Song has a
  * place of its own each time. The strip opens the Sheets itself, a few at a time around the Focused
  * page, through the app's decoder source on the sheet's paper; a change of part opens them again.
  * Its Focused page drives the reader's place in the Setlist, and its size how many Pages it shows
@@ -218,7 +186,6 @@ private fun BoxScope.SetlistStrip(
         onFocusedChange = { key, page -> actionSink.sendAction(Action.EntryFocused(key as Long, page)) },
     )
     ReportFirstFocus(strip, actionSink)
-    ReportZoom(strip, { strip.isZoomed }, actionSink)
     val byEntry = remember(sheets) { sheets.associate { it.entryId to it.sheet } }
     val documents = remember(sheets) {
         sheets.map { (entryId, sheet) ->
@@ -230,22 +197,22 @@ private fun BoxScope.SetlistStrip(
             )
         }
     }
-    val scope = rememberCoroutineScope()
     val failures = remember { mutableStateMapOf<Any, DecoderState.Failed>() }
 
-    DocumentStrip(
+    ViewerDocumentStrip(
         state = strip,
         documents = documents,
         source = source,
-        onTap = { actionSink.sendAction(Action.ScreenClicked) },
+        controls = state.controls(),
+        actionSink = actionSink,
         modifier = Modifier
-            .fillMaxSize()
             .onSizeChanged(rememberPagesInViewReporter(actionSink))
             .failedSheetActions(failedSheetActions(failures, strip.focused?.key, actionSink), strings),
         pageDescription = { key, page -> byEntry[key]?.pageDescription(page, strings).orEmpty() },
-        snapToPages = !state.scrollFreelyInPortrait,
+        scrollFreelyInPortrait = state.scrollFreelyInPortrait,
+        turnButtons = TurnButtonTags,
         placeholder = { key, decoderState ->
-            val failed = decoderState as? DecoderState.Failed ?: return@DocumentStrip
+            val failed = decoderState as? DecoderState.Failed ?: return@ViewerDocumentStrip
             RecordFailure(failures, key, failed)
             SheetPlaceholder(
                 failed = failed,
@@ -256,25 +223,6 @@ private fun BoxScope.SetlistStrip(
             )
         },
     )
-
-    TurnButtons(
-        canTurnBackward = strip.canTurnBackward,
-        canTurnForward = strip.canTurnForward,
-        isZoomed = strip.isZoomed,
-        state = state,
-        actionSink = actionSink,
-        onTurn = { direction -> scope.launch { strip.turn(direction) } },
-    )
-}
-
-/** Tells the viewer whenever [strip] zooms in or back out, as [isZoomed] reports it. */
-@Composable
-private fun ReportZoom(strip: Any, isZoomed: () -> Boolean, actionSink: ActionSink) {
-    LaunchedEffect(strip) {
-        snapshotFlow(isZoomed).collect { zoomed ->
-            actionSink.sendAction(if (zoomed) VglsAction.PageZoomedIn else VglsAction.PageZoomedOutMax)
-        }
-    }
 }
 
 /** Retry and Skip for the failed Sheet the reader is on. */
@@ -413,7 +361,7 @@ private fun SetlistEnded() {
     )
 }
 
-/** A Sheet opened on its own, in a [PageStrip]. */
+/** A Sheet opened on its own, in a [ViewerPageStrip]. */
 @Composable
 private fun BoxScope.SheetStrip(
     sheet: ViewerSheet,
@@ -457,28 +405,18 @@ private fun BoxScope.SheetStrip(
             actionSink.sendAction(Action.FocusedPageChanged(initialPage))
         }
     }
-    ReportZoom(strip, { strip.isZoomed }, actionSink)
 
     val strings = LocalSageStringProvider.current
     val sheetColorMode = LocalSheetColorMode.current
     val onPaper = remember(opened, sheetColorMode) { opened?.let { PaperDecoder(it, sheetColorMode) } }
-    PageStrip(
+    ViewerPageStrip(
         state = strip,
         decoder = onPaper,
-        onTap = { actionSink.sendAction(Action.ScreenClicked) },
-        modifier = Modifier.fillMaxSize(),
-        pageDescription = { page -> sheet.pageDescription(page, strings) },
-        snapToPages = !state.scrollFreelyInPortrait,
-    )
-
-    val scope = rememberCoroutineScope()
-    TurnButtons(
-        canTurnBackward = strip.canTurnBackward,
-        canTurnForward = strip.canTurnForward,
-        isZoomed = strip.isZoomed,
-        state = state,
+        controls = state.controls(),
         actionSink = actionSink,
-        onTurn = { direction -> scope.launch { strip.turn(direction) } },
+        scrollFreelyInPortrait = state.scrollFreelyInPortrait,
+        pageDescription = { page -> sheet.pageDescription(page, strings) },
+        turnButtons = TurnButtonTags,
     )
 }
 
@@ -498,27 +436,14 @@ private fun BoxScope.SheetError(
     controlsTakeFocus: Boolean = true,
     retryOnPageTap: Boolean = true,
 ) {
-    val focus = Modifier.focusProperties { canFocus = controlsTakeFocus }
-    val pageTap = if (retryOnPageTap) Modifier.clickable(onClick = decoder.retry) else Modifier
-    EmptyListIndicator(
-        model = ErrorStateListModel(
-            failedOperationName = OPERATION_OPEN_SHEET,
-            errorString = VglsStringId.ERROR_VIEWER_SHEET_NOT_LOADED.text(),
-            error = decoder.cause,
-        ),
-        modifier = Modifier.fillMaxSize().then(focus).then(pageTap),
+    ViewerError(
+        failed = decoder,
+        message = VglsStringId.ERROR_VIEWER_SHEET_NOT_LOADED.text(),
+        retryLabel = VglsStringId.CTA_VIEWER_RETRY.text(),
         showDebug = showDebug,
-        onBlack = true,
-    )
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .padding(bottom = 32.dp),
-    ) {
-        Button(onClick = decoder.retry, modifier = focus) {
-            Text(VglsStringId.CTA_VIEWER_RETRY.text())
-        }
+        retryOnPageTap = retryOnPageTap,
+        controlsTakeFocus = controlsTakeFocus,
+    ) { focus ->
         if (onSkip != null) {
             Button(onClick = onSkip, modifier = focus) {
                 Text(VglsStringId.CTA_VIEWER_SKIP.text())
@@ -527,38 +452,10 @@ private fun BoxScope.SheetError(
     }
 }
 
-/** The Turn buttons over the strip, hidden while it is zoomed; each Turns the strip through [onTurn]. */
-@Composable
-private fun BoxScope.TurnButtons(
-    canTurnBackward: Boolean,
-    canTurnForward: Boolean,
-    isZoomed: Boolean,
-    state: ViewerState,
-    actionSink: ActionSink,
-    onTurn: (TurnDirection) -> Unit,
-) {
-    if (state.isZoomedIn || isZoomed) {
-        return
-    }
-    TurnButton(
-        direction = TurnDirection.BACKWARD,
-        canTurn = canTurnBackward,
-        visible = state.buttonsVisible,
-        onClick = {
-            actionSink.sendAction(Action.PrevButtonClicked)
-            onTurn(TurnDirection.BACKWARD)
-        },
-    )
-    TurnButton(
-        direction = TurnDirection.FORWARD,
-        canTurn = canTurnForward,
-        visible = state.buttonsVisible,
-        onClick = {
-            actionSink.sendAction(Action.NextButtonClicked)
-            onTurn(TurnDirection.FORWARD)
-        },
-    )
-}
+/** What SAGE's strips draw their Turn buttons from. */
+private fun ViewerState.controls() = ViewerControlsState(buttonsVisible, isZoomedIn, keepScreenOn)
+
+private val TurnButtonTags = TurnButtonOptions(ViewerTags.BUTTON_PREVIOUS, ViewerTags.BUTTON_NEXT)
 
 @Composable
 @Suppress("MagicNumber")
@@ -590,5 +487,3 @@ private fun BoxScope.LyricsWarning() {
         )
     }
 }
-
-private const val OPERATION_OPEN_SHEET = "viewer.openSheet"

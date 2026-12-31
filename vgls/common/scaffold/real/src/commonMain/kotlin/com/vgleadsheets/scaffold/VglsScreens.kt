@@ -52,11 +52,11 @@ import net.sigmabeta.sage.ui.perf.DURATION_THRESHOLD_ERROR_SCREEN_DEVICE
 import net.sigmabeta.sage.ui.perf.DURATION_THRESHOLD_WARNING_SCREEN_DEVICE
 import net.sigmabeta.sage.ui.perf.WithMeasurementScreen
 import net.sigmabeta.sage.ui.settings.SageSettingsContent
-import net.sigmabeta.sage.ui.tabshell.RequestShellChrome
 import net.sigmabeta.sage.ui.tabshell.ReportShellTitle
 import net.sigmabeta.sage.ui.tabshell.ShellChromeScreen
 import net.sigmabeta.sage.ui.tabshell.TablessScreen
 import net.sigmabeta.sage.list.WidthClass
+import net.sigmabeta.sage.ui.viewer.ViewerChrome
 import net.sigmabeta.sage.ui.voyager.ScreenLifecycleEffect
 
 /**
@@ -136,17 +136,6 @@ private fun VglsSettingsScreen(viewModel: MenuViewModel, screenName: String) {
 private fun ReportTitle(model: TitleBarModel) {
     if (model.title != null) {
         ReportShellTitle(model)
-    }
-}
-
-/**
- * The viewer hides the top bar and the navigation bar while the app's chrome is hidden (see
- * [LocalUiChromeHidden]); every other screen keeps them whatever that state says.
- */
-@Composable
-private fun ViewerChrome() {
-    if (LocalUiChromeHidden.current) {
-        RequestShellChrome(ShellChrome(showTopBar = false, showNavBar = false))
     }
 }
 
@@ -415,7 +404,7 @@ data class ViewerNavScreen(val id: Long, val page: Long) : VglsScreen {
         val showDebug by viewModel.showDebug.collectAsStateWithLifecycle()
 
         ReportTitle(state.title(LocalSageStringProvider.current))
-        ViewerChrome()
+        ViewerChrome(visible = !LocalUiChromeHidden.current)
 
         ViewerScreenUi(
             state = state,
@@ -447,7 +436,7 @@ data class SetlistReaderNavScreen(val setlistId: Long, val entryId: Long) : Vgls
         val showDebug by viewModel.showDebug.collectAsStateWithLifecycle()
 
         ReportTitle(state.title(LocalSageStringProvider.current))
-        ViewerChrome()
+        ViewerChrome(visible = !LocalUiChromeHidden.current)
 
         ViewerScreenUi(
             state = state,
