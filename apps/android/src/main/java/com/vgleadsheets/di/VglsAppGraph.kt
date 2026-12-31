@@ -7,7 +7,6 @@ import com.vgleadsheets.offline.OfflineDownloader
 import com.vgleadsheets.offline.SetlistUpkeep
 import com.vgleadsheets.remaster.ActivityDependencyInitializer
 import com.vgleadsheets.telemetry.di.VglsTelemetryLaunch
-import com.vgleadsheets.wakelocks.WakeLockManagerImpl
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
@@ -25,6 +24,7 @@ import net.sigmabeta.sage.telemetry.TelemetryBindings
 import net.sigmabeta.sage.telemetry.TelemetryEndpoint
 import net.sigmabeta.sage.ui.StringProvider
 import net.sigmabeta.sage.viewmodel.factory.ViewModelFactoryBindings
+import net.sigmabeta.sage.wakelocks.ActivityScreenOnSwitch
 
 /**
  * Application-wide Metro dependency graph. Owns every `AppScope`-scoped binding — both for
@@ -63,8 +63,8 @@ interface VglsAppGraph :
     // Records which screens are shown; the shell feeds it.
     val screenViewRecorder: ScreenViewRecorder
 
-    // Concrete impl so VglsApplication can bind/unbind the current Activity for window flags.
-    val wakeLockManager: WakeLockManagerImpl
+    // VglsApplication binds the current Activity to it, for its window's keep-screen-on flag.
+    val screenOnSwitch: ActivityScreenOnSwitch
 
     // Pulled by the WorkManager WorkerFactory in VglsApplication.
     val offlineDownloader: OfflineDownloader

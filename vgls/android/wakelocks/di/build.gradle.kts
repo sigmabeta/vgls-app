@@ -8,8 +8,8 @@ android {
 }
 
 dependencies {
-    api(projects.vgls.common.wakelocks.api)
-    api(projects.vgls.android.wakelocks.real)
+    api(libs.sage.common.wakelocks)
+    implementation(projects.vgls.common.strings.api)
 
     // WakeLockModule's @Provides references EventDispatcher / SageDispatchers / StringProvider.
     implementation(libs.sage.common.appcomm)

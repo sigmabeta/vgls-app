@@ -63,8 +63,8 @@ class VglsApplication :
     override val screenViewRecorder: ScreenViewRecorder get() = appGraph.screenViewRecorder
     override val firstContentEnabled: Boolean get() = BuildConfig.BENCHMARK
 
-    override fun bindActivity(activity: Activity) = appGraph.wakeLockManager.bindActivity(activity)
-    override fun unbindActivity() = appGraph.wakeLockManager.bindActivity(null)
+    override fun bindActivity(activity: Activity) = appGraph.screenOnSwitch.bindActivity(activity)
+    override fun unbindActivity(activity: Activity) = appGraph.screenOnSwitch.unbindActivity(activity)
 
     override fun onCreate() {
         super.onCreate()

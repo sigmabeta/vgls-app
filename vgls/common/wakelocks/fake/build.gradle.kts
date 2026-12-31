@@ -11,7 +11,7 @@ kotlin {
     sourceSets {
         named("commonMain") {
             dependencies {
-                api(projects.vgls.common.wakelocks.api)
+                api(libs.sage.common.wakelocks)
             }
         }
         named("jvmSharedMain") {

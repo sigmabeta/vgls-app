@@ -14,7 +14,7 @@ kotlin {
             dependencies {
                 implementation(projects.vgls.common.telemetry.api)
                 api(libs.androidx.lifecycle.runtimeCompose)
-                api(projects.vgls.common.wakelocks.api)
+                api(libs.sage.common.wakelocks)
                 api(projects.vgls.common.nav.api)
                 implementation(projects.vgls.common.pdf.api)
                 implementation(projects.vgls.common.downloader.api)

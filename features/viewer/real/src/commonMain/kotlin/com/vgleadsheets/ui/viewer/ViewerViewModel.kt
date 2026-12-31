@@ -56,7 +56,7 @@ import net.sigmabeta.sage.list.DelayManager
 import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.settings.GeneralSettingsManager
 import net.sigmabeta.sage.telemetry.Telemetry
-import com.vgleadsheets.wakelocks.WakeLockManager
+import net.sigmabeta.sage.wakelocks.WakeLockManager
 
 @AssistedInject
 class ViewerViewModel(

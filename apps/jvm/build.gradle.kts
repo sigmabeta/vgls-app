@@ -137,7 +137,6 @@ dependencies {
     implementation(projects.vgls.common.appcomm.real)
     implementation(projects.vgls.common.settings.display.real)
     implementation(projects.vgls.common.settings.part.real)
-    implementation(projects.vgls.common.wakelocks.api)
     implementation(projects.vgls.common.wakelocks.fake)
 
     // --- VGLS UI (KMP) ---

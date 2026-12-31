@@ -112,7 +112,7 @@ class RemasteredActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        activityGraph.unbindActivity()
+        activityGraph.unbindActivity(this)
         super.onDestroy()
     }
 

@@ -336,7 +336,7 @@ dependencies {
     implementation(projects.features.all.di)
 
     // Metro DI: the app owns VglsAppGraph (implements ActivityGraph from :vgls:android:activity),
-    // instantiates WakeLockManagerImpl, and needs the metrox ViewModelGraph/factory types.
+    // instantiates the wake lock manager, and needs the metrox ViewModelGraph/factory types.
     implementation(projects.vgls.android.activity.real)
     implementation(projects.vgls.android.wakelocks.di)
     implementation(libs.metrox.viewmodel)

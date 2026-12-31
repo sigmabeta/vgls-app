@@ -41,7 +41,6 @@ include(
     ":vgls:android:offline:real",
     ":vgls:android:storage:common:di",
     ":vgls:android:ui:previews:real",
-    ":vgls:android:wakelocks:real",
     ":vgls:android:wakelocks:di",
 
     ":vgls:common:appcomm:api",
@@ -101,7 +100,6 @@ include(
     ":vgls:common:versions:real",
     ":vgls:common:viewmodel:real",
     ":vgls:common:viewmodel:base:real",
-    ":vgls:common:wakelocks:api",
     ":vgls:common:wakelocks:fake",
 
     ":features:all:di",

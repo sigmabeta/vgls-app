@@ -1,19 +1,18 @@
 # `:vgls:common:wakelocks:fake`
 
-> The no-op `WakeLockManager` and its Metro binding for tests, desktop and previews.
+> The Metro binding of the no-op `WakeLockManager`, for the desktop.
 
 ## Contents
 
-- `NoopWakeLockManager`: `keepScreenOn(owner)` and `allowScreenOff(owner)` do nothing.
-- `WakeLockFakeModule`: a Metro binding container providing `NoopWakeLockManager` as
+- `WakeLockFakeModule`: a Metro binding container providing SAGE's `NoopWakeLockManager` as
   `WakeLockManager`.
 
-The UI-spec harness, previews and modules without the Android implementation use this; the desktop
-app's graph includes it.
+The desktop app's graph and the UI specs include it; Android binds the real one in
+`:vgls:android:wakelocks:di`.
 
 ## Module facts
 
-- **Plugins:** `sage.kmp` + `metro`; **Targets:** Android + JVM; **Source sets:** `commonMain`
-  (`NoopWakeLockManager`) and `jvmSharedMain` (`src/main/java`: the Metro module).
-- **Dependencies:** `:vgls:common:wakelocks:api` (`api`); `jvmSharedMain` adds SAGE's DI module.
+- **Plugins:** `sage.kmp` + `metro`; **Targets:** Android + JVM; **Source set:** `jvmSharedMain`
+  (`src/main/java`).
+- **Dependencies:** `api` on SAGE's `:common:wakelocks`; SAGE's DI module.
 - **Tests:** none in this module.
