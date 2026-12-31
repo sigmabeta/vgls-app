@@ -5,15 +5,14 @@ import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
+import org.w3c.dom.Document
 import org.w3c.dom.Element
 
 class RemasteredActivityManifestTest {
     @Test
     fun `RemasteredActivity handles all known configuration changes in place`() {
-        val manifest = manifestFile()
-        val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
-        val document = factory.newDocumentBuilder().parse(manifest)
-        val activities = document.getElementsByTagName("activity")
+        val manifest = manifestFile(ACTIVITY_MANIFEST_PATH)
+        val activities = manifest.getElementsByTagName("activity")
         val activity = (0 until activities.length)
             .map { activities.item(it) as Element }
             .firstOrNull { it.getAttributeNS(ANDROID_NAMESPACE, "name") == REMASTERED_ACTIVITY }
@@ -23,15 +22,33 @@ class RemasteredActivityManifestTest {
             "allKnown",
             activity!!.getAttributeNS(ANDROID_NAMESPACE, "configChanges"),
         )
+        assertEquals(
+            "",
+            activity.getAttributeNS(ANDROID_NAMESPACE, "theme"),
+        )
     }
 
-    private fun manifestFile(): File {
+    @Test
+    fun `the app launches in SAGE's shared launch theme`() {
+        val manifest = manifestFile(APP_MANIFEST_PATH)
+        val application = manifest.getElementsByTagName("application").item(0) as Element
+        assertEquals(
+            "@style/Theme.Sage.Starting",
+            application.getAttributeNS(ANDROID_NAMESPACE, "theme"),
+        )
+    }
+
+    private fun manifestFile(path: String): Document {
         var directory: File? = File("").absoluteFile
         while (directory != null) {
             if (File(directory, "settings.gradle.kts").isFile) {
-                return File(directory, MANIFEST_PATH).also {
+                val manifest = File(directory, path).also {
                     check(it.isFile) { "Manifest not found at $it" }
                 }
+                return DocumentBuilderFactory.newInstance()
+                    .apply { isNamespaceAware = true }
+                    .newDocumentBuilder()
+                    .parse(manifest)
             }
             directory = directory.parentFile
         }
@@ -41,6 +58,7 @@ class RemasteredActivityManifestTest {
     private companion object {
         const val ANDROID_NAMESPACE = "http://schemas.android.com/apk/res/android"
         const val REMASTERED_ACTIVITY = "com.vgleadsheets.remaster.RemasteredActivity"
-        const val MANIFEST_PATH = "vgls/android/activity/real/src/main/AndroidManifest.xml"
+        const val ACTIVITY_MANIFEST_PATH = "vgls/android/activity/real/src/main/AndroidManifest.xml"
+        const val APP_MANIFEST_PATH = "apps/android/src/main/AndroidManifest.xml"
     }
 }

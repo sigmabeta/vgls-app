@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The launch window's dark background: VglsDark.background. Pinned by LaunchBackgroundTest. -->
+    <color name="sage_launch_background">#1E1B1E</color>
+</resources>

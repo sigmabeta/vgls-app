@@ -58,6 +58,7 @@ class RemasteredActivity : ComponentActivity() {
     private val systemBars = ThemedSystemBars(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
 
         // Bind this Activity so the (AppScope) wake-lock manager can toggle its window flags, and
@@ -65,7 +66,6 @@ class RemasteredActivity : ComponentActivity() {
         activityGraph.bindActivity(this)
         activityGraph.activityDependencyInitializer
 
-        installSplashScreen()
         setupEdgeToEdge()
         printDisplayDetails()
         addOnConfigurationChangedListener { printDisplayDetails() }
