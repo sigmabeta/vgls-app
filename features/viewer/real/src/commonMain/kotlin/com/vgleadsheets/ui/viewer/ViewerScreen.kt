@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.dp
 import com.vgleadsheets.bitmaps.SheetConstants
 import com.vgleadsheets.pdf.LocalSheetDecoderSource
 import com.vgleadsheets.strings.VglsStringId
-import com.vgleadsheets.ui.theme.LocalSheetColorMode
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlin.math.ceil
@@ -65,6 +64,9 @@ import net.sigmabeta.sage.ui.pagestrip.decoderOrNull
 import net.sigmabeta.sage.ui.pagestrip.rememberDocumentRegionDecoder
 import net.sigmabeta.sage.ui.pagestrip.rememberDocumentStripState
 import net.sigmabeta.sage.ui.pagestrip.rememberPageStripState
+import net.sigmabeta.sage.ui.paper.LocalPagePaper
+import net.sigmabeta.sage.ui.paper.PagePaperDecoder
+import net.sigmabeta.sage.ui.paper.PagePaperSource
 import net.sigmabeta.sage.ui.vector
 import net.sigmabeta.sage.ui.viewer.TurnButtonOptions
 import net.sigmabeta.sage.ui.viewer.ViewerControlsState
@@ -175,11 +177,11 @@ private fun BoxScope.SetlistStrip(
 ) {
     val setlist = checkNotNull(state.setlist)
     val strings = LocalSageStringProvider.current
-    val sheetColorMode = LocalSheetColorMode.current
+    val paper = LocalPagePaper.current
     val decoderSource = LocalSheetDecoderSource.current
     // The config doesn't name the part, so a new source for a new part makes the strip open every
     // Sheet again.
-    val source = remember(decoderSource, sheetColorMode, state.partApiId) { PaperSource(decoderSource, sheetColorMode) }
+    val source = remember(decoderSource, paper, state.partApiId) { PagePaperSource(decoderSource, paper) }
     val strip = rememberDocumentStripState(
         initialKey = setlist.entryId,
         initialPage = state.focusedPage,
@@ -407,8 +409,8 @@ private fun BoxScope.SheetStrip(
     }
 
     val strings = LocalSageStringProvider.current
-    val sheetColorMode = LocalSheetColorMode.current
-    val onPaper = remember(opened, sheetColorMode) { opened?.let { PaperDecoder(it, sheetColorMode) } }
+    val paper = LocalPagePaper.current
+    val onPaper = remember(opened, paper) { opened?.let { PagePaperDecoder(it, paper) } }
     ViewerPageStrip(
         state = strip,
         decoder = onPaper,

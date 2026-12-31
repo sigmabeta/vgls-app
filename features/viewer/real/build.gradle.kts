@@ -32,7 +32,7 @@ kotlin {
                 implementation(libs.sage.common.ui.pageStrip)
                 // Its Turn buttons, keys, error page, and when the app bars hide.
                 implementation(libs.sage.common.ui.viewerControls)
-                implementation(projects.vgls.common.ui.theme.api)
+                implementation(libs.sage.common.ui.pagePaper)
                 implementation(libs.sage.common.logging)
                 implementation(libs.kotlinx.collections.immutable)
                 implementation(libs.metrox.viewmodel)

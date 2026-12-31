@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
+import coil3.request.transformations
 import com.vgleadsheets.trace.TraceSections
 import kotlinx.coroutines.delay
 import com.vgleadsheets.bitmaps.SheetConstants
@@ -46,11 +47,11 @@ import net.sigmabeta.sage.images.PdfSize
 import net.sigmabeta.sage.pdf.PdfConfigById
 import net.sigmabeta.sage.ui.composables.subs.TraceSection
 import net.sigmabeta.sage.ui.composables.text
+import net.sigmabeta.sage.ui.paper.LocalPagePaper
+import net.sigmabeta.sage.ui.paper.PagePaperTransformation
+import net.sigmabeta.sage.ui.paper.paperColor
 import com.vgleadsheets.strings.imageLoadErrorStringId
 import com.vgleadsheets.timers.LocalTimerScale
-import com.vgleadsheets.ui.theme.LocalSheetColorMode
-import com.vgleadsheets.ui.theme.contentColorFilter
-import com.vgleadsheets.ui.theme.paperColor
 import kotlin.math.roundToInt
 
 private const val RESIZE_DEBOUNCE_MS = 100L
@@ -149,7 +150,7 @@ private fun BoxScope.Content(
 
     // The label lives on this container so every state below carries it, not only a rendered Page.
     val sheetModifier = modifier.bgModifier().sheetLabel(contentDescription)
-    val contentColorFilter = LocalSheetColorMode.current.contentColorFilter
+    val paper = LocalPagePaper.current
 
     if (simulateError) {
         Box(
@@ -179,6 +180,7 @@ private fun BoxScope.Content(
     val painter = rememberAsyncImagePainter(
         model = with(ImageRequest.Builder(LocalPlatformContext.current)) {
             data(pdfConfigByIdWithSize)
+            transformations(PagePaperTransformation(paper))
             build()
         }
     )
@@ -215,7 +217,6 @@ private fun BoxScope.Content(
                     contentDescription = null,
                     contentScale = sheetContentScale,
                     modifier = sheetImageModifier,
-                    colorFilter = contentColorFilter,
                 )
             }
 
@@ -228,7 +229,6 @@ private fun BoxScope.Content(
                         contentDescription = null,
                         contentScale = sheetContentScale,
                         modifier = sheetImageModifier,
-                        colorFilter = contentColorFilter,
                     )
                 } else {
                     ErrorState(
@@ -253,7 +253,6 @@ private fun BoxScope.Content(
                         contentDescription = null,
                         contentScale = sheetContentScale,
                         modifier = sheetImageModifier,
-                        colorFilter = contentColorFilter,
                     )
                 } else {
                     PlaceholderSheet(
@@ -282,7 +281,7 @@ private fun rememberDebounced(value: PdfConfigById, delayMs: Long): PdfConfigByI
 }
 
 @Composable
-private fun Modifier.bgModifier(): Modifier = background(LocalSheetColorMode.current.paperColor)
+private fun Modifier.bgModifier(): Modifier = background(LocalPagePaper.current.paperColor)
 
 /**
  * Announces this Sheet with [description], whatever the image behind it is doing: the label sits on the

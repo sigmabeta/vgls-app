@@ -16,7 +16,7 @@
   settings screen (`SageSettingsContent`).
 - `VglsTabs`: `VglsTabSpec` (`HOME`, `BROWSE`, `FAVORITES`, `SETLISTS`, `SEARCH`; Favorites and
   Setlists are rail-only), `VglsTabSpec.rememberVglsNavItems/Tabs`, and `VglsShellRoutes`.
-- `AppUiViewModel`: holds the shared SAGE theme mode and Sheet colour mode as state flows for the root.
+- `AppUiViewModel`: holds the shared SAGE theme mode and Sheet paper as state flows for the root.
 - The viewer and Setlist reader screens hide the shell's bars, and Android's system bars, with SAGE's
   `ViewerChrome` while `NavState.visibility` is hidden; nothing else hides them.
 

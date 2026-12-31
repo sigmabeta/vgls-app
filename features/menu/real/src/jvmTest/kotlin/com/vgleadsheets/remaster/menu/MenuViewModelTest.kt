@@ -1,7 +1,6 @@
 package com.vgleadsheets.remaster.menu
 
 import com.vgleadsheets.appcomm.VglsEvent
-import com.vgleadsheets.model.SheetColorMode
 import com.vgleadsheets.offline.OfflineWorkScheduler
 import com.vgleadsheets.repository.DbUpdater
 import com.vgleadsheets.repository.history.SongHistoryRepository
@@ -38,6 +37,7 @@ import net.sigmabeta.sage.testing.FakeTelemetry
 import net.sigmabeta.sage.testing.FakeTelemetryConsent
 import net.sigmabeta.sage.testing.RecordingHatchet
 import net.sigmabeta.sage.ui.SageSettingsStringId
+import net.sigmabeta.sage.ui.paper.PagePaper as SheetColorMode
 import net.sigmabeta.sage.ui.settings.SageSettingsAction
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest

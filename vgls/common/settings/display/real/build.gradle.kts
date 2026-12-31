@@ -11,7 +11,7 @@ kotlin {
         named("commonMain") {
             dependencies {
                 api(libs.sage.common.coroutines)
-                api(projects.vgls.common.model.api)
+                api(libs.sage.common.ui.pagePaper)
                 api(libs.sage.common.settings.general)
                 api(libs.sage.common.storage.common)
             }

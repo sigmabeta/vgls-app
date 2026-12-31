@@ -151,6 +151,7 @@ interface TestAppGraph : ViewModelGraph {
     val vglsApi: VglsApi
     val selectedPartManager: SelectedPartManager
     val urlInfoProvider: UrlInfoProvider
+    val sheetColorManager: SheetColorManager
     val eventDispatcher: EventDispatcher
 
     /** The same bus, which can hold off hiding the app bars while a spec reads them. */

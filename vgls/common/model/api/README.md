@@ -10,7 +10,7 @@
   `SearchHistoryEntry`, `RetainedSheet`, aliases, tag keys/values, relations, `Time`/`TimeType`.
 - Setlists: `Setlist`, `SetlistEntry`, `SetlistUpkeep`, `KeptSetlist`.
 - Updates and display settings: `AppUpdate` (including the release-notes list), `OfflineJobStatus`,
-  `OfflineUpdateResult` (in `jvmSharedMain`) and `SheetColorMode`.
+  `OfflineUpdateResult` (in `jvmSharedMain`).
 - `FakeModelGenerator` (`jvmSharedMain`): deterministic random catalog/user-content generator used by
   fake APIs, previews, the UI-spec harness and benchmark fixtures.
 

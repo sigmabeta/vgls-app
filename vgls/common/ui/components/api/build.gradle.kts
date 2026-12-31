@@ -24,7 +24,6 @@ kotlin {
             dependencies {
                 api(libs.sage.common.ui.components)
                 implementation(projects.vgls.common.appcomm.api)
-                implementation(projects.vgls.common.model.api)
                 implementation(projects.vgls.common.bitmaps.real)
                 implementation(projects.vgls.common.images.real)
                 implementation(libs.sage.common.images.coil)
@@ -32,13 +31,14 @@ kotlin {
                 api(libs.sage.common.ui.composables)
                 implementation(libs.sage.common.ui.perfCompose)
                 implementation(projects.vgls.common.ui.theme.api)
+                implementation(libs.sage.common.ui.pagePaper)
                 implementation(projects.vgls.common.strings.api)
                 implementation(projects.vgls.common.trace.api)
                 implementation(projects.vgls.common.timers.api)
                 implementation(libs.jetbrains.compose.resources)
             }
         }
-        // The PDF-renderer composables (PdfDisplayer/FakeBitmapDisplayer) drive pdf's androidMain
+        // FakeBitmapDisplayer drives pdf's androidMain
         // renderer; @Preview functions (extracted from the commonMain composables) also live here
         // (android tooling @Preview).
         named("androidMain") {

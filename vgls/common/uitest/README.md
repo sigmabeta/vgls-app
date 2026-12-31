@@ -62,8 +62,11 @@ in both places.
   the upkeep's next settled pass (`awaitUpkeepSettled`), never for a fixed time.
 - `src/jvmTest/desktop` (desktop only, not mirrored): in-memory databases on the bundled SQLite driver,
   and Coil's desktop platform context.
-- `src/androidDeviceTest` (device only): the instrumentation's target `Context`, and in-memory
-  databases in place of `AndroidDatabaseModule`'s on-disk ones.
+- `src/androidDeviceTest` (device only): the instrumentation's target `Context`, in-memory
+  databases in place of `AndroidDatabaseModule`'s on-disk ones, and the app's own screen-on lock
+  (`harness/DeviceWakeLock.kt`) in place of the desktop's no-op. `ViewerWindowDeviceTest` checks what
+  the viewer and the Setlist reader do to the window: the system bars hide and return, and the screen
+  is kept on until they close.
 - The specs: `HomeScreenTest` (a section that reports late still shows at Home's top) and
   `HomeOpeningTopTest` (Home's state, as its sections report, drawn by SAGE's list). Screen specs
   launch straight to the screen under test from a `vgleadsheets://…` link (`BrowseScreenTest`,
@@ -82,6 +85,7 @@ in both places.
   real use sends to a (mock) Telemetry collector and that none of the user's own text is in it;
   `ViewerAutoHideTest` covers the viewer's bars and recorded play through links, the viewer opened
   inside the running app, a Setlist entry, Back before the timer fires and leaving by tab.
+  `ViewerPaperTest` checks that an open Sheet takes the paper chosen in the settings.
 
 ## Running it
 

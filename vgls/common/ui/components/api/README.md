@@ -11,11 +11,12 @@
 - `SectionHeader`, `SheetPageCard`, `SheetPageItem`, `SinglePageCard`: the list and page-card
   composables used by detail and list screens, with `Dimensions.marginSide = 16.dp`.
 - `CrossfadeSheet`: crossfades placeholder → loaded page → error; pins that the page label is shown
-  once so accessibility does not announce duplicates.
+  once so accessibility does not announce duplicates. It and `PdfThumbnail` lay the Page on the chosen
+  paper as it loads, with SAGE's `PagePaperTransformation`.
 - `PdfThumbnail`, `PlaceholderSheet`, `ReportFirstContent`: renderer integration and first-content
   reporting for lists.
-- Preview support: `PreviewSheet`, `FakeBitmapDisplayer`, `PdfDisplayer` and preview files, plus a
-  Compose drawable blank staff.
+- Preview support: `PreviewSheet`, `FakeBitmapDisplayer` and preview files, plus a Compose drawable
+  blank staff.
 
 ## Why `SectionHeader` overrides SAGE's built-in renderer
 
@@ -39,7 +40,7 @@ Every feature screen and the shell render through these components; `LocalSheetD
 - **Plugins:** `sage.kmp` + `sage.compose.kmp` + `sage.compose.uitest` + Compose Multiplatform,
   with Android resources enabled; **Targets:** Android + JVM; **Source sets:** `commonMain`,
   `androidMain` (previews) and `jvmTest` (mirrored to `androidDeviceTest`).
-- **Dependencies:** SAGE's UI components/composables/PDF/images-coil/perf modules, appcomm, model,
+- **Dependencies:** SAGE's UI components/composables/page-paper/PDF/images-coil/perf modules, appcomm,
   bitmaps, images, pdf, theme, strings, trace and timers; Compose resources; preview tooling on
   Android.
 - **Tests:** `CrossfadeSheetLabelTest` (3 tests) pins the label appears once across placeholder,

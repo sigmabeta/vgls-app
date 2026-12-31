@@ -148,6 +148,8 @@ val harnessDependencies: KotlinDependencyHandler.() -> Unit = {
     implementation(libs.sage.common.ui.perfCompose)
     implementation(libs.sage.common.ui.components)
     implementation(libs.sage.common.ui.navScaffold)
+    // The Sheet's paper, for the paper spec.
+    implementation(libs.sage.common.ui.pagePaper)
     implementation(libs.sage.common.ui.settingsScreen)
     // The list every list screen draws, for the Home opening spec.
     implementation(libs.sage.common.ui.listScreens)
@@ -180,7 +182,12 @@ kotlin {
         }
 
         named("androidDeviceTest") {
-            dependencies { harnessDependencies() }
+            dependencies {
+                harnessDependencies()
+                // The app's own screen-on lock and the window's insets, for ViewerWindowDeviceTest.
+                implementation(projects.vgls.android.wakelocks.di)
+                implementation(libs.androidx.core.ktx)
+            }
         }
     }
 

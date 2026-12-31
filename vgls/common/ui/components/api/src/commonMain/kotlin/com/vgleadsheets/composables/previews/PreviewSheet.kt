@@ -22,10 +22,10 @@ import com.vgleadsheets.ui.components.generated.resources.Res
 import com.vgleadsheets.ui.components.generated.resources.img_leadsheet_single_system_blank
 import com.vgleadsheets.bitmaps.SheetConstants
 import com.vgleadsheets.images.LoadingIndicatorConfig
-import com.vgleadsheets.ui.theme.LocalSheetColorMode
-import com.vgleadsheets.ui.theme.contentColor
-import com.vgleadsheets.ui.theme.contentColorFilter
-import com.vgleadsheets.ui.theme.paperColor
+import net.sigmabeta.sage.ui.paper.LocalPagePaper
+import net.sigmabeta.sage.ui.paper.contentColor
+import net.sigmabeta.sage.ui.paper.contentColorFilter
+import net.sigmabeta.sage.ui.paper.paperColor
 
 @Composable
 fun PreviewSheet(
@@ -40,7 +40,7 @@ fun PreviewSheet(
         modifier = modifier
             .height(height)
             .aspectRatio(SheetConstants.ASPECT_RATIO)
-            .background(LocalSheetColorMode.current.paperColor)
+            .background(LocalPagePaper.current.paperColor)
     ) {
         if (loadingIndicatorConfig.pageNumber == 0) {
             PreviewSheetTitle(loadingIndicatorConfig)
@@ -57,7 +57,7 @@ private fun BoxScope.PreviewSheetTitle(
 ) {
     Text(
         text = loadingIndicatorConfig.title,
-        color = LocalSheetColorMode.current.contentColor,
+        color = LocalPagePaper.current.contentColor,
         style = MaterialTheme.typography.titleLarge,
         modifier = Modifier
             .align(Alignment.TopCenter)
@@ -68,7 +68,7 @@ private fun BoxScope.PreviewSheetTitle(
     if (gameName.isNotEmpty()) {
         Text(
             text = "from $gameName",
-            color = LocalSheetColorMode.current.contentColor,
+            color = LocalPagePaper.current.contentColor,
             style = MaterialTheme.typography.titleLarge.copy(fontSize = 10.sp),
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -78,7 +78,7 @@ private fun BoxScope.PreviewSheetTitle(
 
     Text(
         text = "https://www.vgleadsheets.com/",
-        color = LocalSheetColorMode.current.contentColor,
+        color = LocalPagePaper.current.contentColor,
         style = MaterialTheme.typography.titleLarge.copy(fontSize = 8.sp),
         modifier = Modifier
             .align(Alignment.BottomCenter)
@@ -94,7 +94,7 @@ private fun BoxScope.PreviewSheetTitle(
             Image(
                 painter = painterResource(Res.drawable.img_leadsheet_single_system_blank),
                 contentDescription = null,
-                colorFilter = LocalSheetColorMode.current.contentColorFilter,
+                colorFilter = LocalPagePaper.current.contentColorFilter,
             )
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -107,7 +107,7 @@ private fun BoxScope.PreviewSheetTitle(
 private fun BoxScope.PreviewSheetOther() {
     Text(
         text = "https://www.vgleadsheets.com/",
-        color = LocalSheetColorMode.current.contentColor,
+        color = LocalPagePaper.current.contentColor,
         style = MaterialTheme.typography.titleLarge.copy(fontSize = 8.sp),
         modifier = Modifier
             .align(Alignment.BottomCenter)
@@ -123,7 +123,7 @@ private fun BoxScope.PreviewSheetOther() {
             Image(
                 painter = painterResource(Res.drawable.img_leadsheet_single_system_blank),
                 contentDescription = null,
-                colorFilter = LocalSheetColorMode.current.contentColorFilter,
+                colorFilter = LocalPagePaper.current.contentColorFilter,
             )
 
             Spacer(modifier = Modifier.height(14.dp))

@@ -1,6 +1,5 @@
 package com.vgleadsheets.remaster.menu
 
-import com.vgleadsheets.model.SheetColorMode
 import com.vgleadsheets.strings.VglsStringId
 import net.sigmabeta.sage.appcomm.LCE
 import net.sigmabeta.sage.appcomm.SageAction
@@ -14,6 +13,7 @@ import net.sigmabeta.sage.components.LoadingType
 import net.sigmabeta.sage.components.NameCaptionListModel
 import net.sigmabeta.sage.components.SingleTextListModel
 import net.sigmabeta.sage.ui.StringProvider
+import net.sigmabeta.sage.ui.paper.PagePaper
 import net.sigmabeta.sage.ui.settings.SageSettingsContribution
 import net.sigmabeta.sage.ui.settings.SageSettingsContext
 import net.sigmabeta.sage.ui.settings.SageSettingsSection
@@ -25,7 +25,7 @@ data class State(
     val usageDbClearStatus: LCE<Unit> = LCE.Uninitialized,
     val keepScreenOn: Boolean? = null,
     val scrollFreelyInPortrait: Boolean? = null,
-    val sheetColorMode: SheetColorMode = SheetColorMode.LIGHT,
+    val sheetColorMode: PagePaper = PagePaper.LIGHT,
     val appInfo: AppInfo? = null,
     val debugShouldUseFakeApi: Boolean? = null,
     val debugShouldDelay: Boolean? = null,
@@ -122,10 +122,10 @@ private fun sheetColorsDropdown(
     )
 }
 
-private fun SheetColorMode.labelId(): VglsStringId = when (this) {
-    SheetColorMode.LIGHT -> VglsStringId.SETTINGS_SHEET_COLOR_LIGHT
-    SheetColorMode.DARK -> VglsStringId.SETTINGS_SHEET_COLOR_DARK
-    SheetColorMode.GENTLE -> VglsStringId.SETTINGS_SHEET_COLOR_GENTLE
+private fun PagePaper.labelId(): VglsStringId = when (this) {
+    PagePaper.LIGHT -> VglsStringId.SETTINGS_SHEET_COLOR_LIGHT
+    PagePaper.DARK -> VglsStringId.SETTINGS_SHEET_COLOR_DARK
+    PagePaper.GENTLE -> VglsStringId.SETTINGS_SHEET_COLOR_GENTLE
 }
 
 private fun keepScreenOn(stringProvider: StringProvider, state: State) = CheckableListModel(
