@@ -86,6 +86,7 @@ in both places.
   `ViewerAutoHideTest` covers the viewer's bars and recorded play through links, the viewer opened
   inside the running app, a Setlist entry, Back before the timer fires and leaving by tab.
   `ViewerPaperTest` checks that an open Sheet takes the paper chosen in the settings.
+  `ViewerErrorTapTest` checks that a tap on a failed Sheet brings the app bars back, once.
 
 ## Running it
 

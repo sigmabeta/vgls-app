@@ -2,10 +2,8 @@ package com.vgleadsheets.ui.viewer
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -59,7 +57,6 @@ import net.sigmabeta.sage.ui.list.LocalListSideInsets
 import net.sigmabeta.sage.ui.pagestrip.DecoderState
 import net.sigmabeta.sage.ui.pagestrip.DocumentStripState
 import net.sigmabeta.sage.ui.pagestrip.StripDocument
-import net.sigmabeta.sage.ui.pagestrip.StripFocus
 import net.sigmabeta.sage.ui.pagestrip.decoderOrNull
 import net.sigmabeta.sage.ui.pagestrip.rememberDocumentRegionDecoder
 import net.sigmabeta.sage.ui.pagestrip.rememberDocumentStripState
@@ -73,6 +70,7 @@ import net.sigmabeta.sage.ui.viewer.ViewerControlsState
 import net.sigmabeta.sage.ui.viewer.ViewerDocumentStrip
 import net.sigmabeta.sage.ui.viewer.ViewerError
 import net.sigmabeta.sage.ui.viewer.ViewerPageStrip
+import net.sigmabeta.sage.ui.viewer.ViewerPlaceholder
 import net.sigmabeta.sage.ui.viewer.ViewerSurface
 
 /**
@@ -166,7 +164,7 @@ private fun ReportFirstFocus(strip: DocumentStripState, actionSink: ActionSink) 
  * page, through the app's decoder source on the sheet's paper; a change of part opens them again.
  * Its Focused page drives the reader's place in the Setlist, and its size how many Pages it shows
  * at once, so a landed update waits until its Sheet is off screen. A Sheet still opening, or one
- * that failed to, shows [SheetPlaceholder] in its place.
+ * that failed to, shows a [ViewerPlaceholder] in its place.
  */
 @Composable
 private fun BoxScope.SetlistStrip(
@@ -216,13 +214,14 @@ private fun BoxScope.SetlistStrip(
         placeholder = { key, decoderState ->
             val failed = decoderState as? DecoderState.Failed ?: return@ViewerDocumentStrip
             RecordFailure(failures, key, failed)
-            SheetPlaceholder(
-                failed = failed,
-                pageCount = documents.firstOrNull { it.key == key }?.pageCount ?: 1,
-                errorPage = errorPage(strip.focused, key, documents),
-                onSkip = { actionSink.sendAction(Action.SkipEntry(key as Long)) },
-                showDebug = showDebug,
-            )
+            ViewerPlaceholder(key, strip, documents) {
+                SheetError(
+                    failed,
+                    onSkip = { actionSink.sendAction(Action.SkipEntry(key as Long)) },
+                    actionSink,
+                    showDebug,
+                )
+            }
         },
     )
 }
@@ -305,50 +304,6 @@ private fun pagesInView(size: IntSize): Int {
     return ceil(size.width / pageWidth).toInt().coerceAtLeast(1)
 }
 
-/**
- * The Page of the document [key] that shows a failed Sheet's error: the Focused page when it is
- * there, else the Page next to the Focused page's document (its first after it, its last before it).
- */
-private fun errorPage(focused: StripFocus?, key: Any, documents: List<StripDocument>): Int {
-    val pageCount = documents.firstOrNull { it.key == key }?.pageCount ?: 1
-    val index = documents.indexOfFirst { it.key == key }
-    val focusedIndex = documents.indexOfFirst { it.key == focused?.key }
-    return when {
-        focused == null -> 0
-        focused.key == key -> focused.page.coerceIn(0, pageCount - 1)
-        index < focusedIndex -> pageCount - 1
-        else -> 0
-    }
-}
-
-/**
- * A Setlist entry's Sheet that could not be opened, in its place in the strip, a Page wide per Page
- * it would have: the error, Retry and Skip on [errorPage] alone, so they show once, where the reader
- * is. Only Retry and Skip act on a tap: the Page behind them doesn't retry, so a tap aimed at Skip
- * as the app bars hide can't retry the Sheet by landing where Skip was. Its controls never take the
- * keyboard focus from the strip, so the Turn keys and a pedal still Turn after a Retry or a Skip has
- * removed them; the keyboard and accessibility services reach Retry and Skip through the strip
- * instead ([failedSheetActions]).
- */
-@Composable
-private fun SheetPlaceholder(
-    failed: DecoderState.Failed,
-    pageCount: Int,
-    errorPage: Int,
-    onSkip: () -> Unit,
-    showDebug: Boolean,
-) {
-    Row(Modifier.fillMaxSize()) {
-        repeat(pageCount) { page ->
-            Box(Modifier.weight(1f).fillMaxHeight()) {
-                if (page == errorPage) {
-                    SheetError(failed, onSkip, showDebug, controlsTakeFocus = false, retryOnPageTap = false)
-                }
-            }
-        }
-    }
-}
-
 /** No entry is left that the reader can open: the Setlist has ended. */
 @Composable
 private fun SetlistEnded() {
@@ -383,7 +338,7 @@ private fun BoxScope.SheetStrip(
             DecoderState.Failed(IllegalStateException("The Sheet has no Pages."), retry = { opening++ })
         }
     if (failed != null) {
-        SheetError(failed, onSkip = null, showDebug)
+        SheetError(failed, onSkip = null, actionSink, showDebug)
         return
     }
 
@@ -423,28 +378,31 @@ private fun BoxScope.SheetStrip(
 }
 
 /**
- * The Sheet could not be opened: the viewer's error, with Retry beside it and, when [onSkip] is
- * given (in a Setlist), Skip, which leaves this entry out of the rest of the reading pass. When
- * [retryOnPageTap] (a Sheet opened on its own), tapping anywhere on it also retries; in a Setlist
- * the Page behind the buttons doesn't, so a tap aimed at Skip as the app bars hide can't retry the
- * Sheet by landing where Skip was. Unless [controlsTakeFocus], its controls can't take the keyboard
- * focus.
+ * The Sheet could not be opened: SAGE's error page, with Retry and, when [onSkip] is given (in a
+ * Setlist), Skip, which leaves this entry out of the rest of the reading pass.
+ *
+ * Opened on its own, a tap anywhere on the page also retries. In a Setlist only Retry and Skip act, so
+ * a tap aimed at Skip as the app bars hide can't retry the Sheet by landing where Skip was. There the
+ * buttons also never take the keyboard focus from the strip, so the Turn keys and a pedal still Turn
+ * after a Retry or a Skip has removed them; the keyboard and accessibility services reach both
+ * through the strip instead ([failedSheetActions]).
  */
 @Composable
 private fun BoxScope.SheetError(
     decoder: DecoderState.Failed,
     onSkip: (() -> Unit)?,
+    actionSink: ActionSink,
     showDebug: Boolean,
-    controlsTakeFocus: Boolean = true,
-    retryOnPageTap: Boolean = true,
 ) {
+    val isAlone = onSkip == null
     ViewerError(
         failed = decoder,
         message = VglsStringId.ERROR_VIEWER_SHEET_NOT_LOADED.text(),
         retryLabel = VglsStringId.CTA_VIEWER_RETRY.text(),
+        actionSink = actionSink,
         showDebug = showDebug,
-        retryOnPageTap = retryOnPageTap,
-        controlsTakeFocus = controlsTakeFocus,
+        retryOnPageTap = isAlone,
+        controlsTakeFocus = isAlone,
     ) { focus ->
         if (onSkip != null) {
             Button(onClick = onSkip, modifier = focus) {
