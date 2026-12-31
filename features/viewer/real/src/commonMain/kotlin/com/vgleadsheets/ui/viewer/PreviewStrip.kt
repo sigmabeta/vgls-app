@@ -14,6 +14,7 @@ import net.sigmabeta.sage.ui.pagestrip.PageStripLayout
 import net.sigmabeta.sage.ui.pagestrip.TurnDirection
 import net.sigmabeta.sage.ui.pagestrip.canTurn
 import net.sigmabeta.sage.ui.pagestrip.placePage
+import net.sigmabeta.sage.ui.viewer.TurnButton
 import kotlin.math.roundToInt
 
 /**
@@ -58,6 +59,7 @@ internal fun PreviewStrip(sheet: ViewerSheet, state: ViewerState, modifier: Modi
                     direction = direction,
                     canTurn = canTurn(layout, position.offset, focused, direction),
                     visible = state.buttonsVisible,
+                    options = TurnButtonTags,
                     onClick = {},
                 )
             }

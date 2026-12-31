@@ -11,7 +11,7 @@
   with a timer while it is the top screen, and records a skipped Setlist Sheet in Telemetry.
   `ViewerArgs` carries the input.
 - Viewer state/types: `ViewerState`, `ViewerSheet`, `SetlistCursor`, `SheetsOnScreen`,
-  `PreviewStrip` (what previews and screenshots draw, with a `TurnButton` like SAGE's), `ViewerTags`.
+  `PreviewStrip` (what previews and screenshots draw, with SAGE's `TurnButton`), `ViewerTags`.
   `Action`s cover the Focused page, Skip and Setlist navigation.
 - The controls are SAGE's (`:common:ui:viewer-controls`): `ViewerControls`, held by the view model,
   decides when the app bars and Turn buttons hide and when the screen is kept on, on

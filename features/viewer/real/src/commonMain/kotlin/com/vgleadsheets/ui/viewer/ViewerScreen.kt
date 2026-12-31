@@ -415,7 +415,7 @@ private fun BoxScope.SheetError(
 /** What SAGE's strips draw their Turn buttons from. */
 private fun ViewerState.controls() = ViewerControlsState(buttonsVisible, isZoomedIn, keepScreenOn)
 
-private val TurnButtonTags = TurnButtonOptions(ViewerTags.BUTTON_PREVIOUS, ViewerTags.BUTTON_NEXT)
+internal val TurnButtonTags = TurnButtonOptions(ViewerTags.BUTTON_PREVIOUS, ViewerTags.BUTTON_NEXT)
 
 @Composable
 @Suppress("MagicNumber")
