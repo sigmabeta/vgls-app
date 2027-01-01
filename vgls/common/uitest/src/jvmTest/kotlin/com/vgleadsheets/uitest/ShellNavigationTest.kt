@@ -3,10 +3,12 @@ package com.vgleadsheets.uitest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.unit.dp
+import com.vgleadsheets.strings.VglsStringId
 import net.sigmabeta.sage.ui.navscaffold.NAV_BAR_TAG
 import net.sigmabeta.sage.ui.navscaffold.NAV_RAIL_TAG
 import kotlin.test.Test
@@ -67,6 +69,44 @@ class ShellNavigationTest {
 
         awaitRoute("browse")
         assertExistsWhenShown("By Composer")
+    }
+
+    @Test
+    fun theFavoritesAndSetlistsRootsShowTheMenuNotBack() = runVglsUiTest {
+        setWindowSize(width = WIDE_WIDTH, height = WINDOW_HEIGHT, reportToApp = true)
+        assertExistsWhenShown("VGLeadSheets")
+        val menu = graph.stringProvider.getString(VglsStringId.ACCY_CDESC_TOPBAR_MENU)
+        val back = graph.stringProvider.getString(VglsStringId.ACCY_CDESC_TOPBAR_BACK)
+
+        val favoritesTitle = graph.stringProvider.getString(VglsStringId.SCREEN_TITLE_BROWSE_FAVORITES)
+        listOf(
+            Triple("Favorites", "favorites", favoritesTitle),
+            Triple("Setlists", "setlists", "New Setlist"),
+        ).forEach { (tab, route, content) ->
+            clickWhenShown(tab)
+            awaitRoute(route)
+            waitForContent(content)
+
+            assertEquals(1, describedNodes(menu), "$tab root shows the menu")
+            assertEquals(0, describedNodes(back), "$tab root shows no back")
+        }
+    }
+
+    @Test
+    fun aFavoritePushedFromBrowseShowsBackInACompactWindow() = runVglsUiTest {
+        setWindowSize(width = COMPACT_WIDTH, height = WINDOW_HEIGHT, reportToApp = true)
+        assertExistsWhenShown("VGLeadSheets")
+        val menu = graph.stringProvider.getString(VglsStringId.ACCY_CDESC_TOPBAR_MENU)
+        val back = graph.stringProvider.getString(VglsStringId.ACCY_CDESC_TOPBAR_BACK)
+
+        clickWhenShown("Browse")
+        awaitRoute("browse")
+        clickBrowseLink("Favorites")
+        awaitRoute("favorites")
+        waitForContent(graph.stringProvider.getString(VglsStringId.SCREEN_TITLE_BROWSE_FAVORITES))
+
+        assertEquals(1, describedNodes(back), "pushed Favorites shows back")
+        assertEquals(0, describedNodes(menu), "pushed Favorites shows no menu")
     }
 
     @Test
@@ -166,6 +206,9 @@ class ShellNavigationTest {
         assertExistsWhenShown("By Composer")
         ui.waitUntil(timeoutMillis = SELECTION_TIMEOUT_MS) { selectedNavItems(NAV_RAIL_TAG, "Browse") == 1 }
     }
+
+    private fun VglsUiTest.describedNodes(description: String): Int =
+        ui.onAllNodes(hasContentDescription(description)).fetchSemanticsNodes().size
 
     private fun VglsUiTest.navItems(container: String, label: String): Int =
         ui.onAllNodes(hasText(label) and hasAnyAncestor(hasTestTag(container))).fetchSemanticsNodes().size
