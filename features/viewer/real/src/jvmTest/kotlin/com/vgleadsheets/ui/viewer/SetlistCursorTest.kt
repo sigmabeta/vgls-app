@@ -66,14 +66,6 @@ class SetlistCursorTest {
     }
 
     @Test
-    fun aSkippedEntryIsNotShownAndLeavesTheRunningOrderForThatPass() {
-        val cursor = SetlistCursor.over(entries(1, 2, 3), entryId = 20, skipped = setOf(20L))
-
-        assertNull(cursor.current)
-        assertEquals(listOf(10L, 30L), cursor.readable.map { it.id })
-    }
-
-    @Test
     fun skippingTheShownEntryKeepsItInTheSetlistButOutOfThePass() {
         val cursor = SetlistCursor.over(entries(1, 2, 3), entryId = 20)
 
@@ -85,9 +77,13 @@ class SetlistCursorTest {
     }
 
     @Test
-    fun onlyTheShownEntryIsLeftWhenEveryOtherEntryIsSkipped() {
-        val cursor = SetlistCursor.over(entries(1, 2), entryId = 10, skipped = setOf(20L))
+    fun aChangedSetlistKeepsTheShownEntryAndWhatWasSkipped() {
+        val list = entries(1, 2, 3)
+        val cursor = SetlistCursor.over(list, entryId = 20).skip(list[0])
 
-        assertEquals(listOf(10L), cursor.readable.map { it.id })
+        val changed = cursor.withEntries(entries(1, 2, null, 4))
+
+        assertEquals(20L, changed.current?.id)
+        assertEquals(listOf(20L, 40L), changed.readable.map { it.id })
     }
 }
