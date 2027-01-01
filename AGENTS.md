@@ -116,7 +116,7 @@ scripts/ci/verify.sh                    # the full CI-mirroring suite (see below
   (`.github/workflows/build-dist.yml`), publishes them as the GitHub release, uploads the bundle to
   the Play **beta** track and stops; **Promote to production** (`promote.yml`) moves that same
   bundle to production. **Nightly** (`nightly.yml`) builds `main` every night as the rolling
-  `nightly` prerelease, with a `.nightly` application id, three split APKs (arm64-v8a, x86_64 and
+  `nightly` prerelease, with a `.nightly` application id, three APKs (arm64-v8a, x86_64 and
   universal) and the `vgleadsheets-nightly` desktop package. The published desktop packages come
   from Compose's shrunk release tasks
   (`packageReleaseDeb`/`packageReleaseRpm`/`packageReleaseMsi`/`packageReleaseDmg`); the plain

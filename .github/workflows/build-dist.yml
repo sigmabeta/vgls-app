@@ -91,7 +91,7 @@ jobs:
       # a nightly (arm64-v8a, x86_64, universal), one universal APK for a release. A release or nightly
       # build without the upload key fails the build's signing check, so this never ships a
       # development-signed APK.
-      - name: Assemble and name the release APKs (nightly: split; release: universal)
+      - name: Assemble and name the release APKs
         env:
           # The branch the app shows. Without it a detached HEAD (a tag, a commit) shows the short commit.
           VGLS_BUILD_BRANCH: ${{ github.ref_name }}
