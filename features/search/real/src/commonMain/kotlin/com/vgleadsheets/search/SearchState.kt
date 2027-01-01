@@ -42,7 +42,7 @@ data class SearchState(
     @Suppress("TooGenericExceptionCaught")
     override fun toListItems(stringProvider: StringProvider): ImmutableList<ListModel> {
         val tempList = if (searchQuery.length < MINIMUM_LENGTH_QUERY) {
-            val historyItems = historyItems()
+            val historyItems = historyItems(stringProvider)
 
             if (historyItems.size < 5) {
                 historyItems + searchCta(stringProvider)
@@ -83,20 +83,25 @@ data class SearchState(
         return tempList
     }
 
-    private fun historyItems(): List<ListModel> = searchHistory.withStandardErrorAndLoading(
-        loadingType = LoadingType.SINGLE_TEXT,
-        loadingItemCount = 10,
-        loadingWithHeader = false
-    ) {
-        data.map { entry ->
-            SearchHistoryListModel(
-                dataId = entry.id!!,
-                name = entry.query,
-                clickAction = Action.SearchHistoryEntryClicked(entry.query),
-                removeAction = Action.SearchHistoryEntryRemoveClicked(entry.id!!),
-            )
+    private fun historyItems(stringProvider: StringProvider): List<ListModel> =
+        searchHistory.withStandardErrorAndLoading(
+            loadingType = LoadingType.SINGLE_TEXT,
+            loadingItemCount = 10,
+            loadingWithHeader = false
+        ) {
+            data.map { entry ->
+                SearchHistoryListModel(
+                    dataId = entry.id!!,
+                    name = entry.query,
+                    clickAction = Action.SearchHistoryEntryClicked(entry.query),
+                    removeAction = Action.SearchHistoryEntryRemoveClicked(entry.id!!),
+                    removeDescription = stringProvider.getStringOneArg(
+                        VglsStringId.ACCY_CDESC_REMOVE_RECENT_SEARCH,
+                        entry.query,
+                    ),
+                )
+            }
         }
-    }
 
     private fun searchCta(stringProvider: StringProvider) = listOf(
         EmptyStateListModel(

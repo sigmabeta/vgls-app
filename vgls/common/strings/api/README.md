@@ -30,6 +30,7 @@ only consumer that may depend on SAGE's screenshot harness.
 - **Dependencies:** SAGE's UI strings and connectivity modules (`api`), SAGE's string-resources
   module, JetBrains Compose resources, kotlinx-serialization-core.
 - **Tests:** `VglsStringsTest` (`jvmTest`) asserts through SAGE's `assertStringTableCovers` that the
-  loaded table has non-blank text for every id in `vglsStringIds`; strings are
+  loaded table has non-blank text for every id in `vglsStringIds`, and pins the recent-search
+  remove label with its placeholder; strings are
   also rendered and asserted through the UI specs in `:vgls:common:uitest` and the screenshots in
   `:vgls:android:ui:previews:real`.
