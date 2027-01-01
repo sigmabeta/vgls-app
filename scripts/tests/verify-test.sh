@@ -81,7 +81,7 @@ new_case() {
     export STUB_RM_SAFE="$APP_TEST_CASE"
     device_stub ui
     device_stub startup
-    app_test_stub scripts/tests/gen-download-page-test.sh
+    app_test_stub scripts/ci/gen-download-page.sh
     app_test_stub scripts/tests/verify-test.sh
     # The daemon-args task compares the app's gradle.properties with SAGE's, so the stub root needs
     # the canonical pair.
@@ -116,7 +116,7 @@ assert_file "debug APK collated" "$APP/build/verification/apk/app-debug.apk"
 assert_file "release APK collated" "$APP/build/verification/apk-release/app-release.apk"
 assert_no_file "the submodule's own build is pruned" "$APP/build/verification/reports/sage"
 assert_contains "host-test runs" "$CALLS" "gradlew hostTest --continue --build-cache"
-assert_contains "download-page runs" "$CALLS" "gen-download-page-test.sh"
+assert_contains "download-page runs" "$CALLS" "gen-download-page.sh --check"
 assert_contains "shell-test runs" "$CALLS" "verify-test.sh"
 assert_contains "benchmark-compile runs" "$CALLS" "gradlew :apps:android:compileBenchmarkKotlin"
 assert_contains "benchmark-module runs" "$CALLS" "gradlew :benchmark:compileBenchmarkKotlin"

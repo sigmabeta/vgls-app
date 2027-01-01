@@ -41,7 +41,7 @@ If you cloned without `--recurse-submodules`, run `git submodule update --init -
 
 | Document | Covers |
 |----------|--------|
-| [Website](https://sigmabeta.github.io/vgls-app/) | The app's landing page, built from `docs/` with MkDocs (`mkdocs serve` to preview) |
+| [Website](https://sigmabeta.github.io/vgls-app/) | The app's landing page, built from `docs/` with MkDocs (`scripts/ci/gen-download-page.sh > docs/download.md`, then `mkdocs serve` to preview) |
 | [Benchmarks](docs/benchmark-app.md) | Device scroll and startup benchmarks and the offline benchmark build |
 | [Benchmark module](benchmark/README.md) | The on-device benchmark module and its Scenarios |
 | [Decisions](docs/adr/) | Architecture decision records |

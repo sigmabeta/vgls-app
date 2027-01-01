@@ -102,8 +102,8 @@ scripts/ci/verify.sh                    # the full CI-mirroring suite (see below
 
 - **`scripts/ci/verify.sh`** mirrors CI's Gradle tasks (ktlint, detekt, the Android API check,
   Paparazzi, the JVM unit tests, a JVM shared build, the benchmark and Android device-test compiles,
-  and the debug and release APKs), plus local-only rows CI doesn't run: the download-page and
-  verify-runner script tests, and the UI specs again with scaled timers (`ui-scaled`,
+  and the debug and release APKs), plus local-only rows CI doesn't run: the download-page config
+  check, the verify-runner script test, and the UI specs again with scaled timers (`ui-scaled`,
   `-Pvgls.uitest.timerScale=0.04`). Tasks run independently (one failure doesn't stop the rest), and
   logs/reports/APK are collated under `build/verification/` with a pass/fail summary. It does not
   run Android lint — CI's `android-lint` job runs `:apps:android:lintRelease`. Run it before any

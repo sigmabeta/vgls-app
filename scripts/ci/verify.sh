@@ -8,8 +8,8 @@
 # run gives you the full picture. Differences from CI, on purpose:
 #   - The Gradle daemon is left on (faster local reruns; CI uses --no-daemon in throwaway containers).
 #   - --max-workers is left at the machine default.
-#   - The local-only rows CI does not run: the `download-page` and `shell-test` script tests, and the
-#     scaled-timer UI specs (`ui-scaled`).
+#   - The local-only rows CI does not run: the `download-page` config check, the `shell-test` script
+#     test, and the scaled-timer UI specs (`ui-scaled`).
 #   - Both `apk` (assembleDebug) and `apk-release` (assembleRelease) run. Release builds locally because
 #     signing falls back to the committed dev keystore, so the release APK is dev-signed, not upload-signed.
 #   - CI's android-lint job (`:apps:android:lintRelease`) isn't a separate task here, but `apk-release`
@@ -61,8 +61,9 @@ VERIFY_GRADLE_FLAGS=(--build-cache --console=plain)
 VERIFY_TASKS=(
   "daemon-args|shell|sage/scripts/check-daemon-args.sh"
   "strings|shell|sage/scripts/check-user-facing-strings.sh --string-id-type VglsStringId"
-  # The download page generator against stub `gh` fixtures: no network, no build, no token.
-  "download-page|shell|scripts/tests/gen-download-page-test.sh"
+  # The download page settings: SAGE's shared generator validates .sage/download-page.conf without
+  # network, build or token.
+  "download-page|shell|scripts/ci/gen-download-page.sh --check"
   # This runner's own script test: the task list, flags, skips and failures against stubs.
   "shell-test|shell|scripts/tests/verify-test.sh"
   "ktlint|gradle|ktlintCheck --continue"
