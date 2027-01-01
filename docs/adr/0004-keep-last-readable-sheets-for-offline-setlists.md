@@ -21,7 +21,7 @@ cancelled replacement must leave the previous version usable.
   same files. Stopping upkeep or deleting a Setlist ends its request to keep those files, without
   deleting the files or affecting any other request.
 - Readiness reflects readable files, not just a download request. If every entry is resolved and
-  readable offline but a newer version is pending, report **Available offline · update pending**.
+  readable offline but a newer version is pending, report **Update pending**.
   An **Unknown Song** blocks readiness even if an old file still exists.
 - A retained Sheet must remain readable with its own pagination even if the new catalog version
   changes the filename or Page count.
