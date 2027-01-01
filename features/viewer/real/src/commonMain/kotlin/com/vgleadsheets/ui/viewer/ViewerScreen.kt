@@ -8,69 +8,49 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isAltPressed
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.isMetaPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.vgleadsheets.bitmaps.SheetConstants
 import com.vgleadsheets.pdf.LocalSheetDecoderSource
 import com.vgleadsheets.strings.VglsStringId
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlin.math.ceil
 import net.sigmabeta.sage.appcomm.ActionSink
 import net.sigmabeta.sage.components.EmptyStateListModel
 import net.sigmabeta.sage.ui.Icon
-import net.sigmabeta.sage.ui.StringProvider
 import net.sigmabeta.sage.ui.composables.EmptyListIndicator
 import net.sigmabeta.sage.ui.composables.LocalSageStringProvider
 import net.sigmabeta.sage.ui.composables.text
 import net.sigmabeta.sage.ui.list.LocalListSideInsets
 import net.sigmabeta.sage.ui.pagestrip.DecoderState
-import net.sigmabeta.sage.ui.pagestrip.DocumentStripState
 import net.sigmabeta.sage.ui.pagestrip.StripDocument
 import net.sigmabeta.sage.ui.pagestrip.decoderOrNull
 import net.sigmabeta.sage.ui.pagestrip.rememberDocumentRegionDecoder
-import net.sigmabeta.sage.ui.pagestrip.rememberDocumentStripState
 import net.sigmabeta.sage.ui.pagestrip.rememberPageStripState
 import net.sigmabeta.sage.ui.paper.LocalPagePaper
 import net.sigmabeta.sage.ui.paper.PagePaperDecoder
 import net.sigmabeta.sage.ui.paper.PagePaperSource
 import net.sigmabeta.sage.ui.vector
+import net.sigmabeta.sage.ui.viewer.FailedDocumentOptions
 import net.sigmabeta.sage.ui.viewer.TurnButtonOptions
 import net.sigmabeta.sage.ui.viewer.ViewerControlsState
-import net.sigmabeta.sage.ui.viewer.ViewerDocumentStrip
+import net.sigmabeta.sage.ui.viewer.ViewerDocumentList
 import net.sigmabeta.sage.ui.viewer.ViewerError
 import net.sigmabeta.sage.ui.viewer.ViewerPageStrip
-import net.sigmabeta.sage.ui.viewer.ViewerPlaceholder
 import net.sigmabeta.sage.ui.viewer.ViewerSurface
 
 /**
@@ -146,25 +126,12 @@ private fun BoxScope.SetlistContent(state: ViewerState, actionSink: ActionSink, 
 }
 
 /**
- * Tells the reader once where [strip] first focuses. The strip reports only changes of its Focused
- * page, so a strip restored on another entry than the reader's (after the process was killed) would
- * otherwise leave the reader on the tapped entry until the next Turn.
- */
-@Composable
-private fun ReportFirstFocus(strip: DocumentStripState, actionSink: ActionSink) {
-    LaunchedEffect(strip) {
-        val focused = snapshotFlow { strip.focused }.filterNotNull().first()
-        actionSink.sendAction(Action.EntryFocused(focused.key as Long, focused.page))
-    }
-}
-
-/**
- * Every readable entry's Sheet in one [ViewerDocumentStrip], keyed by entry id, so a repeated Song has a
+ * Every readable entry's Sheet in one [ViewerDocumentList], keyed by entry id, so a repeated Song has a
  * place of its own each time. The strip opens the Sheets itself, a few at a time around the Focused
  * page, through the app's decoder source on the sheet's paper; a change of part opens them again.
  * Its Focused page drives the reader's place in the Setlist, and its size how many Pages it shows
- * at once, so a landed update waits until its Sheet is off screen. A Sheet still opening, or one
- * that failed to, shows a [ViewerPlaceholder] in its place.
+ * at once, so a landed update waits until its Sheet is off screen. A Sheet that failed to open shows
+ * the error with Retry and Skip in its place.
  */
 @Composable
 private fun BoxScope.SetlistStrip(
@@ -180,12 +147,6 @@ private fun BoxScope.SetlistStrip(
     // The config doesn't name the part, so a new source for a new part makes the strip open every
     // Sheet again.
     val source = remember(decoderSource, paper, state.partApiId) { PagePaperSource(decoderSource, paper) }
-    val strip = rememberDocumentStripState(
-        initialKey = setlist.entryId,
-        initialPage = state.focusedPage,
-        onFocusedChange = { key, page -> actionSink.sendAction(Action.EntryFocused(key as Long, page)) },
-    )
-    ReportFirstFocus(strip, actionSink)
     val byEntry = remember(sheets) { sheets.associate { it.entryId to it.sheet } }
     val documents = remember(sheets) {
         sheets.map { (entryId, sheet) ->
@@ -197,93 +158,27 @@ private fun BoxScope.SetlistStrip(
             )
         }
     }
-    val failures = remember { mutableStateMapOf<Any, DecoderState.Failed>() }
 
-    ViewerDocumentStrip(
-        state = strip,
+    ViewerDocumentList(
         documents = documents,
+        initialKey = setlist.entryId,
+        initialPage = state.focusedPage,
         source = source,
         controls = state.controls(),
         actionSink = actionSink,
-        modifier = Modifier
-            .onSizeChanged(rememberPagesInViewReporter(actionSink))
-            .failedSheetActions(failedSheetActions(failures, strip.focused?.key, actionSink), strings),
-        pageDescription = { key, page -> byEntry[key]?.pageDescription(page, strings).orEmpty() },
+        onFocused = { key, page -> actionSink.sendAction(Action.EntryFocused(key as Long, page)) },
+        onSkip = { key -> actionSink.sendAction(Action.SkipEntry(key as Long)) },
+        failure = FailedDocumentOptions(
+            message = VglsStringId.ERROR_VIEWER_SHEET_NOT_LOADED.text(),
+            retryLabel = VglsStringId.CTA_VIEWER_RETRY.text(),
+            skipLabel = VglsStringId.CTA_VIEWER_SKIP.text(),
+            showDebug = showDebug,
+        ),
+        modifier = Modifier.onSizeChanged(rememberPagesInViewReporter(actionSink)),
         scrollFreelyInPortrait = state.scrollFreelyInPortrait,
+        pageDescription = { key, page -> byEntry[key]?.pageDescription(page, strings).orEmpty() },
         turnButtons = turnButtonOptions(),
-        placeholder = { key, decoderState ->
-            val failed = decoderState as? DecoderState.Failed ?: return@ViewerDocumentStrip
-            RecordFailure(failures, key, failed)
-            ViewerPlaceholder(key, strip, documents) {
-                SheetError(
-                    failed,
-                    onSkip = { actionSink.sendAction(Action.SkipEntry(key as Long)) },
-                    actionSink,
-                    showDebug,
-                )
-            }
-        },
     )
-}
-
-/** Retry and Skip for the failed Sheet the reader is on. */
-private class FailedSheetActions(val retry: () -> Unit, val skip: () -> Unit)
-
-/** Records in [failures], while the strip shows it, that the Sheet of entry [key] failed to open. */
-@Composable
-private fun RecordFailure(failures: MutableMap<Any, DecoderState.Failed>, key: Any, failed: DecoderState.Failed) {
-    DisposableEffect(failures, key, failed) {
-        failures[key] = failed
-        onDispose { if (failures[key] === failed) failures.remove(key) }
-    }
-}
-
-/** Retry and Skip for the entry [focusedKey] the reader is on, when its Sheet is among [failures]. */
-private fun failedSheetActions(
-    failures: Map<Any, DecoderState.Failed>,
-    focusedKey: Any?,
-    actionSink: ActionSink,
-): FailedSheetActions? {
-    val key = focusedKey ?: return null
-    return failures[key]?.let { failed ->
-        FailedSheetActions(retry = failed.retry, skip = { actionSink.sendAction(Action.SkipEntry(key as Long)) })
-    }
-}
-
-/**
- * Offers [actions], when the reader is on a failed Sheet, without taking the keyboard focus from the
- * strip: R retries and S skips (without Ctrl, Alt or Meta, so app shortcuts are left alone), and the
- * strip carries both as accessibility actions, labelled as the Retry and Skip buttons are. The keys
- * are taken before the strip sees them; every other key, the Turn keys among them, goes on to the strip.
- */
-private fun Modifier.failedSheetActions(actions: FailedSheetActions?, strings: StringProvider): Modifier {
-    if (actions == null) return this
-    val retryLabel = strings.getString(VglsStringId.CTA_VIEWER_RETRY)
-    val skipLabel = strings.getString(VglsStringId.CTA_VIEWER_SKIP)
-    return this
-        .onPreviewKeyEvent { event ->
-            val withModifiers = event.isCtrlPressed || event.isAltPressed || event.isMetaPressed
-            val action = when {
-                withModifiers -> null
-                event.key == Key.R -> actions.retry
-                event.key == Key.S -> actions.skip
-                else -> null
-            } ?: return@onPreviewKeyEvent false
-            if (event.type == KeyEventType.KeyDown) action()
-            true
-        }
-        .semantics {
-            customActions = listOf(
-                CustomAccessibilityAction(retryLabel) {
-                    actions.retry()
-                    true
-                },
-                CustomAccessibilityAction(skipLabel) {
-                    actions.skip()
-                    true
-                },
-            )
-        }
 }
 
 /**
@@ -338,7 +233,7 @@ private fun BoxScope.SheetStrip(
             DecoderState.Failed(IllegalStateException("The Sheet has no Pages."), retry = { opening++ })
         }
     if (failed != null) {
-        SheetError(failed, onSkip = null, actionSink, showDebug)
+        SheetError(failed, actionSink, showDebug)
         return
     }
 
@@ -377,39 +272,16 @@ private fun BoxScope.SheetStrip(
     )
 }
 
-/**
- * The Sheet could not be opened: SAGE's error page, with Retry and, when [onSkip] is given (in a
- * Setlist), Skip, which leaves this entry out of the rest of the reading pass.
- *
- * Opened on its own, a tap anywhere on the page also retries. In a Setlist only Retry and Skip act, so
- * a tap aimed at Skip as the app bars hide can't retry the Sheet by landing where Skip was. There the
- * buttons also never take the keyboard focus from the strip, so the Turn keys and a pedal still Turn
- * after a Retry or a Skip has removed them; the keyboard and accessibility services reach both
- * through the strip instead ([failedSheetActions]).
- */
+/** A Sheet opened on its own could not be opened: SAGE's error page, which Retry or a tap anywhere retries. */
 @Composable
-private fun BoxScope.SheetError(
-    decoder: DecoderState.Failed,
-    onSkip: (() -> Unit)?,
-    actionSink: ActionSink,
-    showDebug: Boolean,
-) {
-    val isAlone = onSkip == null
+private fun BoxScope.SheetError(decoder: DecoderState.Failed, actionSink: ActionSink, showDebug: Boolean) {
     ViewerError(
         failed = decoder,
         message = VglsStringId.ERROR_VIEWER_SHEET_NOT_LOADED.text(),
         retryLabel = VglsStringId.CTA_VIEWER_RETRY.text(),
         actionSink = actionSink,
         showDebug = showDebug,
-        retryOnPageTap = isAlone,
-        controlsTakeFocus = isAlone,
-    ) { focus ->
-        if (onSkip != null) {
-            Button(onClick = onSkip, modifier = focus) {
-                Text(VglsStringId.CTA_VIEWER_SKIP.text())
-            }
-        }
-    }
+    )
 }
 
 /** What SAGE's strips draw their Turn buttons from. */

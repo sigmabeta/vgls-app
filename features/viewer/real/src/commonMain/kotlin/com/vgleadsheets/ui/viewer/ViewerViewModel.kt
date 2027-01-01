@@ -283,11 +283,7 @@ class ViewerViewModel(
 
     private fun onEntries(entries: List<SetlistEntry>, tappedEntryId: Long) {
         val previous = cursor
-        val updated = SetlistCursor.over(
-            entries,
-            previous?.entryId ?: tappedEntryId,
-            previous?.skipped.orEmpty(),
-        )
+        val updated = previous?.withEntries(entries) ?: SetlistCursor.over(entries, tappedEntryId)
         cursor = updated
         readableSongIds.value = updated.readable.mapTo(mutableSetOf()) { it.songId }
         pendingUpdates = pendingUpdates.intersect(updated.readable.mapTo(mutableSetOf()) { it.id })
