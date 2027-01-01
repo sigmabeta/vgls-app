@@ -5,7 +5,7 @@ Running 16 verification task(s); logs -> build/verification/logs
     PASS in Ns
 ──▶ strings          sage/scripts/check-user-facing-strings.sh --string-id-type VglsStringId
     PASS in Ns
-──▶ download-page    scripts/tests/gen-download-page-test.sh
+──▶ download-page    scripts/ci/gen-download-page.sh --check
     PASS in Ns
 ──▶ shell-test       scripts/tests/verify-test.sh
     PASS in Ns
