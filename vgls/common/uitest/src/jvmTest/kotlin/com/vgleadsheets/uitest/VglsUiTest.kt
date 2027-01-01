@@ -69,7 +69,7 @@ import com.vgleadsheets.uitest.harness.createTestAppGraph
 import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.cancel
-import net.sigmabeta.sage.components.IconNameListModel
+import net.sigmabeta.sage.components.IconNameValueListModel
 import net.sigmabeta.sage.components.ImageNameCaptionListModel
 import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.testing.uitest.SageUiTest
@@ -221,7 +221,7 @@ class VglsUiTest internal constructor(
      */
     fun clickBrowseLink(name: String) {
         waitForContent(name)
-        clickItem<IconNameListModel>(name)
+        clickItem<IconNameValueListModel>(name)
     }
 
     /** Clicks the only node announced as [description], once there is one. */

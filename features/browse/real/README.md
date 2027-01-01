@@ -7,7 +7,7 @@
 - `BrowseViewModel` (Metro-contributed list ViewModel): combines the chosen part and the catalog's
   publish-date tag key into `State`, and opens the matching route when a link is clicked.
 - `State(publishDateId: LCE<Long?>) : ListState`: title "Browse", and a list of
-  `IconNameListModel` links — Sheets (Songs list), Favorites, Setlists, Offline, Games, Composers,
+  `IconNameValueListModel` links — Sheets (Songs list), Favorites, Setlists, Offline, Games, Composers,
   Difficulty, Tags and, only when a publish-date tag value id is known, "By Publish Date".
 - `Action.DestinationClicked(route: String)`: emits `NavigateTo` for the destination.
 

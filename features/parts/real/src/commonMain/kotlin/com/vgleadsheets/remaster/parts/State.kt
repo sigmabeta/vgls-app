@@ -2,8 +2,9 @@ package com.vgleadsheets.remaster.parts
 
 import com.vgleadsheets.model.Part
 import com.vgleadsheets.strings.VglsStringId
+import net.sigmabeta.sage.components.IconNameValueListModel
 import net.sigmabeta.sage.components.ListModel
-import net.sigmabeta.sage.components.IconNameListModel
+import net.sigmabeta.sage.components.RowGlyph
 import net.sigmabeta.sage.components.TitleBarModel
 import net.sigmabeta.sage.list.ListState
 import net.sigmabeta.sage.ui.Icon
@@ -21,10 +22,10 @@ data class State(
         .entries
         .map { PartSelectorOption.valueOf(it.name) }
         .map {
-            IconNameListModel(
+            IconNameValueListModel(
                 dataId = it.name.hashCode().toLong(),
                 name = stringProvider.getString(it.longResId),
-                icon = Icon.Description,
+                leading = RowGlyph.Registry(Icon.Description),
                 clickAction = Action.PartSelected(it),
                 active = it.apiId == selectedPart?.apiId
             )
