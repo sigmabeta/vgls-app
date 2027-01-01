@@ -6,17 +6,20 @@ import com.vgleadsheets.offline.SetlistOfflineStatus.Phase
 import com.vgleadsheets.strings.VglsStringId
 import net.sigmabeta.sage.appcomm.SageAction
 import net.sigmabeta.sage.components.CtaListModel
+import net.sigmabeta.sage.components.LabelValueListModel
 import net.sigmabeta.sage.components.ListModel
 import net.sigmabeta.sage.components.NameCaptionListModel
+import net.sigmabeta.sage.components.SingleTextListModel
 import net.sigmabeta.sage.ui.Icon
 import net.sigmabeta.sage.ui.StringProvider
 
 /**
  * The Setlist screen's offline section, above the entries: "Not started" and **Download Setlist**
  * while the Setlist is not kept offline, even with no entries yet (kept empty, it has nothing to
- * download, and its upkeep downloads the Songs added later); once it is, how ready it is for playing
- * offline, naming whatever blocks it, and what can be done about it: Cancel while waiting or
- * downloading, Resume once paused, and Stop keeping offline. Nothing until the status is known.
+ * download, and its upkeep downloads the Songs added later); once it is, its status for playing
+ * offline, the count of a download under way on a row of its own, a blocked Setlist's blockers one
+ * per row, and what can be done about it: Cancel while waiting or downloading, Resume once paused,
+ * and Stop keeping offline. Nothing until the status is known.
  */
 fun offlineSection(
     status: SetlistOfflineStatus?,
@@ -27,22 +30,52 @@ fun offlineSection(
 
     SetlistOfflineStatus.NotKept -> listOf(notStartedRow(stringProvider), downloadCta(stringProvider))
 
-    is SetlistOfflineStatus.Kept -> listOf(statusRow(status, entries, stringProvider)) +
+    is SetlistOfflineStatus.Kept -> statusRows(status, entries, stringProvider) +
         keptActions(status, stringProvider)
 }
 
-private fun statusRow(
+private fun statusRows(
     status: SetlistOfflineStatus.Kept,
     entries: List<SetlistEntry>,
     stringProvider: StringProvider,
-): ListModel {
+): List<ListModel> {
     val readiness = readinessOf(status, entries)
-    return NameCaptionListModel(
+    val statusRow = NameCaptionListModel(
         dataId = STATUS_ROW_ID,
         name = readiness.label(stringProvider),
         caption = statusNote(readiness, status.unknownSongs, stringProvider),
         clickAction = SageAction.Noop,
     )
+    return listOf(statusRow) + countRow(readiness, stringProvider) + blockerRows(readiness, stringProvider)
+}
+
+/** The count of a download under way, under the status it belongs to. */
+private fun countRow(readiness: SetlistReadiness, stringProvider: StringProvider): List<ListModel> {
+    val inProgress = readiness as? SetlistReadiness.InProgress ?: return emptyList()
+    return listOf(
+        LabelValueListModel(
+            label = stringProvider.getString(VglsStringId.SETLIST_OFFLINE_DOWNLOADED),
+            value = stringProvider.getStringTwoArgs(
+                VglsStringId.SETLIST_OFFLINE_PROGRESS,
+                inProgress.downloaded.toString(),
+                inProgress.required.toString(),
+            ),
+            clickAction = SageAction.Noop,
+            dataId = COUNT_ROW_ID,
+        )
+    )
+}
+
+/** One row for each Song or Unknown entry that blocks the Setlist, under its status. */
+private fun blockerRows(readiness: SetlistReadiness, stringProvider: StringProvider): List<ListModel> {
+    val blocked = readiness as? SetlistReadiness.Blocked ?: return emptyList()
+    return blocked.blockerNames(stringProvider).mapIndexed { index, name ->
+        SingleTextListModel(
+            name = name,
+            clickAction = SageAction.Noop,
+            dataId = BLOCKER_ROW_ID_BASE - index,
+        )
+    }
 }
 
 /** The status line of a Setlist nobody keeps offline, above Download Setlist. */
@@ -86,3 +119,5 @@ private val MISSING_SHEETS = setOf(Phase.WAITING_FOR_CONNECTION, Phase.DOWNLOADI
 
 /** Clear of the entries' row ids, which are their positive database ids. */
 private const val STATUS_ROW_ID = -1L
+private const val COUNT_ROW_ID = -2L
+private const val BLOCKER_ROW_ID_BASE = -3L

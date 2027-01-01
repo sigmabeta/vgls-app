@@ -1,9 +1,9 @@
 package com.vgleadsheets.uitest
 
+import com.vgleadsheets.uitest.SetlistDownloadText.BLOCKED
 import com.vgleadsheets.uitest.SetlistDownloadText.DOWNLOAD
 import com.vgleadsheets.uitest.SetlistDownloadText.NOT_STARTED
 import com.vgleadsheets.uitest.SetlistDownloadText.READY
-import com.vgleadsheets.uitest.SetlistDownloadText.blockedBy
 import com.vgleadsheets.uitest.SetlistDownloadText.unknownEntry
 import kotlin.test.Test
 
@@ -33,7 +33,9 @@ class SetlistReadinessScreenTest {
         forgetSong(vanished)
         openSetlist(setlist)
         clickCta(DOWNLOAD)
-        assertExistsWhenShown(blockedBy(unknownEntry(2)))
+        assertExistsWhenShown(BLOCKED)
+        waitForContent(unknownEntry(2))
+        assertSingleTextItemDisplayed(unknownEntry(2))
 
         removeEntryFor(setlist, vanished)
 
