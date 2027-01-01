@@ -5,6 +5,7 @@ import com.vgleadsheets.notif.NotifCategory
 import com.vgleadsheets.notif.NotifManager
 import com.vgleadsheets.remaster.home.HOME_LOADING_ITEM_COUNT
 import com.vgleadsheets.remaster.home.Priority
+import com.vgleadsheets.strings.VglsStringId
 import dev.zacsweers.metro.Inject
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.map
@@ -42,7 +43,8 @@ class NotifModule(
                         description = notif.description,
                         actionLabel = notif.actionLabel,
                         action = actionDeserializer.recreateAction(notif.action),
-                        isError = notif.category == NotifCategory.ERROR
+                        isError = notif.category == NotifCategory.ERROR,
+                        dismissDescription = stringProvider.getString(VglsStringId.ACCY_CDESC_NOTIF_DISMISS),
                     )
                 }.toImmutableList(),
             ).takeIf { notifs.isNotEmpty() }

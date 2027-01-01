@@ -2,6 +2,7 @@ package com.vgleadsheets.scaffold
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -72,6 +73,9 @@ val LocalDisplayWidthClass = staticCompositionLocalOf<WidthClass> {
     error("LocalDisplayWidthClass not provided")
 }
 
+/** Whether the composing screen is a tab's root, which shows the menu rather than Back. */
+private val LocalIsTabRoot = staticCompositionLocalOf { false }
+
 /**
  * A screen in the app's tab shell. [Content] attaches the shell's navigator to the app's
  * navigation view model while the screen is composed, then draws [ScreenContent].
@@ -100,7 +104,9 @@ data class TabRootScreen(val screen: VglsScreen) :
     override val shellTitle get() = (screen as? ShellChromeScreen)?.shellTitle
 
     @Composable
-    override fun ScreenContent() = screen.ScreenContent()
+    override fun ScreenContent() = CompositionLocalProvider(LocalIsTabRoot provides true) {
+        screen.ScreenContent()
+    }
 }
 
 /** A list screen: [viewModel]'s list, with its title reported to the shell's top bar. */
@@ -135,7 +141,8 @@ private fun VglsSettingsScreen(viewModel: MenuViewModel, screenName: String) {
 @Composable
 private fun ReportTitle(model: TitleBarModel) {
     if (model.title != null) {
-        ReportShellTitle(model)
+        val reported = if (LocalIsTabRoot.current) model.copy(shouldShowBack = false) else model
+        ReportShellTitle(reported)
     }
 }
 

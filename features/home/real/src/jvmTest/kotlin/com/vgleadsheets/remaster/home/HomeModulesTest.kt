@@ -1,5 +1,6 @@
 package com.vgleadsheets.remaster.home
 
+import com.vgleadsheets.appcomm.ActionDeserializer
 import com.vgleadsheets.database.dao.ComposerDataSource
 import com.vgleadsheets.database.dao.GameDataSource
 import com.vgleadsheets.database.dao.SongDataSource
@@ -18,6 +19,10 @@ import com.vgleadsheets.model.history.SongHistoryEntry
 import com.vgleadsheets.model.history.SongPlayCount
 import com.vgleadsheets.model.history.TagValuePlayCount
 import com.vgleadsheets.model.tag.TagValue
+import com.vgleadsheets.notif.Notif
+import com.vgleadsheets.notif.NotifCategory
+import com.vgleadsheets.notif.NotifManager
+import com.vgleadsheets.notif.NotifState
 import com.vgleadsheets.remaster.home.modules.MostPlaysComposerModule
 import com.vgleadsheets.remaster.home.modules.MostPlaysGamesModule
 import com.vgleadsheets.remaster.home.modules.MostPlaysSongsModule
@@ -25,21 +30,27 @@ import com.vgleadsheets.remaster.home.modules.MostPlaysTagValuesModule
 import com.vgleadsheets.remaster.home.modules.MostSongsComposersModule
 import com.vgleadsheets.remaster.home.modules.MostSongsGamesModule
 import com.vgleadsheets.remaster.home.modules.NeverPlayedSongModule
+import com.vgleadsheets.remaster.home.modules.NotifModule
 import com.vgleadsheets.remaster.home.modules.RecentSongsModule
 import com.vgleadsheets.repository.RealComposerRepository
 import com.vgleadsheets.repository.RealGameRepository
 import com.vgleadsheets.repository.RealRandomRepository
 import com.vgleadsheets.repository.history.RealSongHistoryRepository
 import com.vgleadsheets.repository.history.SongHistoryRepository
+import com.vgleadsheets.strings.VglsStringId
 import com.vgleadsheets.testing.stub
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import net.sigmabeta.sage.appcomm.LCE
+import net.sigmabeta.sage.components.NotifListModel
 import net.sigmabeta.sage.coroutines.SageDispatchers
 import net.sigmabeta.sage.home.HomeModuleSection
 import net.sigmabeta.sage.time.TimeProvider
@@ -186,6 +197,32 @@ class HomeModulesTest {
             ),
             states,
         )
+    }
+
+    @Test
+    fun `notices announce the dismiss button with the app string`() = runBlocking {
+        val strings = FakeStringProvider.ids()
+        val notif = Notif(
+            id = 1L,
+            title = VglsStringId.ERROR_DB_UPDATE,
+            description = "Something happened",
+            category = NotifCategory.ERROR,
+        )
+        val notifState = MutableStateFlow(NotifState(mapOf(notif.id to notif)))
+        val module = NotifModule(
+            notifManager = object : NotifManager {
+                override val notifState: StateFlow<NotifState> = notifState
+                override fun addNotif(notif: Notif) = Unit
+                override fun removeNotif(id: Long) = Unit
+            },
+            actionDeserializer = ActionDeserializer(RecordingHatchet()),
+            stringProvider = strings,
+        )
+
+        val state = module.state().first { it is LCE.Content } as LCE.Content<HomeModuleSection>
+        val model = state.data.items.filterIsInstance<NotifListModel>().single()
+
+        assertEquals(strings.getString(VglsStringId.ACCY_CDESC_NOTIF_DISMISS), model.dismissDescription)
     }
 
     private fun recentSongsState(now: Instant, playTimes: List<Instant>): LCE<HomeModuleSection> {

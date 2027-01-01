@@ -124,7 +124,7 @@ data class State(
                     }.toImmutableList()
                 )
             } else {
-                singlePage(data, false, altSelection)
+                singlePage(data, showLyricsMissingWarning, altSelection)
             }
         )
     }

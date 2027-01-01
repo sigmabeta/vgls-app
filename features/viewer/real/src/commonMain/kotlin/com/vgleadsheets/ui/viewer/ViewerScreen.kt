@@ -210,7 +210,7 @@ private fun BoxScope.SetlistStrip(
             .failedSheetActions(failedSheetActions(failures, strip.focused?.key, actionSink), strings),
         pageDescription = { key, page -> byEntry[key]?.pageDescription(page, strings).orEmpty() },
         scrollFreelyInPortrait = state.scrollFreelyInPortrait,
-        turnButtons = TurnButtonTags,
+        turnButtons = turnButtonOptions(),
         placeholder = { key, decoderState ->
             val failed = decoderState as? DecoderState.Failed ?: return@ViewerDocumentStrip
             RecordFailure(failures, key, failed)
@@ -373,7 +373,7 @@ private fun BoxScope.SheetStrip(
         actionSink = actionSink,
         scrollFreelyInPortrait = state.scrollFreelyInPortrait,
         pageDescription = { page -> sheet.pageDescription(page, strings) },
-        turnButtons = TurnButtonTags,
+        turnButtons = turnButtonOptions(),
     )
 }
 
@@ -415,7 +415,14 @@ private fun BoxScope.SheetError(
 /** What SAGE's strips draw their Turn buttons from. */
 private fun ViewerState.controls() = ViewerControlsState(buttonsVisible, isZoomedIn, keepScreenOn)
 
-internal val TurnButtonTags = TurnButtonOptions(ViewerTags.BUTTON_PREVIOUS, ViewerTags.BUTTON_NEXT)
+/** What SAGE's strips draw their Turn buttons from: their test tags and what screen readers announce. */
+@Composable
+internal fun turnButtonOptions() = TurnButtonOptions(
+    previousTag = ViewerTags.BUTTON_PREVIOUS,
+    nextTag = ViewerTags.BUTTON_NEXT,
+    previousDescription = VglsStringId.ACCY_CDESC_VIEWER_PREVIOUS.text(),
+    nextDescription = VglsStringId.ACCY_CDESC_VIEWER_NEXT.text(),
+)
 
 @Composable
 @Suppress("MagicNumber")
