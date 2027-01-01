@@ -112,12 +112,13 @@ scripts/ci/verify.sh                    # the full CI-mirroring suite (see below
 - **Releasing** follows SAGE's one process ([`sage/docs/releasing.md`](sage/docs/releasing.md)):
   `main` is the only development branch, and **Cut a release** (`.github/workflows/cut-release.yml`)
   makes the squash-only `release` commit and tags it `X.Y.Z`, which starts **Release**. Release
-  builds the desktop installers (deb/rpm/msi/dmg) and the upload-signed APK
+  builds the desktop installers (deb/rpm/msi/dmg) and the upload-signed universal APK
   (`.github/workflows/build-dist.yml`), publishes them as the GitHub release, uploads the bundle to
   the Play **beta** track and stops; **Promote to production** (`promote.yml`) moves that same
   bundle to production. **Nightly** (`nightly.yml`) builds `main` every night as the rolling
-  `nightly` prerelease, with a `.nightly` application id and the `vgleadsheets-nightly` desktop
-  package. The published desktop packages come from Compose's shrunk release tasks
+  `nightly` prerelease, with a `.nightly` application id, three APKs (arm64-v8a, x86_64 and
+  universal) and the `vgleadsheets-nightly` desktop package. The published desktop packages come
+  from Compose's shrunk release tasks
   (`packageReleaseDeb`/`packageReleaseRpm`/`packageReleaseMsi`/`packageReleaseDmg`); the plain
   `createDistributable` / `packageDmg` are local and unshrunk. Local packaging with
   `-Pvgls.jvm.jpackageJdk=<JDK with jpackage>` if the Gradle JDK lacks it; a release or nightly

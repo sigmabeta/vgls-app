@@ -196,6 +196,19 @@ android {
         manifestPlaceholders["appLabel"] = "@string/app_name"
     }
 
+    // Per-ABI split APKs (64-bit ARM and x86_64) plus a universal one, for nightlies only. A release keeps
+    // its single universal APK: AGP 9.5.3 cannot produce the Play bundle (`bundleRelease`) with ABI splits
+    // and resource shrinking both on ("Multiple shrunk-resources files found"). No per-ABI versionCode
+    // offset: these are direct downloads, not Play tracks where each ABI needs a distinct code.
+    splits {
+        abi {
+            isEnable = sageAppVersion.nightly.get()
+            reset()
+            include("arm64-v8a", "x86_64")
+            isUniversalApk = true
+        }
+    }
+
     signingConfigs {
         // Upload-key signing. The keystore is committed (vgls-upload.jks), so only the alias and the
         // passwords are secrets, and blank counts as unset: GitHub Actions maps an undefined secret to
