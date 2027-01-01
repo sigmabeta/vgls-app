@@ -239,6 +239,8 @@
     <string name="accy_st_desc_unchecked">Disabled</string>
     <string name="accy_cdesc_viewer_sheet">%1$s from %2$s</string>
     <string name="accy_cdesc_viewer_page">%1$s, page %2$s</string>
+    <string name="accy_cdesc_viewer_previous">Previous page</string>
+    <string name="accy_cdesc_viewer_next">Next page</string>
     <string name="accy_cdesc_hero_game">Box art image</string>
     <string name="accy_cdesc_hero_composer">Photo of composer</string>
     <string name="accy_cdesc_topbar_back">Go back</string>

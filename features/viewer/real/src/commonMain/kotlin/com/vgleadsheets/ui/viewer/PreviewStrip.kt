@@ -59,7 +59,7 @@ internal fun PreviewStrip(sheet: ViewerSheet, state: ViewerState, modifier: Modi
                     direction = direction,
                     canTurn = canTurn(layout, position.offset, focused, direction),
                     visible = state.buttonsVisible,
-                    options = TurnButtonTags,
+                    options = turnButtonOptions(),
                     onClick = {},
                 )
             }
