@@ -247,5 +247,6 @@
     <string name="accy_cdesc_topbar_menu">Open Settings Menu</string>
     <string name="accy_cdesc_search_back">Go back</string>
     <string name="accy_cdesc_search_clear">Clear search input</string>
+    <string name="accy_cdesc_remove_recent_search">Remove “%1$s” from recent searches</string>
     <string name="hint_search">Search for a song or game…</string>
 </resources>

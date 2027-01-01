@@ -8,7 +8,8 @@
   with debounce and history timings scaled by `TimerScale`; groups results into songs, games and
   composers; records history only after a settled non-empty query, enforces a minimum query length,
   clears results on clear and navigates to the result's detail route.
-- `SearchState`: builds the history, empty, error and results list items.
+- `SearchState`: builds the history (each recent search's remove button names it), empty, error
+  and results list items.
 - `SearchTelemetryReporter`: records each settled search once in Telemetry, with the number of results and never the text.
 - `SearchScreen`: the composable wrapping SAGE's search screen with the app's text field, list and
   empty/error rendering.
@@ -27,5 +28,6 @@
   repository, PDF real, URL-info real, timers, Metro ViewModel integrations; `androidMain` adds theme
   and preview tooling.
 - **Tests:** `SearchTelemetryReporterTest` pins which searches count; `SearchViewModelTest` (7 tests) pins debounce/settle behaviour, history recording, minimum
-  query length, clearing and navigation; `SearchScreenTest` (4 tests) pins the Compose screen states;
+  query length, clearing and navigation; `SearchStateTest` pins the recent-search remove buttons'
+  spoken names; `SearchScreenTest` (4 tests) pins the Compose screen states;
   the same UI spec also runs on an Android device.

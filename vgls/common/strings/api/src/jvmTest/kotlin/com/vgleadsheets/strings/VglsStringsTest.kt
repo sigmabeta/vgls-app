@@ -26,4 +26,14 @@ class VglsStringsTest {
             vglsStringIds.toSet(),
         )
     }
+
+    @Test
+    fun `the recent search remove button names the search`() = runTest {
+        val provider = MapStringProvider(loadVglsStrings())
+
+        assertEquals(
+            "Remove “chrono” from recent searches",
+            provider.getStringOneArg(VglsStringId.ACCY_CDESC_REMOVE_RECENT_SEARCH, "chrono"),
+        )
+    }
 }

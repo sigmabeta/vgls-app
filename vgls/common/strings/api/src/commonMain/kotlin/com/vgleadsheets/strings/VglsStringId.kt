@@ -258,6 +258,7 @@ enum class VglsStringId : SageStringId {
 
     ACCY_CDESC_SEARCH_BACK,
     ACCY_CDESC_SEARCH_CLEAR,
+    ACCY_CDESC_REMOVE_RECENT_SEARCH,
 
     HINT_SEARCH,
 }
