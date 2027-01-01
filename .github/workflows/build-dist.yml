@@ -9,7 +9,8 @@ name: Build the distributions
 # package version (`vgleadsheets_26.12.10-1_amd64.deb`), not by the build's identity. The APKs keep
 # `collectReleaseApks`' names, `vgleadsheets-<versionName>-<abi>.apk`
 # (`vgleadsheets-nightly-<date>-<abi>.apk` for a nightly): those names already carry the identity,
-# which is the tag in a release and `nightly-<date>` in a nightly.
+# which is the tag in a release and `nightly-<date>` in a nightly. A nightly publishes three APKs
+# (arm64-v8a, x86_64 and universal); a release publishes one universal APK.
 #
 # The versioning switch comes from `mode`, not from the caller's env: a called workflow does not
 # inherit it. `SAGE_RELEASE` is on only when it is exactly `true`, and a blank `SAGE_NIGHTLY_DATE`
@@ -85,11 +86,12 @@ jobs:
           cache-user: ${{ secrets.cache-user }}
           cache-password: ${{ secrets.cache-password }}
           cache-encryption-key: ${{ secrets.cache-encryption-key }}
-      # SAGE's collector assembles the release variant and copies its split APKs (universal + per-ABI)
-      # to apps/android/build/outputs/release-apks/, named vgleadsheets-<versionName>-<abi>.apk. A
-      # release or nightly build without the upload key fails the build's signing check, so this
-      # never ships a development-signed APK.
-      - name: Assemble and name the release APKs (split, by version + ABI)
+      # SAGE's collector assembles the release variant and copies its APKs to
+      # apps/android/build/outputs/release-apks/, named vgleadsheets-<versionName>-<abi>.apk: three for
+      # a nightly (arm64-v8a, x86_64, universal), one universal APK for a release. A release or nightly
+      # build without the upload key fails the build's signing check, so this never ships a
+      # development-signed APK.
+      - name: Assemble and name the release APKs (nightly: split; release: universal)
         env:
           # The branch the app shows. Without it a detached HEAD (a tag, a commit) shows the short commit.
           VGLS_BUILD_BRANCH: ${{ github.ref_name }}
