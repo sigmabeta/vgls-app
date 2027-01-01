@@ -112,7 +112,7 @@ scripts/ci/verify.sh                    # the full CI-mirroring suite (see below
 - **Releasing** follows SAGE's one process ([`sage/docs/releasing.md`](sage/docs/releasing.md)):
   `main` is the only development branch, and **Cut a release** (`.github/workflows/cut-release.yml`)
   makes the squash-only `release` commit and tags it `X.Y.Z`, which starts **Release**. Release
-  builds the desktop installers (deb/rpm/msi/dmg) and the upload-signed APK
+  builds the desktop installers (deb/rpm/msi/dmg) and the upload-signed APKs
   (`.github/workflows/build-dist.yml`), publishes them as the GitHub release, uploads the bundle to
   the Play **beta** track and stops; **Promote to production** (`promote.yml`) moves that same
   bundle to production. **Nightly** (`nightly.yml`) builds `main` every night as the rolling
