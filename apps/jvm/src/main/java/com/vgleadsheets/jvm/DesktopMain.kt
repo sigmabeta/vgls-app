@@ -27,9 +27,11 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.consumeAsFlow
 import net.sigmabeta.sage.ui.desktopwindow.BackKeyHandler
+import net.sigmabeta.sage.ui.desktopwindow.CloseSplash
 import net.sigmabeta.sage.ui.desktopwindow.OpenUrlResult
 import net.sigmabeta.sage.ui.desktopwindow.openUrl
 import net.sigmabeta.sage.ui.desktopwindow.rememberPersistedWindowState
+import net.sigmabeta.sage.ui.desktopwindow.rememberWindowIcon
 import net.sigmabeta.sage.ui.perf.LocalLogger
 import net.sigmabeta.sage.ui.tabshell.DesktopShellPlatformBack
 import net.sigmabeta.sage.ui.tabshell.LocalShellPlatformBack
@@ -55,8 +57,10 @@ fun runDesktop(graph: JvmVglsGraph, args: Array<String> = emptyArray()) = applic
         // Source the OS window title from the single string source (app_name), same as Android's
         // manifest android:label — not a hand-typed literal that can drift out of sync.
         title = graph.stringProvider.getString(VglsStringId.APP_NAME),
+        icon = rememberWindowIcon("icons/vgls-app.png"),
         onKeyEvent = backKeyHandler::onKeyEvent,
     ) {
+        CloseSplash()
         graph.windowFocus.TrackWindowFocus()
         // A KeyUp can be delivered to another window after focus loss, so held keys are forgotten as
         // soon as this window is unfocused.
