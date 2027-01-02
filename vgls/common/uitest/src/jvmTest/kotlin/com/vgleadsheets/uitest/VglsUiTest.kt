@@ -74,6 +74,8 @@ import net.sigmabeta.sage.components.ImageNameCaptionListModel
 import net.sigmabeta.sage.logging.Hatchet
 import net.sigmabeta.sage.testing.uitest.SageUiTest
 import net.sigmabeta.sage.testing.uitest.runSageUiTest
+import net.sigmabeta.sage.ui.navscaffold.NAV_BAR_TAG
+import net.sigmabeta.sage.ui.navscaffold.NAV_RAIL_TAG
 
 /**
  * Runs [block] against the real VGLS shell, hosted over a fresh [TestAppGraph], on the desktop JVM or
@@ -345,11 +347,12 @@ class VglsUiTest internal constructor(
     }
 
     /**
-     * Waits for the viewer to have hidden its app chrome, which grows it to the whole window and makes
-     * the strip place its Page again, and for the strip to stop placing itself. A gesture sent while
-     * that happens is dropped.
+     * Waits for the viewer to have hidden its app chrome, and for the strip to fill the window and stop
+     * placing itself. The app bars lie over the strip until they have slid away, and a gesture that
+     * starts on one never reaches it.
      */
     fun awaitViewerSettled() {
+        eventually("the app bars have slid away") { !isNavBarShown() }
         eventually("the viewer fills the window") { stripFillsRoot() }
         awaitStripAtRest()
     }
@@ -771,7 +774,12 @@ class VglsUiTest internal constructor(
 
     private fun strip() = compose.onNode(stripMatcher())
 
-    /** True when the strip fills the window, as it does once the viewer has hidden the app chrome. */
+    /** True until the rail or the bottom bar has slid out of the window, which the top bar does with it. */
+    private fun isNavBarShown(): Boolean = listOf(NAV_RAIL_TAG, NAV_BAR_TAG).any {
+        compose.onAllNodesWithTag(it).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    /** True when the strip fills the window. */
     private fun stripFillsRoot(): Boolean {
         fun Dp.matches(other: Dp) = abs((this - other).value) <= ROOT_SLACK_DP
 
