@@ -684,8 +684,8 @@ class VglsUiTest internal constructor(
 
     /**
      * Waits until the only node showing [text] is shown, starts hiding the app bars held by
-     * [holdTheAppBars], then, [frames] frames into their animation (with the viewer still resizing
-     * under them), clicks [text], as a reader would tap a button just as the bars go.
+     * [holdTheAppBars], then, [frames] frames into their animation (with the bars still sliding
+     * away), clicks [text], as a reader would tap a button just as the bars go.
      */
     fun clickWhileTheAppBarsHide(text: String, frames: Int) {
         waitForContent(text)

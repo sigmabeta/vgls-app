@@ -1,6 +1,5 @@
 package com.vgleadsheets.uitest
 
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithText
@@ -18,25 +17,29 @@ import net.sigmabeta.sage.components.ImageNameCaptionListModel
  */
 class SetlistReaderFailuresTest {
     /**
-     * Waits until the only node showing [text] is shown and records where it is, then starts hiding
-     * the app bars held by [holdTheAppBars] and, [frames] frames into their animation, taps that
-     * place as a reader would tap the button just as the bars go and it moves away.
+     * Waits until the only node showing [text] is shown and records where its middle is, then starts
+     * hiding the app bars held by [holdTheAppBars] and, as soon as they have slid far enough for the
+     * node to have left that place, taps there, as a reader would who aimed at the button a moment
+     * too late.
      */
     @OptIn(ExperimentalTestApi::class)
-    private fun VglsUiTest.tapWhereWasWhileTheAppBarsHide(text: String, frames: Int) {
+    private fun VglsUiTest.tapWhereWasOnceTheHidingAppBarsMoveIt(text: String) {
         waitForContent(text)
-        val was = scene.onNodeWithText(text).fetchSemanticsNode().boundsInRoot
+        fun bounds() = scene.onNodeWithText(text).fetchSemanticsNode().boundsInRoot
+        val was = bounds().center
         scene.mainClock.autoAdvance = false
         try {
             scene.runOnUiThread {
                 graph.chromeHold.release()
                 graph.eventDispatcher.sendEvent(SageEvent.HideUiChrome)
             }
-            repeat(frames) { scene.mainClock.advanceTimeByFrame() }
-            val root = scene.onRoot().fetchSemanticsNode().boundsInRoot
-            scene.onRoot().performTouchInput {
-                click(Offset(was.center.x - root.left, was.center.y - root.top))
+            val giveUpAt = scene.mainClock.currentTime + HIDE_LIMIT_MS
+            while (bounds().contains(was)) {
+                check(scene.mainClock.currentTime < giveUpAt) { "$text never left $was as the app bars hid" }
+                scene.mainClock.advanceTimeByFrame()
             }
+            val root = scene.onRoot().fetchSemanticsNode().boundsInRoot
+            scene.onRoot().performTouchInput { click(was - root.topLeft) }
         } finally {
             scene.mainClock.autoAdvance = true
         }
@@ -76,7 +79,7 @@ class SetlistReaderFailuresTest {
         clickItem<ImageNameCaptionListModel>(middle.name)
         assertExistsWhenShown(SHEET_NOT_LOADED)
 
-        // Retry tapped a few frames after the bars start to hide, while the viewer still grows.
+        // Retry tapped a few frames after the bars start to hide, while they are still sliding away.
         clickWhileTheAppBarsHide(RETRY, frames = FRAMES_INTO_THE_HIDE)
 
         awaitViewer(middle, page = 0)
@@ -96,9 +99,9 @@ class SetlistReaderFailuresTest {
         assertExistsWhenShown(SKIP)
         val opens = sheetOpensOf(middle).size
 
-        // Tapped where Skip was a few frames into the hide: the page has moved Skip away, so the tap
-        // lands on the error page behind it. It must not retry the Sheet.
-        tapWhereWasWhileTheAppBarsHide(SKIP, frames = FRAMES_INTO_THE_HIDE)
+        // Tapped where Skip was, once the hiding bars have moved Skip away: the tap lands on the error
+        // page behind it. It must not retry the Sheet.
+        tapWhereWasOnceTheHidingAppBarsMoveIt(SKIP)
         assertEquals(opens, sheetOpensOf(middle).size, "a tap aimed at Skip retried the failed Sheet")
         assertExistsWhenShown(SHEET_NOT_LOADED)
 
@@ -190,5 +193,8 @@ class SetlistReaderFailuresTest {
 
         /** How many frames into the app bars' hide animation a tap lands: well before it ends. */
         const val FRAMES_INTO_THE_HIDE = 5
+
+        /** On the test's clock, far longer than the app bars take to hide. */
+        const val HIDE_LIMIT_MS = 2_000L
     }
 }
